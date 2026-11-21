@@ -35,3 +35,4 @@
 | Skeleton in a rocking chair (`assets/props/skeleton.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Skull and jack-o'-lantern, raven, cauldron (`skullpumpkin.glb`, `raven.glb`, `cauldron.glb`) | Generated with Meshy (smart topology t2.5) from our own concepts | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Witch silhouette, bats, cobwebs, leaves, candles | Drawn in code (`halloween.js`) | WRAITH | MIT (repo licence) |
+| Scarecrow (`assets/props/scarecrow.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | see Meshy plan licence |

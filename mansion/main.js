@@ -527,7 +527,7 @@ gltf.scene.updateMatrixWorld(true);
 // ---------- the yard: gravel path, iron fence and gate, lamps, dead trees, graves, lightning ----------
 async function buildYard() {
   const get = (n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null);
-  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron'].map(get));
+  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron, scarecrow] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron', 'scarecrow'].map(get));
   const put = (src, x, z, rot = 0, sc = 1, block = 0) => {
     if (!src) return null;
     const o = cloneSkinned(src);
@@ -638,6 +638,14 @@ async function buildYard() {
       m.material.opacity = (1 - k) * 0.45;
     }));
   }
+
+  // a scarecrow keeping watch over the family plot, creaking in the wind
+  const sc = put(scarecrow, -18.0, 6.6, 1.45, 1.0, 0.5);
+  if (sc) yardTicks.push((t) => {
+    const gust = Math.max(0, Math.sin(t * 0.23)) ** 3;
+    sc.rotation.z = Math.sin(t * 0.9) * 0.02 + Math.sin(t * 2.3) * 0.015 * gust;
+    sc.rotation.y = 1.45 + Math.sin(t * 0.5) * 0.04 * (0.4 + gust);
+  });
 
   // candles on the porch either side of the door
   yardTicks.push(candleCluster(scene, new THREE.Vector3(-1.05, porchY, doorZ + 0.9), 6), candleCluster(scene, new THREE.Vector3(1.05, porchY, doorZ + 0.9), 5));
