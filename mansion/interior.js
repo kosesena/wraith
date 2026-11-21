@@ -3,48 +3,51 @@
 import * as THREE from 'three';
 import { createGhost, Walker } from './ghost.js';
 
-const STORY = 3.6;
-const ROOM_Z = [-5.8, 0];   // rooms span from the corridor wall to the front (window) wall
-const DOOR_Z = [-6, -5.8];
-const COR_Z = [-9, -6];
+const STORY = 4.0;
+const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
+const DOOR_Z = [-8.5, -8.3];
+const COR_Z = [-11.5, -8.5];
+const ZC = ROOM_Z[0] / 2;   // depth of a room's centre
 
 // slot order matches the exterior windows (assets/rooms.json)
 const ROOMS = [
-  { slot: 'F1-1', level: 0, x: [-14, -9] },
-  { slot: 'F1-2', level: 0, x: [-8.8, -3.2] },
-  { slot: 'F1-3', level: 0, x: [3.2, 8.8] },
-  { slot: 'F1-4', level: 0, x: [9, 14] },
-  { slot: 'F2-1', level: 1, x: [-14, -9] },
-  { slot: 'F2-2', level: 1, x: [-8.8, -3.2] },
+  { slot: 'F1-1', level: 0, x: [-21, -12.2] },
+  { slot: 'F1-2', level: 0, x: [-12, -3.2] },
+  { slot: 'F1-3', level: 0, x: [3.2, 12] },
+  { slot: 'F1-4', level: 0, x: [12.2, 21] },
+  { slot: 'F2-1', level: 1, x: [-21, -12.2] },
+  { slot: 'F2-2', level: 1, x: [-12, -3.2] },
   { slot: 'F2-C', level: 1, x: [-3, 3] },
-  { slot: 'F2-3', level: 1, x: [3.2, 8.8] },
-  { slot: 'F2-4', level: 1, x: [9, 14] },
-  { slot: 'G-1', level: 2, x: [-12, -6] },
-  { slot: 'T-1', level: 2, x: [-2.5, 2.5] },
-  { slot: 'G-2', level: 2, x: [6, 12] },
+  { slot: 'F2-3', level: 1, x: [3.2, 12] },
+  { slot: 'F2-4', level: 1, x: [12.2, 21] },
+  { slot: 'G-1', level: 2, x: [-16, -6] },
+  { slot: 'T-1', level: 2, x: [-3.5, 3.5] },
+  { slot: 'G-2', level: 2, x: [6, 16] },
 ];
 
 function buildPlan() {
   const R = [];
-  const add = (r) => { R.push({ ceil: 3.4, ...r }); return r; };
+  const add = (r) => { R.push({ ceil: 3.8, ...r }); return r; };
+  const [c0, c1] = COR_Z;
   // ground floor
-  add({ type: 'hall', x: [-3, 3], z: [-6, 0], y: 0, ceil: 4.2 });
-  add({ type: 'corridor', x: [-14, 14], z: COR_Z, y: 0 });
-  add({ type: 'stair', x: [-1.4, 1.4], z: [-15, -9], y: 0, ramp: { axis: 'z', from: -9, to: -15, y0: 0, y1: STORY }, ceil: 3.4 + STORY });
+  add({ type: 'hall', x: [-3, 3], z: [ROOM_Z[0] - 0.2, 0], y: 0 });
+  add({ type: 'corridor', x: [-21, 21], z: COR_Z, y: 0 });
+  add({ type: 'stair', x: [-1.4, 1.4], z: [c0 - 8, c0], y: 0, ramp: { axis: 'z', from: c0, to: c0 - 8, y0: 0, y1: STORY }, ceil: 3.8 + STORY });
   // first floor
-  add({ type: 'landing', x: [-3, 3], z: [-17, -15], y: STORY });
-  add({ type: 'gallery', x: [-3, -1.6], z: [-15, -9], y: STORY });
-  add({ type: 'gallery', x: [1.6, 3], z: [-15, -9], y: STORY });
-  add({ type: 'corridor', x: [-14, 14], z: COR_Z, y: STORY });
-  add({ type: 'landing', x: [4, 5], z: [-11, -9], y: STORY });
-  add({ type: 'stair', x: [5, 11], z: [-11, -9], y: STORY, ramp: { axis: 'x', from: 5, to: 11, y0: STORY, y1: 2 * STORY }, ceil: 3.0 + 2 * STORY });
+  add({ type: 'landing', x: [-3, 3], z: [c0 - 10, c0 - 8], y: STORY });
+  add({ type: 'gallery', x: [-3, -1.6], z: [c0 - 8, c0], y: STORY });
+  add({ type: 'gallery', x: [1.6, 3], z: [c0 - 8, c0], y: STORY });
+  add({ type: 'corridor', x: [-21, 21], z: COR_Z, y: STORY });
+  add({ type: 'landing', x: [8, 9], z: [c0 - 2, c0], y: STORY });
+  add({ type: 'stair', x: [9, 16], z: [c0 - 2, c0], y: STORY, ramp: { axis: 'x', from: 9, to: 16, y0: STORY, y1: 2 * STORY }, ceil: 3.2 + 2 * STORY });
   // attic
-  add({ type: 'landing', x: [11, 13], z: [-11, -9], y: 2 * STORY, ceil: 3.0 });
-  add({ type: 'corridor', x: [-12, 13], z: COR_Z, y: 2 * STORY, ceil: 3.0 });
+  add({ type: 'landing', x: [16, 18], z: [c0 - 2, c0], y: 2 * STORY, ceil: 3.2 });
+  add({ type: 'corridor', x: [-16, 18], z: COR_Z, y: 2 * STORY, ceil: 3.2 });
+  void c1;
   // rooms + their doors
   ROOMS.forEach((rm, i) => {
     const y = rm.level * STORY;
-    const ceil = rm.level === 2 ? 3.0 : 3.4;
+    const ceil = rm.level === 2 ? 3.2 : 3.8;
     add({ type: 'room', index: i, slot: rm.slot, x: rm.x, z: ROOM_Z, y, ceil });
     const cx = (rm.x[0] + rm.x[1]) / 2;
     add({ type: 'door', index: i, x: [cx - 0.65, cx + 0.65], z: DOOR_Z, y, ceil: 2.4 });
@@ -121,11 +124,32 @@ const TEX = {
   }),
 };
 
+// Poly Haven PBR sets (CC0): colour, OpenGL normal and roughness maps, tiled at their real-world size
+const texLoader = new THREE.TextureLoader();
+function pbr(name, { tint = 0xffffff, normalScale = 1, rough = 1 } = {}) {
+  const load = (suffix, srgb) => {
+    const t = texLoader.load(`./assets/textures/${name}_${suffix}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return new THREE.MeshStandardMaterial({
+    color: tint, map: load('diff', true), normalMap: load('nor'), roughnessMap: load('rough'),
+    roughness: rough, normalScale: new THREE.Vector2(normalScale, normalScale),
+  });
+}
+// real-world tile size of each set in metres (Poly Haven listing)
+const TILE = { wallpaper: 2.5, planks: 2, parquet: 2.25, plaster: 2, damask: 0.38, curtain: 0.28 };
+
 const MAT = {
-  wall: new THREE.MeshStandardMaterial({ map: TEX.wallpaper, roughness: 0.9 }),
-  panel: new THREE.MeshStandardMaterial({ map: TEX.panel, roughness: 0.8 }),
-  floor: new THREE.MeshStandardMaterial({ map: TEX.wood, roughness: 0.65 }),
-  ceiling: new THREE.MeshStandardMaterial({ map: TEX.ceiling, roughness: 1 }),
+  wall: pbr('decrepit_wallpaper', { tint: 0xc9b8a6 }),
+  panel: pbr('dark_wooden_planks', { tint: 0x8a6a55, normalScale: 0.8 }),
+  floor: pbr('rectangular_parquet', { tint: 0xb08a6a, rough: 0.9 }),
+  boards: pbr('dark_wooden_planks', { tint: 0x9a7a62 }),
+  ceiling: pbr('painted_plaster_wall', { tint: 0x9a948c }),
+  curtain: pbr('quatrefoil_jacquard_fabric', { tint: 0xa05060, normalScale: 1.2 }),
+  trim: new THREE.MeshStandardMaterial({ color: 0x24160f, roughness: 0.45 }),
   darkWood: new THREE.MeshStandardMaterial({ color: 0x2b1a12, roughness: 0.7 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: 0.8, roughness: 0.35 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 0.9, roughness: 0.3 }),
@@ -159,13 +183,20 @@ function wallStrip(group, colliders, p0, p1, normal, y0, y1) {
   if (len < 0.01 || y1 - y0 < 0.01) return;
   const mid = new THREE.Vector3((p0.x + p1.x) / 2, 0, (p0.z + p1.z) / 2);
   const n = new THREE.Vector3(normal.x, 0, normal.z);
-  const pan = Math.min(1.0, y1 - y0);
-  if (pan > 0 && y0 < 0.01 + Math.floor(y0 / STORY) * STORY + 0.5) {
-    const m = quad(group, MAT.panel, mid.clone().setY(y0 + pan / 2), n, len, pan, 1);
-    colliders.push(m);
-  }
+  const atFloor = y0 < 0.01 + Math.floor(y0 / STORY + 1e-6) * STORY + 0.5;
+  const pan = atFloor ? Math.min(1.0, y1 - y0) : 0;
+  if (pan > 0) colliders.push(quad(group, MAT.panel, mid.clone().setY(y0 + pan / 2), n, len, pan, TILE.planks));
   const top = y0 + pan;
-  if (y1 > top) colliders.push(quad(group, MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, 1.4));
+  if (y1 > top) colliders.push(quad(group, MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, TILE.wallpaper));
+  // mouldings: skirting board, dado rail on top of the panelling, crown under the ceiling
+  const strip = (h, d, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), MAT.trim);
+    m.position.copy(mid).setY(y).addScaledVector(n, d / 2);
+    m.rotation.y = Math.atan2(n.x, n.z);
+    group.add(m);
+  };
+  if (atFloor) { strip(0.16, 0.035, y0 + 0.08); if (pan > 0.9) strip(0.06, 0.05, y0 + pan); }
+  if (y1 - y0 > 2.6) strip(0.14, 0.08, y1 - 0.07);
 }
 
 // ---------- text panels ----------
@@ -216,6 +247,33 @@ function wrap(g, text, x, y, maxW, lh, maxLines) {
     if (n === maxLines - 1 && words.join(' ') !== line) line = line.replace(/.{0,2}$/, '…');
     g.fillText(line, x, y + n * lh);
   }
+}
+
+// heavy pleated drapes either side of a window, tied back, with a pelmet on top
+function drapes(group, wx, y, top) {
+  const H = top - y - 0.15;
+  const panel = (sx) => {
+    const g = new THREE.PlaneGeometry(0.7, H, 28, 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) / 0.7 + 0.5, v = p.getY(i) / H + 0.5;   // v: 0 bottom, 1 top
+      const gather = 0.55 + 0.45 * Math.abs(v - 0.38) / 0.62;     // pinched at the tie-back
+      p.setX(i, (u - 0.5) * 0.7 * gather);
+      p.setZ(i, Math.sin(u * Math.PI * 7) * 0.045 * (0.6 + 0.4 * gather) + (v < 0.02 ? 0.02 : 0));
+    }
+    g.computeVertexNormals();
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.7 / TILE.curtain, uv.getY(i) * H / TILE.curtain);
+    const m = new THREE.Mesh(g, MAT.curtain);
+    m.material.side = THREE.DoubleSide;
+    m.position.set(wx + sx, y + H / 2 + 0.02, -0.16);
+    m.rotation.y = Math.PI;
+    group.add(m);
+  };
+  panel(-0.92); panel(0.92);
+  const pel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.32, 0.14), MAT.trim);
+  pel.position.set(wx, top - 0.2, -0.1);
+  group.add(pel);
 }
 
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
@@ -277,17 +335,18 @@ function furnish(group, r, req, fx, survivors, props, paintings) {
   const v = req.verdict;
   const ceil = y + r.ceil;
   // rug
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.55, 2.6), new THREE.MeshStandardMaterial({ color: v === 'untested' ? 0x2a2622 : 0x4a1e2a, roughness: 1 }));
-  rug.rotation.x = -Math.PI / 2; rug.position.set(cx, y + 0.01, -2.9); group.add(rug);
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.5, 3.8), new THREE.MeshStandardMaterial({ color: v === 'untested' ? 0x2a2622 : 0x4a1e2a, roughness: 1 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(cx, y + 0.01, ZC); group.add(rug);
 
   if (v === 'untested') {
     // everything under dust sheets, one painting left bare and crooked
-    place(group, props, 'covered', cx - 0.8, y, -3.3, 0.4);
-    place(group, props, 'covered', cx + 1.0, y, -1.9, -2.2, 0.95);
-    place(group, props, 'cabinet', a + 0.36, y, -3.4, Math.PI / 2, 0.9);
-    hang(group, paintings[(r.index + 1) % 4], b - 0.06, y + 1.8, -3.0, -Math.PI / 2, 0.8);
+    place(group, props, 'covered', cx - 0.8, y, ZC - 0.4, 0.4);
+    place(group, props, 'covered', cx + 1.2, y, ZC + 1.2, -2.2, 0.95);
+    place(group, props, 'covered', cx - 1.6, y, ROOM_Z[0] + 0.9, 3.1, 1.15);
+    place(group, props, 'cabinet', a + 0.36, y, ZC - 0.5, Math.PI / 2, 0.9);
+    hang(group, paintings[(r.index + 1) % 4], b - 0.06, y + 1.8, ZC, -Math.PI / 2, 0.8);
     const n = 160, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([a + Math.random() * w, y + Math.random() * 2.6, -5.6 + Math.random() * 5.4], i * 3);
+    for (let i = 0; i < n; i++) pos.set([a + Math.random() * w, y + Math.random() * 2.6, ROOM_Z[0] + 0.2 + Math.random() * (-ROOM_Z[0] - 0.4)], i * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const dust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfc6e0, size: 0.025, transparent: true, opacity: 0.6 }));
     group.add(dust); fx.dust.push(dust);
@@ -295,29 +354,31 @@ function furnish(group, r, req, fx, survivors, props, paintings) {
   }
 
   if (v === 'guarded') {
-    place(group, props, 'table', cx, y, -2.9);
-    place(group, props, 'candle3', cx, y + 0.75, -2.9, 0.3);
-    place(group, props, 'armchair', cx + 1.15, y, -1.9, -2.3);
-    place(group, props, 'greenchair', cx - 1.0, y, -2.0, 2.3);
-    place(group, props, 'cabinet', a + 0.36, y, -3.4, Math.PI / 2, 0.9);
-    place(group, props, 'chandelier', cx, ceil - 0.84, -2.9, 0, 0.8);
-    hang(group, paintings[r.index % 4], b - 0.06, y + 1.85, -2.9, -Math.PI / 2, 0.95);
+    place(group, props, 'table', cx, y, ZC);
+    place(group, props, 'candle3', cx, y + 0.75, ZC, 0.3);
+    place(group, props, 'armchair', cx + 1.15, y, ZC + 1.0, -2.3);
+    place(group, props, 'greenchair', cx - 1.0, y, ZC + 0.9, 2.3);
+    place(group, props, 'sofa', cx, y, ROOM_Z[0] + 0.55, 0, 1.0);
+    place(group, props, 'cabinet', a + 0.36, y, ZC - 0.6, Math.PI / 2, 0.9);
+    place(group, props, 'chandelier', cx, ceil - 0.84, ZC, 0, 0.8);
+    hang(group, paintings[r.index % 4], b - 0.06, y + 1.85, ZC, -Math.PI / 2, 1.0);
+    hang(group, paintings[(r.index + 2) % 4], a + 0.06, y + 1.85, -1.5, Math.PI / 2, 0.8);
     // flames on the candelabra's three candles
     [[-0.11, 0.38], [0, 0.42], [0.11, 0.38]].forEach(([dx, dy]) => {
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), MAT.flame);
-      f.position.set(cx + dx * Math.cos(0.3), y + 0.75 + dy, -2.9 - dx * Math.sin(0.3));
+      f.position.set(cx + dx * Math.cos(0.3), y + 0.75 + dy, ZC - dx * Math.sin(0.3));
       group.add(f); fx.flames.push(f);
     });
     return;
   }
 
   // haunted: an empty rocking chair that keeps rocking, a guttered candle, a portrait per surviving mutant
-  const rock = place(group, props, 'rocking', cx - 0.9, y, -2.3, 0.6);
+  const rock = place(group, props, 'rocking', cx - 0.9, y, ZC + 0.6, 0.6);
   if (rock) fx.rockers.push({ o: rock, phase: Math.random() * 6 });
-  place(group, props, 'table', cx + 0.8, y, -3.3);
-  place(group, props, 'candle1', cx + 0.8, y + 0.75, -3.3);
-  place(group, props, 'sofa', cx, y, -5.3, 0, 0.9);
-  const spots = [[b - 0.04, -1.9, -1], [b - 0.04, -4.1, -1], [a + 0.04, -1.6, 1], [a + 0.04, -3.9, 1]];
+  place(group, props, 'table', cx + 0.8, y, ZC - 0.4);
+  place(group, props, 'candle1', cx + 0.8, y + 0.75, ZC - 0.4);
+  place(group, props, 'sofa', cx, y, ROOM_Z[0] + 0.55, 0, 1.0);
+  const spots = [[b - 0.04, ZC + 1.6, -1], [b - 0.04, ZC - 1.3, -1], [a + 0.04, ZC + 1.9, 1], [a + 0.04, ZC - 1.0, 1]];
   survivors.slice(0, 4).forEach((s, k) => {
     const [x, z, dir] = spots[k];
     const p = new THREE.Group();
@@ -346,7 +407,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   const world = new THREE.Group();
   scene.add(world);
   const colliders = [];
-  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [] };
+  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [], windows: [] };
 
   // floors, ceilings, walls
   for (const r of plan) {
@@ -361,13 +422,14 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         const a0 = from + (to - from) * t, a1 = from + (to - from) * t1;
         const len = Math.abs(a1 - a0);
         const mid = (a0 + a1) / 2;
-        if (axis === 'z') box(world, MAT.darkWood, w, h - y0, len, cx, y0, mid);
-        else box(world, MAT.darkWood, len, h - y0, d, mid, y0, cz);
+        if (axis === 'z') box(world, MAT.boards, w, h - y0, len, cx, y0, mid);
+        else box(world, MAT.boards, len, h - y0, d, mid, y0, cz);
       }
     } else {
-      quad(world, MAT.floor, new THREE.Vector3(cx, r.y, cz), new THREE.Vector3(0, 1, 0), w, d, 2);
+      const fm = r.type === 'room' || r.type === 'hall' ? MAT.floor : MAT.boards;
+      quad(world, fm, new THREE.Vector3(cx, r.y, cz), new THREE.Vector3(0, 1, 0), w, d, fm === MAT.floor ? TILE.parquet : TILE.planks);
     }
-    quad(world, MAT.ceiling, new THREE.Vector3(cx, ceilAt(r), cz), new THREE.Vector3(0, -1, 0), w, d, 2);
+    quad(world, MAT.ceiling, new THREE.Vector3(cx, ceilAt(r), cz), new THREE.Vector3(0, -1, 0), w, d, TILE.plaster);
 
     // walls: walk each edge, keep segments where the neighbour is not walkable at this height
     const edges = [
@@ -410,15 +472,15 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   box(world, MAT.brass, 0.08, 0.08, 0.06, 0.55, 1.15, -0.12);
   void frontDoor;
   const hallLamp = new THREE.PointLight(0xffb070, 4, 10, 1.8);
-  hallLamp.position.set(0, 3.4, -3);
+  hallLamp.position.set(0, 3.4, ZC);
   scene.add(hallLamp);
 
   // corridor sconces
   [0, STORY, 2 * STORY].forEach((y, lv) => {
-    const xs = lv === 2 ? [-8, 0, 8] : [-10, 0, 10];
+    const xs = lv === 2 ? [-10, 0, 10] : [-15, -5, 5, 15];
     xs.forEach((x) => {
       const l = new THREE.PointLight(0xffa860, 2.2, 7, 1.8);
-      l.position.set(x, y + 2.3, -8.7);
+      l.position.set(x, y + 2.5, COR_Z[0] + 0.3);
       scene.add(l);
       const s = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), MAT.flame);
       s.position.copy(l.position);
@@ -434,31 +496,56 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   roomRegions.forEach((r) => {
     const req = reqOf(r.index);
     const cx = (r.x[0] + r.x[1]) / 2;
-    // window on the front wall
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.0), MAT.night);
-    win.position.set(cx, r.y + 1.7, -0.03); win.rotation.y = Math.PI;
-    world.add(win);
-    [[0, 1.03, 1.26, 0.08], [0, -1.03, 1.26, 0.08], [0.6, 0, 0.08, 2.1], [-0.6, 0, 0.08, 2.1], [0, 0, 0.05, 2.0], [0, 0.2, 1.1, 0.05]].forEach(([px, py, sw, sh]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.08), MAT.darkWood);
-      m.position.set(cx + px, r.y + 1.7 + py, -0.06); world.add(m);
+    // windows on the front wall: two in the wide rooms
+    const rw = r.x[1] - r.x[0];
+    const winXs = rw > 7 ? [cx - rw * 0.24, cx + rw * 0.24] : [cx];
+    winXs.forEach((wx) => {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.3), MAT.night);
+      win.position.set(wx, r.y + 1.95, -0.03); win.rotation.y = Math.PI;
+      world.add(win);
+      [[0, 1.18, 1.38, 0.1], [0, -1.18, 1.5, 0.12], [0.66, 0, 0.1, 2.4], [-0.66, 0, 0.1, 2.4], [0, 0, 0.05, 2.3], [0, 0.35, 1.2, 0.05], [0, -0.4, 1.2, 0.05]].forEach(([px, py, sw, sh]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.1), MAT.darkWood);
+        m.position.set(wx + px, r.y + 1.95 + py, -0.07); world.add(m);
+      });
+      drapes(world, wx, r.y, r.y + r.ceil);
+      fx.windows.push({ x: wx, y: r.y, room: r });
     });
     // plaque by the door, corridor side, and above the door inside
     const pt = plaqueTex(req);
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshBasicMaterial({ map: pt }));
-    plaque.position.set(cx + 1.25, r.y + 1.75, -5.97 - 0.02); plaque.rotation.y = Math.PI;
+    plaque.position.set(cx + 1.25, r.y + 1.75, DOOR_Z[0] - 0.03); plaque.rotation.y = Math.PI;
     world.add(plaque);
-    const inner = plaque.clone(); inner.position.set(cx, r.y + 2.75, -5.77); inner.rotation.y = 0; world.add(inner);
+    const inner = plaque.clone(); inner.position.set(cx, r.y + 2.95, ROOM_Z[0] + 0.03); inner.rotation.y = 0; world.add(inner);
+    // architraves on both faces of the doorway and a panelled door left ajar into the room
+    [DOOR_Z[0] - 0.02, DOOR_Z[1] + 0.02].forEach((z) => {
+      [[-0.74, 1.2, 0.16, 2.48], [0.74, 1.2, 0.16, 2.48], [0, 2.47, 1.64, 0.18]].forEach(([dx, yy, sw, sh]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.05), MAT.trim);
+        m.position.set(cx + dx, r.y + yy, z); world.add(m);
+      });
+    });
+    const hinge = new THREE.Group();
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.28, 2.36, 0.05), MAT.trim);
+    leaf.position.set(0.64, 1.18, 0); hinge.add(leaf);
+    [[0.64, 1.7], [0.64, 0.6]].forEach(([px, py]) => {
+      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.07), MAT.panel);
+      inset.position.set(px, py, 0); hinge.add(inset);
+    });
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), MAT.brass);
+    knob.position.set(1.15, 1.05, 0.05); hinge.add(knob);
+    hinge.position.set(cx - 0.65, r.y, DOOR_Z[1]);
+    hinge.rotation.y = -2.75 - Math.random() * 0.15;   // swung back almost to the wall
+    world.add(hinge);
 
     // light by verdict
     if (req.verdict === 'guarded') {
-      const l = new THREE.PointLight(0xffb066, 5, 9, 1.6); l.position.set(cx, r.y + 2.2, -2.4); scene.add(l);
+      const l = new THREE.PointLight(0xffb066, 7, 13, 1.5); l.position.set(cx, r.y + 2.4, ZC + 0.5); scene.add(l);
       fx.roomLights.push({ l, base: 5, kind: 'warm', phase: Math.random() * 9 });
     } else if (req.verdict === 'haunted') {
-      const l = new THREE.PointLight(0x6dffa8, 4, 8, 1.6); l.position.set(cx, r.y + 1.8, -2.6); scene.add(l);
+      const l = new THREE.PointLight(0x6dffa8, 4, 8, 1.6); l.position.set(cx, r.y + 1.8, ZC); scene.add(l);
       fx.roomLights.push({ l, base: 4, kind: 'haunt', phase: Math.random() * 9 });
       const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: ghostTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
       g.scale.set(0.9, 1.35, 1);
-      g.position.set(cx, r.y + 1.5, -3);
+      g.position.set(cx, r.y + 1.5, ZC);
       scene.add(g);
       fx.ghosts.push({ g, r, phase: Math.random() * 9 });
     } else {
@@ -470,18 +557,18 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
     roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
     // entrance hall
-    place(world, props, 'clock', -2.55, 0, -4.6, Math.PI / 2);
-    place(world, props, 'gothicchair', 2.55, 0, -4.4, -Math.PI / 2, 0.8);
-    place(world, props, 'chandelier', 0, 4.2 - 1.05, -3);
+    place(world, props, 'clock', -2.55, 0, ZC - 2.4, Math.PI / 2);
+    place(world, props, 'gothicchair', 2.55, 0, ZC - 2.2, -Math.PI / 2, 0.8);
+    place(world, props, 'chandelier', 0, 3.8 - 0.84, ZC, 0, 0.8);
     place(world, props, 'candelabra', 2.5, 0, -1.2, -Math.PI / 2, 0.9);
-    hang(world, paintings[2], -2.94, 2.2, -2.0, Math.PI / 2, 1.5);
-    hang(world, paintings[0], 2.94, 2.1, -2.2, -Math.PI / 2, 0.9);
+    hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
+    hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
     // corridors: a portrait between the doors on every floor, a chair under some
     [0, STORY, 2 * STORY].forEach((y, lv) => {
-      const xs = lv === 2 ? [-9.5, 9.5] : [-11.5, -6.2, 12.5];
+      const xs = lv === 2 ? [-12, -4, 6] : [-17, -8, 6, 18];
       xs.forEach((x, k) => {
-        hang(world, paintings[(k + lv) % 4], x, y + 1.85, -8.95, 0, 0.75);
-        if (k % 2 === 0) place(world, props, 'greenchair', x, y, -8.55, 0, 0.95);
+        hang(world, paintings[(k + lv) % 4], x, y + 1.85, COR_Z[0] + 0.05, 0, 0.8);
+        if (k % 2 === 0) place(world, props, 'greenchair', x, y, COR_Z[0] + 0.45, 0, 0.95);
       });
     });
   });
@@ -513,7 +600,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     fx.ghosts.forEach((g) => {
       const { r } = g;
       const cx = (r.x[0] + r.x[1]) / 2, hw = (r.x[1] - r.x[0]) / 2 - 0.8;
-      g.g.position.set(cx + Math.sin(t * 0.5 + g.phase) * hw, r.y + 1.5 + Math.sin(t * 1.4 + g.phase) * 0.2, -3 + Math.sin(t * 0.37 + g.phase * 2) * 1.8);
+      g.g.position.set(cx + Math.sin(t * 0.5 + g.phase) * hw, r.y + 1.5 + Math.sin(t * 1.4 + g.phase) * 0.2, ZC + Math.sin(t * 0.37 + g.phase * 2) * 2.8);
       g.g.material.opacity = 0.55 + 0.35 * Math.sin(t * 2 + g.phase);
     });
     fx.dust.forEach((d) => { d.rotation.y = Math.sin(t * 0.05) * 0.05; });
@@ -524,7 +611,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   function placeAt(i) {
     if (i < 0) { walker.place(0, -1.6, 0, 0); return; }
     const r = roomRegions.find((q) => q.index === i);
-    if (r) walker.place((r.x[0] + r.x[1]) / 2, -4.4, r.y, Math.PI);
+    if (r) walker.place((r.x[0] + r.x[1]) / 2, ROOM_Z[0] + 1.6, r.y, Math.PI);
   }
 
   const atFrontDoor = () => walker.floor < 0.1 && Math.abs(walker.pos.x) < 1.3 && walker.pos.z > -1.3;

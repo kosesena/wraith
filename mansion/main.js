@@ -6,6 +6,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createInterior } from './interior.js';
 import { createGhost, Input, Walker } from './ghost.js';
 import { startAudio, creak, setMuted, isMuted } from './audio.js';
@@ -324,11 +326,13 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   if (interior) interior.resize();
+  if (innerComposer) innerComposer.setSize(innerWidth, innerHeight);
 });
 
 // ---------- modes: overview (orbit) · yard (ghost outside) · inside ----------
 let mode = 'overview';
 let interior = null;
+let innerComposer = null;
 let yard = null;          // Walker outside
 let doorZ = 1.6;          // measured from the model after load
 let porch = [];           // floor heights along the front path, measured after load
@@ -515,6 +519,18 @@ interior = window.__interior = createInterior({
     if (i >= 0) showDetail(data.requirements[i]); else $('detail').style.display = 'none';
   },
 });
+// interior gets its own post chain: ambient occlusion grounds furniture in corners and under tables
+const pmrem = new THREE.PMREMGenerator(renderer);
+interior.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+interior.scene.environmentIntensity = 0.12;
+innerComposer = new EffectComposer(renderer);
+innerComposer.addPass(new RenderPass(interior.scene, interior.camera));
+const gtao = new GTAOPass(interior.scene, interior.camera, innerWidth, innerHeight);
+gtao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.5, thickness: 1.0, scale: 1.2 });
+gtao.blendIntensity = 0.9;
+innerComposer.addPass(gtao);
+innerComposer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.45, 0.9));
+innerComposer.addPass(new OutputPass());
 window.__yard = yard; window.__door = () => doorZ;
 $('specName').textContent = data.spec || 'unnamed';
 if (data.sample) $('sample').style.display = 'block';
@@ -535,7 +551,7 @@ renderer.setAnimationLoop(() => {
   if (mode === 'inside') {
     interior.update(dt, t);
     hint.classList.toggle('door', interior.atFrontDoor());
-    composer.render();
+    innerComposer.render();
     return;
   }
 

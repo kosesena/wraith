@@ -15,3 +15,7 @@
 | Vintage Grandfather Clock 01 | [Poly Haven](https://polyhaven.com/a/vintage_grandfather_clock_01) | James Ray Cock, Yann Kervran | CC0 |
 | Dust sheet (`assets/props/covered.glb`) | Cloth simulation in Blender over Arm Chair 01 | WRAITH | CC0 |
 | All sound | Synthesised in the browser (`audio.js`) | WRAITH | MIT (repo licence) |
+| Textures: Rectangular Parquet | [Poly Haven](https://polyhaven.com/a/rectangular_parquet) | Jenelle van Heerden, Sergej Majboroda | CC0 |
+| Textures: Dark Wooden Planks, Painted Plaster Wall | [Poly Haven](https://polyhaven.com/a/dark_wooden_planks) | Amal Kumar | CC0 |
+| Textures: Decrepit Wallpaper | [Poly Haven](https://polyhaven.com/a/decrepit_wallpaper) | Rob Tuytel | CC0 |
+| Textures: Quatrefoil Jacquard Fabric, Floral Jacquard | [Poly Haven](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | Rico Cilliers, colormass | CC0 |
