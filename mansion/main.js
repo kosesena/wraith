@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createInterior } from './interior.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
@@ -127,7 +128,8 @@ for (let i = 0; i < 26; i++) {
 
 // post
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.85);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -211,7 +213,7 @@ function renderList(reqs) {
     const t = document.createElement('span'); t.className = 'rt'; t.textContent = req.title;
     b.append(dot, id, t);
     b.title = req.title;
-    b.addEventListener('click', () => select(i));
+    b.addEventListener('click', () => (mode === 'inside' ? interior.placeAt(i) : select(i)));
     nav.append(b);
   });
 }
@@ -281,7 +283,10 @@ function markList() {
 }
 
 $('back').addEventListener('click', home);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') home(); });
+addEventListener('keydown', (e) => {
+  if (mode === 'outside' && e.key === 'Escape') home();
+  if (mode === 'inside' && e.key.toLowerCase() === 'e' && interior.atFrontDoor()) leave();
+});
 
 // picking
 const ray = new THREE.Raycaster();
@@ -297,12 +302,15 @@ let downAt = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  if (mode !== 'outside') return;
+  if (pickDoor(e)) { enter(-1); return; }
   const i = pick(e);
   if (i >= 0) select(i);
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
+  if (mode !== 'outside') { renderer.domElement.style.cursor = 'grab'; return; }
   hover = pick(e);
-  renderer.domElement.style.cursor = hover >= 0 ? 'pointer' : '';
+  renderer.domElement.style.cursor = hover >= 0 || pickDoor(e) ? 'pointer' : '';
 });
 
 addEventListener('resize', () => {
@@ -310,7 +318,43 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
+  if (interior) interior.resize();
 });
+
+// ---------- inside / outside ----------
+let mode = 'outside';
+let interior = null;
+const hint = $('hint');
+const doorPick = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 3.2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+doorPick.position.set(0, 2.1, 1.6);
+scene.add(doorPick);
+function pickDoor(e) {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  return ray.intersectObject(doorPick).length > 0;
+}
+function enter(i) {
+  mode = 'inside';
+  flight = null;
+  controls.enabled = false;
+  interior.placeAt(i);
+  interior.setActive(true);
+  renderPass.scene = interior.scene;
+  renderPass.camera = interior.camera;
+  document.body.classList.add('inside');
+  if (i < 0) { $('detail').style.display = 'none'; active = -1; markList(); }
+}
+function leave() {
+  mode = 'outside';
+  interior.setActive(false);
+  renderPass.scene = scene;
+  renderPass.camera = camera;
+  document.body.classList.remove('inside');
+  home();
+}
+$('enterBtn').addEventListener('click', () => enter(-1));
+$('leaveBtn').addEventListener('click', leave);
+$('walkIn').addEventListener('click', () => enter(active));
 
 // ---------- load ----------
 const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
@@ -332,6 +376,13 @@ gltf.scene.traverse((o) => {
 scene.add(gltf.scene);
 
 window.__wraith = data;
+interior = window.__interior = createInterior({
+  requirements: data.requirements, renderer, loader,
+  onRoom: (i) => {
+    active = i; markList();
+    if (i >= 0) showDetail(data.requirements[i]); else $('detail').style.display = 'none';
+  },
+});
 $('specName').textContent = data.spec || 'unnamed';
 if (data.sample) $('sample').style.display = 'block';
 renderTally(data.requirements);
@@ -344,8 +395,16 @@ flyTo(HOME.pos.clone(), HOME.target.clone(), 3200);
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
+let last = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
+  const dt = Math.min(0.05, t - last); last = t;
+  if (mode === 'inside') {
+    interior.update(dt, t);
+    hint.classList.toggle('door', interior.atFrontDoor());
+    composer.render();
+    return;
+  }
 
   if (flight) {
     const k = Math.min(1, (performance.now() - flight.t0) / flight.ms);
