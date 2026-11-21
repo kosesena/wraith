@@ -2,6 +2,7 @@
 // region adjacency, one room per requirement, and a third-person ghost the player steers.
 import * as THREE from 'three';
 import { createGhost, Walker } from './ghost.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const STORY = 4.0;
 const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -142,6 +143,13 @@ function pbr(name, { tint = 0xffffff, normalScale = 1, rough = 1 } = {}) {
 // real-world tile size of each set in metres (Poly Haven listing)
 const TILE = { wallpaper: 2.5, planks: 2, parquet: 2.25, plaster: 2, damask: 0.38, curtain: 0.28 };
 
+const FIRE_TEX = canvasTex(64, 128, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h * 0.72, 2, w / 2, h * 0.6, h * 0.55);
+  gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(0.3, 'rgba(255,150,40,0.9)'); gr.addColorStop(1, 'rgba(255,60,0,0)');
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(w / 2, 4); g.bezierCurveTo(w, h * 0.5, w * 0.9, h, w / 2, h); g.bezierCurveTo(w * 0.1, h, 0, h * 0.5, w / 2, 4); g.fill();
+});
+
 const MAT = {
   wall: pbr('decrepit_wallpaper', { tint: 0xc9b8a6 }),
   panel: pbr('dark_wooden_planks', { tint: 0x8a6a55, normalScale: 0.8 }),
@@ -277,8 +285,8 @@ function drapes(group, wx, y, top) {
 }
 
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
-const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered'];
-const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas'];
+const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace'];
+const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
 
 function loadProps(loader) {
   return Promise.all(PROPS.map((n) => loader.loadAsync(`./assets/props/${n}.glb`)
@@ -302,7 +310,7 @@ function loadPaintings() {
 function place(group, props, name, x, y, z, rotY = 0, scale = 1) {
   const src = props[name];
   if (!src) return null;
-  const o = src.clone(true);
+  const o = cloneSkinned(src);   // keeps skinned parts (clock hands) bound to their own bones
   o.position.set(x, y, z);
   o.rotation.y = rotY;
   o.scale.setScalar(scale);
@@ -328,6 +336,52 @@ function hang(group, tex, x, y, z, rotY, width = 0.9) {
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   group.add(g);
+  return { g, art, h };
+}
+
+// engraved brass plate under a haunted portrait: where the mutant lives and what it changed
+function brassPlateTex(s) {
+  return canvasTex(768, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#8a6a32'); gr.addColorStop(0.45, '#d4b06a'); gr.addColorStop(0.55, '#b8924a'); gr.addColorStop(1, '#6e5226');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(40,25,8,0.6)'; g.lineWidth = 4; g.strokeRect(12, 12, w - 24, h - 24);
+    for (const [cx, cy] of [[30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30]]) { g.fillStyle = '#5a4220'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill(); }
+    g.textAlign = 'center';
+    g.fillStyle = 'rgba(30,18,6,0.92)';
+    g.font = '600 30px "Cormorant Garamond", serif';
+    g.fillText(`${s.file} · line ${s.line}`, w / 2, 70);
+    g.font = '26px "JetBrains Mono", monospace';
+    const fit = (t) => { let x = t; while (g.measureText(x).width > w - 80 && x.length > 4) x = x.slice(0, -2); return x === t ? t : x + '…'; };
+    g.fillText(fit(`was   ${s.original}`), w / 2, 136);
+    g.fillText(fit(`now   ${s.mutated || '(removed)'}`), w / 2, 180);
+    g.font = 'italic 20px "Cormorant Garamond", serif';
+    g.fillText('and every test stayed green', w / 2, 222);
+  });
+}
+
+// a marble fireplace against the right-hand wall; lit ones get a flickering fire and a mantel clock
+function hearth(group, props, fx, wallX, y, z, lit) {
+  const fp = place(group, props, 'fireplace', wallX - 0.02, y, z, -Math.PI / 2);
+  if (!fp) return;
+  // sooty iron back behind the firebox so the wall never shows through the opening
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.8, 0.9), new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 0.9 }));
+  back.position.set(wallX - 0.12, y + 0.4, z);
+  group.add(back);
+  place(group, props, 'mantelclock', wallX - 0.2, y + 1.12, z, -Math.PI / 2, 1.1);
+  if (!lit) return;
+  const fire = new THREE.PointLight(0xff7a2a, 6, 7, 1.7);
+  fire.position.set(wallX - 0.75, y + 0.4, z);
+  group.add(fire);
+  const flames = [];
+  for (let i = 0; i < 5; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: FIRE_TEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    sp.position.set(wallX - 0.3, y + 0.3, z - 0.24 + i * 0.12);
+    sp.scale.set(0.28, 0.42, 1);
+    group.add(sp);
+    flames.push(sp);
+  }
+  fx.fires.push({ fire, flames, phase: Math.random() * 6, y });
 }
 
 function furnish(group, r, req, fx, survivors, props, paintings) {
@@ -361,8 +415,9 @@ function furnish(group, r, req, fx, survivors, props, paintings) {
     place(group, props, 'sofa', cx, y, ROOM_Z[0] + 0.55, 0, 1.0);
     place(group, props, 'cabinet', a + 0.36, y, ZC - 0.6, Math.PI / 2, 0.9);
     place(group, props, 'chandelier', cx, ceil - 0.84, ZC, 0, 0.8);
-    hang(group, paintings[r.index % 4], b - 0.06, y + 1.85, ZC, -Math.PI / 2, 1.0);
-    hang(group, paintings[(r.index + 2) % 4], a + 0.06, y + 1.85, -1.5, Math.PI / 2, 0.8);
+    hearth(group, props, fx, b, y, ZC, true);
+    hang(group, paintings[r.index % 4], b - 0.06, y + 2.2, ZC, -Math.PI / 2, 0.8);
+    place(group, props, 'bookcase', a + 0.32, y, -2.1, Math.PI / 2);
     // flames on the candelabra's three candles
     [[-0.11, 0.38], [0, 0.42], [0.11, 0.38]].forEach(([dx, dy]) => {
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), MAT.flame);
@@ -378,20 +433,23 @@ function furnish(group, r, req, fx, survivors, props, paintings) {
   place(group, props, 'table', cx + 0.8, y, ZC - 0.4);
   place(group, props, 'candle1', cx + 0.8, y + 0.75, ZC - 0.4);
   place(group, props, 'sofa', cx, y, ROOM_Z[0] + 0.55, 0, 1.0);
-  const spots = [[b - 0.04, ZC + 1.6, -1], [b - 0.04, ZC - 1.3, -1], [a + 0.04, ZC + 1.9, 1], [a + 0.04, ZC - 1.0, 1]];
-  survivors.slice(0, 4).forEach((s, k) => {
+  hearth(group, props, fx, b, y, ZC - 0.1, false);
+  place(group, props, 'bookcase', a + 0.32, y, -2.0, Math.PI / 2 + 0.05);
+  const spots = [[b - 0.04, ZC + 2.2, -1], [b - 0.04, ZC - 2.3, -1], [a + 0.04, ZC - 1.2, 1], [a + 0.04, ZC - 3.0, 1]];
+  survivors.slice(0, 4).forEach((sv, k) => {
     const [x, z, dir] = spots[k];
-    const p = new THREE.Group();
-    const tex = portraitTex(s);
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 }));
-    p.add(art);
-    const fr = 0.07;
-    [[0, 0.66, 1.14, fr], [0, -0.66, 1.14, fr], [0.54, 0, fr, 1.39], [-0.54, 0, fr, 1.39]].forEach(([px, py, sw, sh]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.06), MAT.gold); m.position.set(px, py, 0.02); p.add(m);
-    });
-    p.position.set(x, y + 1.75, z);
-    p.rotation.y = dir === -1 ? -Math.PI / 2 : Math.PI / 2;
-    group.add(p);
+    const rot = dir === -1 ? -Math.PI / 2 : Math.PI / 2;
+    const ghostIdx = 4 + ((r.index + k) % 3);
+    const hung = hang(group, paintings[ghostIdx], x, y + 2.05, z, rot, 0.95);
+    if (hung) {
+      hung.art.material = hung.art.material.clone();
+      hung.art.material.emissive = new THREE.Color(0x6dffa8);
+      hung.art.material.emissiveMap = paintings[ghostIdx];
+      fx.portraits.push({ m: hung.art.material, phase: Math.random() * 6 });
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), new THREE.MeshStandardMaterial({ map: brassPlateTex(sv), metalness: 0.7, roughness: 0.35 }));
+      plate.position.set(0, -hung.h / 2 - 0.3, 0.04);
+      hung.g.add(plate);
+    }
   });
 }
 
@@ -407,7 +465,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   const world = new THREE.Group();
   scene.add(world);
   const colliders = [];
-  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [], windows: [] };
+  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [], windows: [], portraits: [], clockHands: [], fires: [] };
 
   // floors, ceilings, walls
   for (const r of plan) {
@@ -557,7 +615,18 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
     roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
     // entrance hall
-    place(world, props, 'clock', -2.55, 0, ZC - 2.4, Math.PI / 2);
+    const clock = place(world, props, 'clock', -2.55, 0, ZC - 2.4, Math.PI / 2);
+    if (clock) {
+      // the hands are skinned: turn their bones about the dial's normal
+      clock.updateMatrixWorld(true);
+      const dialNormal = new THREE.Vector3(0, 0, 1).applyQuaternion(clock.getWorldQuaternion(new THREE.Quaternion()));
+      clock.traverse((o) => {
+        const kind = o.name === 'def_minutes' ? 'min' : o.name === 'def_hour' ? 'hour' : null;
+        if (!kind || !o.isBone) return;
+        const parentQ = o.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+        fx.clockHands.push({ o, kind, base: o.quaternion.clone(), axis: dialNormal.clone().applyQuaternion(parentQ).normalize() });
+      });
+    }
     place(world, props, 'gothicchair', 2.55, 0, ZC - 2.2, -Math.PI / 2, 0.8);
     place(world, props, 'chandelier', 0, 3.8 - 0.84, ZC, 0, 0.8);
     place(world, props, 'candelabra', 2.5, 0, -1.2, -Math.PI / 2, 0.9);
@@ -605,6 +674,27 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     });
     fx.dust.forEach((d) => { d.rotation.y = Math.sin(t * 0.05) * 0.05; });
     fx.rockers.forEach((r) => { r.o.rotation.x = Math.sin(t * 1.6 + r.phase) * 0.09; });
+    fx.fires.forEach((f) => {
+      const k = 0.75 + 0.25 * Math.sin(t * 13 + f.phase) * Math.sin(t * 7.7 + f.phase * 2);
+      f.fire.intensity = 6 * k;
+      f.flames.forEach((sp, i) => {
+        const n = Math.sin(t * (9 + i) + f.phase + i);
+        sp.scale.set(0.24 + 0.05 * n, 0.36 + 0.12 * Math.abs(Math.sin(t * (6 + i) + i)), 1);
+        sp.position.y = f.y + 0.3 + 0.03 * n;
+        sp.material.opacity = 0.75 + 0.25 * n;
+      });
+    });
+    fx.portraits.forEach((p) => { p.m.emissiveIntensity = 0.12 + 0.1 * Math.max(0, Math.sin(t * 1.1 + p.phase)) ** 3; });
+    // the hall clock keeps real time
+    if (fx.clockHands.length) {
+      const now = new Date();
+      const min = now.getMinutes() + now.getSeconds() / 60, hr = (now.getHours() % 12) + min / 60;
+      const q = new THREE.Quaternion();
+      fx.clockHands.forEach(({ o, kind, base, axis }) => {
+        q.setFromAxisAngle(axis, -(kind === 'min' ? min / 60 : hr / 12) * Math.PI * 2);
+        o.quaternion.copy(q).multiply(base);
+      });
+    }
   }
 
   // i < 0: just inside the front door, facing into the hall

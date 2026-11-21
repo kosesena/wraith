@@ -4,7 +4,8 @@
 |---|---|---|---|
 | Mansion exterior (`assets/mansion.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan): "Model created with Meshy" |
 | Lantern ghost (`assets/ghost.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
-| Four oil paintings (`assets/paintings/`) | Generated with Meshy text-to-image (nano-banana-pro) | WRAITH | CC BY 4.0 (Meshy free plan) |
+| Seven oil paintings (`assets/paintings/`, incl. three ghost portraits) | Generated with Meshy text-to-image (nano-banana-pro) | WRAITH | CC BY 4.0 (Meshy free plan) |
+| Marble fireplace (`assets/props/fireplace.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Arm Chair 01, Green Chair 01 | [Poly Haven](https://polyhaven.com/a/ArmChair_01) | Kirill Sannikov | CC0 |
 | Sofa 01, Chandelier 03 | [Poly Haven](https://polyhaven.com/a/Sofa_01) | Kirill Sannikov | CC0 |
 | Rockingchair 01 | [Poly Haven](https://polyhaven.com/a/Rockingchair_01) | Jorge Camacho | CC0 |
@@ -19,3 +20,6 @@
 | Textures: Dark Wooden Planks, Painted Plaster Wall | [Poly Haven](https://polyhaven.com/a/dark_wooden_planks) | Amal Kumar | CC0 |
 | Textures: Decrepit Wallpaper | [Poly Haven](https://polyhaven.com/a/decrepit_wallpaper) | Rob Tuytel | CC0 |
 | Textures: Quatrefoil Jacquard Fabric, Floral Jacquard | [Poly Haven](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | Rico Cilliers, colormass | CC0 |
+| Wooden Bookshelf Worn | [Poly Haven](https://polyhaven.com/a/wooden_bookshelf_worn) | Ulan Cabanilla | CC0 |
+| Book Encyclopedia Set 01 | [Poly Haven](https://polyhaven.com/a/book_encyclopedia_set_01) | John Malcolm | CC0 |
+| Mantel Clock 01 | [Poly Haven](https://polyhaven.com/a/mantel_clock_01) | Rico Cilliers, Yann Kervran | CC0 |
