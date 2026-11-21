@@ -734,6 +734,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     { name: 'warden', at: [1.1, 0.3, -3.4], rotY: -0.35, light: [0xa070ff, 1.4, [0, 0.85, 0.35]], phase: 0 },
     // the Butler greets whoever comes in, his head-candle lit
     { name: 'butler', at: [-1.1, 0.3, -3.4], rotY: 0.35, light: [0xffa040, 0.8, [0, 1.3, 0.3]], phase: 2.1, flicker: true },
+    // the Night Watchman walks the west half of the ground-floor corridor with his green lantern
+    { name: 'watchman', at: [-9, 0.3, -10.6], rotY: Math.PI / 2, light: [0x60ff70, 1.6, [0.35, 0.55, 0.2]], phase: 4.2, patrol: [-15, -3.5] },
   ];
   BOTS.forEach((b) => loader.loadAsync(`./assets/bots/${b.name}.glb`).then((g) => {
     const bot = new THREE.Group();
@@ -746,6 +748,14 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     bot.add(glow);
     world.add(bot);
     fx.ticks.push((t) => {
+      if (b.patrol) {
+        // there and back at a slow float, turning round at each end
+        const [x0, x1] = b.patrol, len = x1 - x0, speed = 0.7;
+        const u = (t * speed) % (2 * len), out = u < len;
+        bot.position.x = out ? x0 + u : x1 - (u - len);
+        const want = out ? Math.PI / 2 : -Math.PI / 2;
+        bot.rotation.y += Math.atan2(Math.sin(want - bot.rotation.y), Math.cos(want - bot.rotation.y)) * 0.08;
+      }
       bot.position.y = b.at[1] + Math.sin(t * 1.3 + b.phase) * 0.06;
       bot.rotation.z = Math.sin(t * 0.9 + b.phase) * 0.04;
       glow.intensity = b.flicker

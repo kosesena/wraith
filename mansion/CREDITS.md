@@ -7,6 +7,7 @@
 | Lantern ghost (`assets/ghost.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Wraith Warden (`assets/bots/warden.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
 | Butler bot (`assets/bots/butler.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
+| Night Watchman bot (`assets/bots/watchman.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
 | Seven oil paintings (`assets/paintings/`, incl. three ghost portraits) | Generated with Meshy text-to-image (nano-banana-pro) | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Marble fireplace (`assets/props/fireplace.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Arm Chair 01, Green Chair 01 | [Poly Haven](https://polyhaven.com/a/ArmChair_01) | Kirill Sannikov | CC0 |
