@@ -28,6 +28,19 @@ const ROOMS = [
   { slot: 'G-2', level: 2, x: [6, 16] },
 ];
 
+// The Crew wing: across the ground-floor corridor, one room per Kiro Crew bot.
+// A bot without a model yet sleeps behind a boarded door.
+const CREW_Z = [COR_Z[0] - 0.2 - 8.3, COR_Z[0] - 0.2];
+const CREW_DOOR_Z = [COR_Z[0] - 0.2, COR_Z[0]];
+const CREW = [
+  { key: 'gardener', name: 'Gardener', role: 'keeps the dependencies alive', color: 0xff8a30, x: [-21, -14.6], model: null },
+  { key: 'watchman', name: 'Night Watchman', role: 'keeps CI reliable', color: 0x60ff70, x: [-14.4, -8.0], model: 'watchman', light: [0.35, 0.55, 0.2], patrol: [-15, -3.5] },
+  { key: 'butler', name: 'Butler', role: 'conducts the worker sessions', color: 0xffa040, x: [-7.8, -1.8], model: 'butler', light: [0, 1.3, 0.3], flicker: true },
+  { key: 'warden', name: 'Wraith Warden', role: 'proves the tests guard the spec', color: 0xa070ff, x: [1.8, 7.8], model: 'warden', light: [0, 0.85, 0.35] },
+  { key: 'bughunter', name: 'Bug Hunter', role: 'hunts the bugs that survive', color: 0x7dff5a, x: [8.0, 14.4], model: 'bughunter', light: [0, 0.7, 0.3] },
+  { key: 'scribe', name: 'Scribe', role: 'keeps the specs and the docs', color: 0xe8e0d0, x: [14.6, 21], model: null },
+];
+
 function buildPlan() {
   const R = [];
   const add = (r) => { R.push({ ceil: 3.8, ...r }); return r; };
@@ -54,6 +67,12 @@ function buildPlan() {
     add({ type: 'room', index: i, slot: rm.slot, x: rm.x, z: ROOM_Z, y, ceil });
     const cx = (rm.x[0] + rm.x[1]) / 2;
     add({ type: 'door', index: i, x: [cx - 0.65, cx + 0.65], z: DOOR_Z, y, ceil: 2.4 });
+  });
+  // the Crew wing; sleeping bots' doors are boarded up, so no doorway region for them
+  CREW.forEach((b) => {
+    add({ type: 'crew', bot: b.key, x: b.x, z: CREW_Z, y: 0 });
+    const cx = (b.x[0] + b.x[1]) / 2;
+    if (b.model) add({ type: 'crewdoor', bot: b.key, x: [cx - 0.65, cx + 0.65], z: CREW_DOOR_Z, y: 0, ceil: 2.4 });
   });
   return R;
 }
@@ -222,6 +241,85 @@ function plaqueTex(req) {
     g.fillText(req.verdict.toUpperCase(), w / 2, 150);
     g.fillStyle = 'rgba(239,230,210,0.75)'; g.font = '22px Inter, sans-serif';
     wrap(g, req.title, w / 2, 190, w - 70, 26, 2);
+  });
+}
+
+const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+
+// brass-framed name plate beside a Crew bot's door
+function crewPlateTex(b) {
+  return canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#140e0b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#c9a25a'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
+    g.textAlign = 'center';
+    g.fillStyle = 'rgba(239,230,210,0.6)'; g.font = '600 22px Inter, sans-serif';
+    g.fillText('KIRO CREW', w / 2, 58);
+    g.fillStyle = '#efe6d2'; g.font = '600 58px "Cormorant Garamond", serif';
+    g.fillText(b.name, w / 2, 122);
+    g.fillStyle = 'rgba(239,230,210,0.75)'; g.font = '24px Inter, sans-serif';
+    g.fillText(b.role, w / 2, 168);
+    g.fillStyle = b.model ? hex(b.color) : '#8b93ad'; g.font = '600 24px Inter, sans-serif';
+    g.fillText(b.model ? '● AWAKE' : '○ SLEEPING', w / 2, 214);
+  });
+}
+
+// the bot's dashboard on the back wall of its room, filled from the verdicts
+function dashTex(b, reqs) {
+  const all = reqs.length ? reqs : [];
+  const n = (v) => all.filter((r) => r.verdict === v).length;
+  const mutants = all.reduce((s, r) => s + (r.mutants?.total || 0), 0);
+  const killed = all.reduce((s, r) => s + (r.mutants?.killed || 0), 0);
+  const survivors = all.flatMap((r) => (r.survivors || []).map((s) => ({ ...s, id: r.id })));
+  return canvasTex(1024, 640, (g, w, h) => {
+    g.fillStyle = '#0d0a10'; g.fillRect(0, 0, w, h);
+    const c = hex(b.color);
+    g.fillStyle = c; g.font = '600 20px Inter, sans-serif'; g.textAlign = 'left';
+    g.fillText(`KIRO CREW · ${b.role.toUpperCase()}`, 48, 62);
+    g.fillStyle = '#efe6d2'; g.font = '600 64px "Cormorant Garamond", serif';
+    g.fillText(b.name, 48, 128);
+    // heartbeat trace
+    g.strokeStyle = c; g.lineWidth = 3; g.beginPath();
+    const y0 = 168;
+    g.moveTo(48, y0);
+    for (let x = 48; x < w - 48; x += 4) {
+      const k = (x - 48) % 220;
+      const y = k > 100 && k < 112 ? y0 - 26 : k >= 112 && k < 120 ? y0 + 14 : k > 130 && k < 138 ? y0 - 12 : y0;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+    g.fillStyle = 'rgba(239,230,210,0.55)'; g.font = '18px Inter, sans-serif'; g.textAlign = 'right';
+    g.fillText('heartbeat', w - 48, y0 - 14);
+    g.textAlign = 'left';
+    const rows = [];
+    if (b.key === 'warden') {
+      all.forEach((r) => rows.push([`R${r.id}`, r.verdict.toUpperCase(), r.title, VERDICT_COLOR[r.verdict]]));
+      rows.push(['', '', `${n('guarded')} guarded · ${n('haunted')} haunted · ${n('untested')} untested`, '#efe6d2']);
+    } else if (b.key === 'butler') {
+      rows.push(['worker 1', 'DONE', `mutate the code: ${mutants} mutants planted`, c]);
+      rows.push(['worker 2', 'DONE', `trace tests to requirements: ${all.filter((r) => (r.tests || []).length).length} of ${all.length} cited`, c]);
+      rows.push(['worker 3', 'DONE', `judge each requirement: ${all.length} verdicts`, c]);
+    } else if (b.key === 'watchman') {
+      rows.push(['run', 'GREEN', 'every test passes on the real code', c]);
+      rows.push(['mutants', `${killed}/${mutants}`, `caught by the tests (${mutants ? Math.round(100 * killed / mutants) : 0}%)`, c]);
+      rows.push(['doors', `${n('guarded')}`, 'rooms locked and guarded tonight', c]);
+      rows.push(['alarms', `${n('haunted')}`, 'rooms where a mutant got through', VERDICT_COLOR.haunted]);
+    } else if (b.key === 'bughunter') {
+      survivors.slice(0, 9).forEach((s) => rows.push([`R${s.id}`, `${s.file.split('/').pop()}:${s.line}`, `${s.original}  →  ${s.mutated || '(removed)'}`, VERDICT_COLOR.haunted]));
+      rows.push(['', '', `${survivors.length} bugs still loose`, '#efe6d2']);
+    }
+    const lh = rows.length > 8 ? 30 : 44;
+    rows.forEach(([a, bb, t, col], i) => {
+      const y = 228 + i * lh;
+      g.font = `600 ${lh > 40 ? 22 : 18}px "JetBrains Mono", monospace`;
+      g.fillStyle = 'rgba(239,230,210,0.8)'; g.fillText(a, 48, y);
+      g.fillStyle = col; g.fillText(bb, 170, y);
+      g.fillStyle = 'rgba(239,230,210,0.75)'; g.font = `${lh > 40 ? 22 : 18}px Inter, sans-serif`;
+      // one line each, cut with an ellipsis
+      const tx = b.key === 'bughunter' ? 400 : 330, maxW = w - tx - 48;
+      let s = String(t);
+      if (g.measureText(s).width > maxW) { while (s.length > 3 && g.measureText(`${s}…`).width > maxW) s = s.slice(0, -1); s += '…'; }
+      g.fillText(s, tx, y);
+    });
   });
 }
 
@@ -595,7 +693,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         else box(world, MAT.boards, len, h - y0, d, mid, y0, cz);
       }
     } else {
-      const fm = r.type === 'room' || r.type === 'hall' ? MAT.floor : MAT.boards;
+      const fm = r.type === 'room' || r.type === 'hall' || r.type === 'crew' ? MAT.floor : MAT.boards;
       quad(world, fm, new THREE.Vector3(cx, r.y, cz), new THREE.Vector3(0, 1, 0), w, d, fm === MAT.floor ? TILE.parquet : TILE.planks);
     }
     quad(world, MAT.ceiling, new THREE.Vector3(cx, ceilAt(r), cz), new THREE.Vector3(0, -1, 0), w, d, TILE.plaster);
@@ -646,7 +744,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   // corridor sconces
   [0, STORY, 2 * STORY].forEach((y, lv) => {
-    const xs = lv === 2 ? [-10, 0, 10] : [-15, -5, 5, 15];
+    // ground floor: between the Crew wing's doors
+    const xs = lv === 2 ? [-10, 0, 10] : lv === 0 ? [-13.2, -6.6, 6.6, 13.2] : [-15, -5, 5, 15];
     xs.forEach((x) => {
       const l = new THREE.PointLight(0xffa860, 2.2, 7, 1.8);
       l.position.set(x, y + 2.5, COR_Z[0] + 0.3);
@@ -723,26 +822,73 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     }
   });
 
+  // the Crew wing: name plates, doors, a heartbeat light and a dashboard per bot
+  const crewCZ = (CREW_Z[0] + CREW_Z[1]) / 2;
+  const crewDash = [];
+  CREW.forEach((b, k) => {
+    const cx = (b.x[0] + b.x[1]) / 2;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshBasicMaterial({ map: crewPlateTex(b) }));
+    plate.position.set(cx + 1.25, 1.75, COR_Z[0] + 0.03);
+    world.add(plate);
+    if (!b.model) {
+      // boarded up: a shut door flush with the wall and two planks nailed across it
+      const shut = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 0.05), MAT.trim);
+      shut.position.set(cx, 1.2, COR_Z[0] + 0.03); world.add(shut);
+      [0.5, -0.5].forEach((a) => {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.05), MAT.darkWood);
+        plank.position.set(cx, 1.25, COR_Z[0] + 0.08); plank.rotation.z = a; world.add(plank);
+      });
+      return;
+    }
+    [CREW_DOOR_Z[1] + 0.02, CREW_DOOR_Z[0] - 0.02].forEach((z) => {
+      [[-0.74, 1.2, 0.16, 2.48], [0.74, 1.2, 0.16, 2.48], [0, 2.47, 1.64, 0.18]].forEach(([dx, yy, sw, sh]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.05), MAT.trim);
+        m.position.set(cx + dx, yy, z); world.add(m);
+      });
+    });
+    const hinge = new THREE.Group();
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.28, 2.36, 0.05), MAT.trim);
+    leaf.position.set(0.64, 1.18, 0); hinge.add(leaf);
+    hinge.position.set(cx - 0.65, 0, CREW_DOOR_Z[0]);
+    hinge.rotation.y = 2.8;   // swung into the room, back against the wall
+    world.add(hinge);
+    // the plate again above the door inside
+    const inner = plate.clone(); inner.position.set(cx, 2.95, CREW_Z[1] - 0.03); inner.rotation.y = Math.PI; world.add(inner);
+    // the dashboard on the back wall glows in the bot's colour
+    const dash = dashTex(b, requirements);
+    crewDash.push({ b, cx, dash });
+    // heartbeat: the room light gives a double pulse every few seconds
+    const l = new THREE.PointLight(b.color, 3, 10, 1.6);
+    l.position.set(cx, 2.8, crewCZ);
+    scene.add(l);
+    const warm = new THREE.PointLight(0xffb070, 5, 12, 1.6);
+    warm.position.set(cx, 2.8, crewCZ + 1.5);
+    scene.add(warm);
+    const off = k * 0.9;
+    fx.ticks.push((t) => {
+      const p = (t + off) % 4;
+      const bump = (c) => Math.exp(-(((p - c) / 0.09) ** 2));
+      l.intensity = 2 + 6 * bump(0.2) + 4 * bump(0.5);
+    });
+  });
+
   // furniture and paintings arrive asynchronously
   loader.loadAsync('./assets/specter.glb').then((gl) => {
     const src = makeSpecter(gl.scene);
     fx.ghosts.forEach((g) => g.g.add(cloneSkinned(src)));
   }).catch(() => {});
-  // the Kiro Crew bots live here as ghosts; each floats in place with its own light
-  const BOTS = [
-    // Wraith Warden, the keeper of the house, waits in the entrance hall facing the door
-    { name: 'warden', at: [1.1, 0.3, -3.4], rotY: -0.35, light: [0xa070ff, 1.4, [0, 0.85, 0.35]], phase: 0 },
-    // the Butler greets whoever comes in, his head-candle lit
-    { name: 'butler', at: [-1.1, 0.3, -3.4], rotY: 0.35, light: [0xffa040, 0.8, [0, 1.3, 0.3]], phase: 2.1, flicker: true },
-    // the Night Watchman walks the west half of the ground-floor corridor with his green lantern
-    { name: 'watchman', at: [-9, 0.3, -10.6], rotY: Math.PI / 2, light: [0x60ff70, 1.6, [0.35, 0.55, 0.2]], phase: 4.2, patrol: [-15, -3.5] },
-  ];
-  // the Bug Hunter works the first haunted room: its surviving mutants are his bugs
-  const bugRoom = roomRegions.find((r) => reqOf(r.index).verdict === 'haunted');
-  if (bugRoom) {
-    const [x0, x1] = bugRoom.x;
-    BOTS.push({ name: 'bughunter', at: [(x0 + x1) / 2, bugRoom.y + 0.3, -5.4], rotY: Math.PI / 2, light: [0x7dff5a, 1.3, [0, 0.7, 0.3]], phase: 1.3, patrol: [x0 + 1.8, x1 - 1.8], speed: 0.5 });
-  }
+  // the Kiro Crew bots live in their rooms as ghosts, facing the door, each with its own light;
+  // the Night Watchman is out on his rounds in the corridor
+  const BOTS = CREW.filter((b) => b.model).map((b, k) => {
+    const cx = (b.x[0] + b.x[1]) / 2;
+    const power = b.key === 'butler' ? 0.8 : b.key === 'watchman' ? 1.6 : 1.3;
+    return {
+      name: b.model, phase: k * 1.7, flicker: b.flicker, patrol: b.patrol,
+      at: b.patrol ? [(b.patrol[0] + b.patrol[1]) / 2, 0.3, COR_Z[0] + 0.9] : [cx, 0.3, crewCZ + 1.2],
+      rotY: b.patrol ? Math.PI / 2 : 0,
+      light: [b.color, power, b.light],
+    };
+  });
   BOTS.forEach((b) => loader.loadAsync(`./assets/bots/${b.name}.glb`).then((g) => {
     const bot = new THREE.Group();
     bot.add(g.scene);
@@ -809,9 +955,25 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const hp = new THREE.PointLight(0xff8a30, 2.5, 4, 1.8); hp.position.set(2.2, 0.5, -7.3); scene.add(hp);
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
+    // Crew wing: the dashboard on the back wall, a bookcase of memories, a table with glowing memory jars
+    crewDash.forEach(({ b, cx, dash }) => {
+      const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
+      if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.55; }
+      place(world, props, 'bookcase', b.x[0] + 0.32, 0, crewCZ, Math.PI / 2);
+      const tx = b.x[1] - 1.1, tz = crewCZ + 0.4;
+      place(world, props, 'table', tx, 0, tz);
+      place(world, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
+      const jarMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, roughness: 0.2 });
+      [[0.12, -0.12, 0.2], [0.3, 0.1, 0.15], [0.05, 0.16, 0.12]].forEach(([dx, dz, hgt]) => {
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, hgt, 14), jarMat);
+        jar.position.set(tx + dx, 0.75 + hgt / 2, tz + dz); world.add(jar);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 14), MAT.brass);
+        lid.position.set(tx + dx, 0.75 + hgt + 0.012, tz + dz); world.add(lid);
+      });
+    });
     // corridors: a portrait between the doors on every floor, a chair under some
     [0, STORY, 2 * STORY].forEach((y, lv) => {
-      const xs = lv === 2 ? [-12, -4, 6] : [-17, -8, 6, 18];
+      const xs = lv === 2 ? [-12, -4, 6] : lv === 0 ? [-14.6, -8.0, 8.0, 14.6] : [-17, -8, 6, 18];
       xs.forEach((x, k) => {
         hang(world, paintings[(k + lv) % 4], x, y + 1.85, COR_Z[0] + 0.05, 0, 0.8);
         if (k % 2 === 0) place(world, props, 'greenchair', x, y, COR_Z[0] + 0.45, 0, 0.95);
