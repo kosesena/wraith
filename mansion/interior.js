@@ -728,6 +728,23 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const src = makeSpecter(gl.scene);
     fx.ghosts.forEach((g) => g.g.add(cloneSkinned(src)));
   }).catch(() => {});
+  // Wraith Warden, the keeper of the house, waits in the entrance hall facing the door
+  loader.loadAsync('./assets/bots/warden.glb').then((g) => {
+    const warden = new THREE.Group();
+    warden.add(g.scene);
+    warden.position.set(1.1, 0.3, -3.4);
+    warden.rotation.y = -0.35;
+    const glow = new THREE.PointLight(0xa070ff, 1.6, 3.5, 2);
+    glow.position.set(0, 0.85, 0.35);
+    warden.add(glow);
+    world.add(warden);
+    fx.ticks.push((t) => {
+      warden.position.y = 0.3 + Math.sin(t * 1.3) * 0.06;
+      warden.rotation.z = Math.sin(t * 0.9) * 0.04;
+      glow.intensity = 1.4 + 0.4 * Math.sin(t * 2.1);
+    });
+  }).catch(() => {});
+
   Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
     roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
     // cobwebs: thick in untested rooms, a couple in haunted ones, none where someone still keeps house
