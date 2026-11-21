@@ -453,6 +453,102 @@ function furnish(group, r, req, fx, survivors, props, paintings) {
   });
 }
 
+// ---------- the mutants' ghosts: a Meshy-made Victorian clerk rendered as light, not paint ----------
+const SPECTER_UNIFORMS = { uTime: { value: 0 } };
+
+function makeSpecter(scene) {
+  const holder = new THREE.Group();
+  const box = new THREE.Box3().setFromObject(scene);
+  const h = box.max.y - box.min.y;
+  scene.scale.setScalar(1.75 / h);
+  box.setFromObject(scene);
+  scene.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    const bb = o.geometry.boundingBox;
+    o.material = new THREE.ShaderMaterial({
+      uniforms: { ...SPECTER_UNIFORMS, map: { value: o.material.map }, uTop: { value: bb.max.y }, uBottom: { value: bb.min.y } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        uniform float uTime, uTop, uBottom;
+        varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vH;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float hgt = (p.y - uBottom) / (uTop - uBottom);           // 0 feet .. 1 head
+          float loose = pow(1.0 - hgt, 2.0);
+          float A = uTop - uBottom;
+          p.x += A * loose * 0.06 * sin(uTime * 1.7 - hgt * 9.0 + p.z / A * 6.0);
+          p.z += A * loose * 0.05 * cos(uTime * 1.3 - hgt * 7.0 + p.x / A * 5.0);
+          vH = hgt;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vV = -mv.xyz;
+          vN = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform sampler2D map; uniform float uTime;
+        varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vH;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+        void main() {
+          float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.4);
+          float lum = dot(texture2D(map, vUv).rgb, vec3(0.3, 0.59, 0.11));
+          float n = noise(vUv * 14.0 + vec2(0.0, uTime * 0.6));
+          float dissolve = smoothstep(0.02, 0.55, vH + (n - 0.5) * 0.35);   // feet melt into mist
+          float flicker = 0.85 + 0.15 * sin(uTime * 23.0 + vH * 5.0) * sin(uTime * 3.1);
+          vec3 body = mix(vec3(0.10, 0.28, 0.20), vec3(0.62, 0.95, 0.78), lum);
+          vec3 rim = vec3(0.45, 1.0, 0.70) * fres * 1.6;
+          float a = (0.16 + 0.6 * lum + 0.75 * fres) * dissolve * flicker;
+          gl_FragColor = vec4((body * 0.85 + rim) * a, a);
+        }`,
+    });
+  });
+  holder.add(scene);
+  return holder;
+}
+
+// a thin trail of cold mist the ghost leaves behind
+function makeMist() {
+  const N = 90;
+  const pos = new Float32Array(N * 3), life = new Float32Array(N);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: MIST_TEX, size: 0.45, color: 0x9fffd0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  points.frustumCulled = false;
+  let k = 0, acc = 0;
+  return {
+    points,
+    update(dt, at) {
+      acc += dt;
+      while (acc > 0.035) {
+        acc -= 0.035;
+        pos[k * 3] = at.x + (Math.random() - 0.5) * 0.5;
+        pos[k * 3 + 1] = at.y + 0.1 + Math.random() * 0.6;
+        pos[k * 3 + 2] = at.z + (Math.random() - 0.5) * 0.5;
+        life[k] = 1;
+        k = (k + 1) % N;
+      }
+      for (let i = 0; i < N; i++) {
+        if (life[i] <= 0) { pos[i * 3 + 1] = -999; continue; }
+        life[i] -= dt * 0.45;
+        pos[i * 3 + 1] += dt * 0.12;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
+const MIST_TEX = canvasTex(64, 64, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
 // ---------- the ghost we play ----------
 export function createInterior({ requirements, loader, input, onRoom }) {
   const plan = buildPlan();
@@ -601,17 +697,22 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     } else if (req.verdict === 'haunted') {
       const l = new THREE.PointLight(0x6dffa8, 4, 8, 1.6); l.position.set(cx, r.y + 1.8, ZC); scene.add(l);
       fx.roomLights.push({ l, base: 4, kind: 'haunt', phase: Math.random() * 9 });
-      const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: ghostTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-      g.scale.set(0.9, 1.35, 1);
-      g.position.set(cx, r.y + 1.5, ZC);
+      const g = new THREE.Group();
+      g.position.set(cx, r.y, ZC);
       scene.add(g);
-      fx.ghosts.push({ g, r, phase: Math.random() * 9 });
+      const mist = makeMist();
+      scene.add(mist.points);
+      fx.ghosts.push({ g, r, phase: Math.random() * 9, mist, last: g.position.clone() });
     } else {
       const l = new THREE.PointLight(0x7f93ff, 1.2, 5, 1.8); l.position.set(cx, r.y + 1.8, -0.6); scene.add(l);
     }
   });
 
   // furniture and paintings arrive asynchronously
+  loader.loadAsync('./assets/specter.glb').then((gl) => {
+    const src = makeSpecter(gl.scene);
+    fx.ghosts.forEach((g) => g.g.add(cloneSkinned(src)));
+  }).catch(() => {});
   Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
     roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
     // entrance hall
@@ -655,6 +756,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function update(dt, t) {
     walker.update(dt, t);
+    void dt;
     const reg = regionAt(plan, walker.pos.x, walker.pos.z, walker.floor);
     const roomIdx = reg && reg.type === 'room' ? reg.index : -1;
     if (roomIdx !== room) { room = roomIdx; onRoom(roomIdx); }
@@ -666,11 +768,21 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         ? r.base * (0.92 + 0.08 * Math.sin(t * 9 + r.phase))
         : r.base * (0.6 + 0.4 * Math.abs(Math.sin(t * 5.3 + r.phase) * Math.sin(t * 1.9 + r.phase)));
     });
+    SPECTER_UNIFORMS.uTime.value = t;
     fx.ghosts.forEach((g) => {
       const { r } = g;
-      const cx = (r.x[0] + r.x[1]) / 2, hw = (r.x[1] - r.x[0]) / 2 - 0.8;
-      g.g.position.set(cx + Math.sin(t * 0.5 + g.phase) * hw, r.y + 1.5 + Math.sin(t * 1.4 + g.phase) * 0.2, ZC + Math.sin(t * 0.37 + g.phase * 2) * 2.8);
-      g.g.material.opacity = 0.55 + 0.35 * Math.sin(t * 2 + g.phase);
+      const cx = (r.x[0] + r.x[1]) / 2, hw = (r.x[1] - r.x[0]) / 2 - 1.2;
+      const ph = g.phase, slow = t * 0.32;
+      g.g.position.set(cx + Math.sin(slow + ph) * hw, r.y + 0.25 + Math.sin(t * 1.1 + ph) * 0.08, ZC + Math.sin(slow * 0.73 + ph * 2) * 2.6);
+      const v = g.g.position.clone().sub(g.last);
+      if (v.lengthSq() > 1e-7) {
+        const target = Math.atan2(v.x, v.z);
+        const dA = Math.atan2(Math.sin(target - g.g.rotation.y), Math.cos(target - g.g.rotation.y));
+        g.g.rotation.y += dA * Math.min(1, dt * 2);
+      }
+      g.g.rotation.z = Math.sin(t * 0.9 + ph) * 0.05;
+      g.last.copy(g.g.position);
+      g.mist.update(dt, g.g.position);
     });
     fx.dust.forEach((d) => { d.rotation.y = Math.sin(t * 0.05) * 0.05; });
     fx.rockers.forEach((r) => { r.o.rotation.x = Math.sin(t * 1.6 + r.phase) * 0.09; });
