@@ -24,3 +24,9 @@
 | Wooden Bookshelf Worn | [Poly Haven](https://polyhaven.com/a/wooden_bookshelf_worn) | Ulan Cabanilla | CC0 |
 | Book Encyclopedia Set 01 | [Poly Haven](https://polyhaven.com/a/book_encyclopedia_set_01) | John Malcolm | CC0 |
 | Mantel Clock 01 | [Poly Haven](https://polyhaven.com/a/mantel_clock_01) | Rico Cilliers, Yann Kervran | CC0 |
+| Gravestone group (`assets/props/graves.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
+| Large Iron Gate, Street Lamp 01 | [Poly Haven](https://polyhaven.com/a/large_iron_gate) | Josh Dean | CC0 |
+| Dead trees (Island Tree 01 with its leaves removed) | [Poly Haven](https://polyhaven.com/a/island_tree_01) | Rico Cilliers, Rob Tuytel | CC0 |
+| Tree Stump 01 | [Poly Haven](https://polyhaven.com/a/tree_stump_01) | Rob Tuytel | CC0 |
+| Textures: Forest Leaves 04 | [Poly Haven](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | CC0 |
+| Textures: Gravel Stones | [Poly Haven](https://polyhaven.com/a/gravel_stones) | Amal Kumar | CC0 |

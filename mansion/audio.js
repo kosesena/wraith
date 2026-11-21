@@ -1,6 +1,6 @@
 // All sound is synthesised in the browser (no recordings, nothing to license):
 // a low haunted drone with wind and a slow minor music box, plus a door creak.
-let ctx = null, master = null, reverb = null, started = false, muted = false;
+let ctx = null, master = null, reverb = null, started = false, muted = true;   // silent until the viewer turns sound on
 
 function impulse(seconds = 3.5, decay = 2.6) {
   const len = ctx.sampleRate * seconds;
@@ -135,4 +135,20 @@ export function creak() {
   tg.gain.setValueAtTime(0, t + 1.64); tg.gain.linearRampToValueAtTime(0.35, t + 1.67); tg.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
   th.connect(tg); tg.connect(master); tg.connect(reverb);
   th.start(t + 1.6); th.stop(t + 2.3);
+}
+
+// distant rolling thunder: low-passed noise with a slow, uneven decay
+export function thunder() {
+  if (!ctx || !started) return;
+  const t = ctx.currentTime;
+  const n = ctx.createBufferSource(); n.buffer = noiseBuffer(5);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(120, t + 3.5);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.9, t + 0.08);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.6);
+  g.gain.linearRampToValueAtTime(0.6, t + 1.0);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 4.5);
+  n.connect(lp).connect(g); g.connect(master); g.connect(reverb);
+  n.start(t); n.stop(t + 5);
 }

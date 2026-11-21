@@ -10,7 +10,8 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createInterior } from './interior.js';
 import { createGhost, Input, Walker } from './ghost.js';
-import { startAudio, creak, setMuted, isMuted } from './audio.js';
+import { startAudio, creak, thunder, setMuted, isMuted } from './audio.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
@@ -47,7 +48,7 @@ document.body.prepend(renderer.domElement);
 
 const NIGHT = new THREE.Color(0x0a0f1f);
 const scene = new THREE.Scene();
-scene.background = NIGHT;
+scene.background = NIGHT.clone();
 scene.fog = new THREE.FogExp2(NIGHT, 0.022);
 
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 400);
@@ -111,7 +112,19 @@ scene.add(moonSprite);
 }
 
 // ground
-const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 64), new THREE.MeshStandardMaterial({ color: 0x0d140f, roughness: 1 }));
+const texLoader = new THREE.TextureLoader();
+function pbrTiled(name, metres, span, tint = 0xffffff) {
+  const load = (k, srgb) => {
+    const t = texLoader.load(`./assets/textures/${name}_${k}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(span / metres, span / metres);
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return new THREE.MeshStandardMaterial({ color: tint, map: load('diff', true), normalMap: load('nor'), roughnessMap: load('rough') });
+}
+const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 64), pbrTiled('forest_leaves_04', 1.5, 320, 0x6a6458));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -392,7 +405,7 @@ function toYard({ fromInside = false } = {}) {
     yard.place(0, doorZ + 1.4, porchAt(doorZ + 1.4), 0);
     yard.facing = Math.PI;
   } else {
-    yard.place(0, doorZ + 9, 0, 0);
+    yard.place(0, YARD.zFront - 1.6, 0, 0);   // just inside the gate, facing the house
   }
   useCamera(walkCam, scene);
   input.setEnabled(true);
@@ -456,8 +469,11 @@ function porchAt(z) {
   const a = porch[i], b = porch[i + 1];
   return a.y + (b.y - a.y) * THREE.MathUtils.clamp((z - a.z) / 0.25, 0, 1);
 }
+const YARD = { x: 21.5, zFront: 19.5, zBack: -15.5 };
+const obstacles = [];   // { x, z, r } circles: tree trunks, graves, lamp posts
 function yardBlocked(x, z) {
-  if (Math.hypot(x, z) > 45) return true;
+  if (Math.abs(x) > YARD.x || z > YARD.zFront || z < YARD.zBack) return true;
+  if (obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) return true;
   const lane = Math.abs(x) < 0.95 && z > doorZ + 0.3;
   if (lane) return false;
   if (x > -8 && x < 8 && z > -6.2 && z < 2.0) return true;
@@ -501,6 +517,75 @@ gltf.scene.updateMatrixWorld(true);
   doorSpill.position.set(0, sill + 1.6, doorZ + 0.8);
   doorPick.position.set(0, sill + 1.3, doorZ + 0.3);
 }
+
+// ---------- the yard: gravel path, iron fence and gate, lamps, dead trees, graves, lightning ----------
+async function buildYard() {
+  const get = (n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null);
+  const [gate, lamp, tree, graves, stump] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump'].map(get));
+  const put = (src, x, z, rot = 0, sc = 1, block = 0) => {
+    if (!src) return null;
+    const o = cloneSkinned(src);
+    o.position.set(x, 0, z); o.rotation.y = rot; o.scale.setScalar(sc);
+    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    scene.add(o);
+    if (block) obstacles.push({ x, z, r: block });
+    return o;
+  };
+  // gravel path from the gate to the porch steps
+  const pathLen = YARD.zFront - (doorZ + 4.4);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.6, pathLen), pbrTiled('gravel_stones', 2, pathLen, 0x8a8680));
+  path.material.map.repeat.set(1.3, pathLen / 2); path.material.normalMap.repeat.copy(path.material.map.repeat); path.material.roughnessMap.repeat.copy(path.material.map.repeat);
+  path.rotation.x = -Math.PI / 2; path.position.set(0, 0.012, (YARD.zFront + doorZ + 4.4) / 2);
+  path.receiveShadow = true;
+  scene.add(path);
+  // wrought iron fence: instanced pickets with spear tips and two rails, gap for the gate
+  const iron = new THREE.MeshStandardMaterial({ color: 0x15130f, metalness: 0.6, roughness: 0.55 });
+  const runs = [
+    [[-YARD.x - 0.3, YARD.zFront + 0.3], [-1.5, YARD.zFront + 0.3]], [[1.5, YARD.zFront + 0.3], [YARD.x + 0.3, YARD.zFront + 0.3]],
+    [[YARD.x + 0.3, YARD.zFront + 0.3], [YARD.x + 0.3, YARD.zBack - 0.3]], [[YARD.x + 0.3, YARD.zBack - 0.3], [-YARD.x - 0.3, YARD.zBack - 0.3]],
+    [[-YARD.x - 0.3, YARD.zBack - 0.3], [-YARD.x - 0.3, YARD.zFront + 0.3]],
+  ];
+  const posts = [];
+  runs.forEach(([a, b]) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.floor(len / 0.16);
+    for (let i = 0; i <= n; i++) { const t = i / n; posts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    [0.25, 1.55].forEach((h) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.04), iron);
+      rail.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2);
+      rail.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+      scene.add(rail);
+    });
+  });
+  const picket = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.7, 6), iron, posts.length);
+  const tip = new THREE.InstancedMesh(new THREE.ConeGeometry(0.035, 0.14, 6), iron, posts.length);
+  const m4 = new THREE.Matrix4();
+  posts.forEach(([x, z], i) => {
+    const lean = (Math.random() - 0.5) * 0.04;   // the old fence is not quite straight
+    m4.makeRotationZ(lean).setPosition(x, 0.85, z); picket.setMatrixAt(i, m4);
+    m4.makeRotationZ(lean).setPosition(x + lean * 1.7, 1.77, z); tip.setMatrixAt(i, m4);
+  });
+  picket.castShadow = true;
+  scene.add(picket, tip);
+  put(gate, 0, YARD.zFront + 0.3, 0, 1.0);
+  // street lamps either side of the path, each with a warm pool of light
+  [[-2.1, YARD.zFront - 3], [2.1, YARD.zFront - 3], [-2.1, doorZ + 7.5], [2.1, doorZ + 7.5]].forEach(([x, z], i) => {
+    put(lamp, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0.95, 0.35);
+    const l = new THREE.PointLight(0xffc27a, 9, 11, 1.8);
+    l.position.set(x, 3.45, z);
+    scene.add(l);
+    yardLamps.push({ l, phase: i * 1.7 });
+  });
+  // dead trees and a stump
+  [[-12, 9, 0.3, 1.25], [13.5, 11, 2.1, 1.4], [-17, -5, 4.0, 1.1], [17.5, -7, 1.0, 1.3], [-7.5, 16.5, 5.2, 0.9], [10, -12.5, 3.3, 1.15], [-19.5, 15.5, 1.7, 1.0]]
+    .forEach(([x, z, r, s]) => put(tree, x, z, r, s, 0.6 * s));
+  put(stump, 6.5, 16, 1.2, 0.8, 0.7);
+  // the family plot
+  [[-14.5, 3.5, 0.5], [-17.5, 11.5, -0.35], [14.5, 2.5, 2.7], [16.5, 15, 3.4]].forEach(([x, z, r]) => put(graves, x, z, r, 1, 1.3));
+}
+const yardLamps = [];
+const lightning = { next: 8 + Math.random() * 10, t: -1 };
+buildYard();
 
 const yardGhost = createGhost(loader);
 yardGhost.group.visible = false;
@@ -599,6 +684,14 @@ renderer.setAnimationLoop(() => {
     }
   });
 
+  yardLamps.forEach(({ l, phase }) => { l.intensity = 9 * (0.93 + 0.07 * Math.sin(t * 17 + phase) * Math.sin(t * 5.3 + phase)); });
+  // lightning: a double flash every 10-25 s, thunder a moment later
+  if (t > lightning.next) { lightning.t = t; lightning.next = t + 10 + Math.random() * 15; setTimeout(() => thunder(), 600 + Math.random() * 900); }
+  const lt = t - lightning.t;
+  const flash = lt >= 0 && lt < 0.6 ? Math.max(0, 1 - lt / 0.12) + (lt > 0.22 ? Math.max(0, 0.7 - (lt - 0.22) / 0.2) : 0) : 0;
+  moon.intensity = 1.6 + flash * 9;
+  scene.background.copy(NIGHT).lerp(new THREE.Color(0x6a7aa8), Math.min(1, flash * 0.6));
+  scene.fog.color.copy(scene.background);
   mists.forEach((m) => {
     m.position.x += Math.sin(t * 0.1 + m.userData.phase) * m.userData.speed * 0.02;
     m.material.opacity = 0.25 + 0.1 * Math.sin(t * 0.3 + m.userData.phase);
