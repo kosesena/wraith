@@ -152,3 +152,41 @@ export function thunder() {
   n.connect(lp).connect(g); g.connect(master); g.connect(reverb);
   n.start(t); n.stop(t + 5);
 }
+
+// a witch's cackle: a falling run of "ha"s with a nasal, wobbling voice (formant filters over a buzz)
+export function cackle() {
+  if (!ctx || !started) return;
+  const t0 = ctx.currentTime;
+  const out = ctx.createGain(); out.gain.value = 0.55;
+  out.connect(master); out.connect(reverb);
+  const formants = [[820, 6], [1250, 8], [2700, 10]];
+  const syl = 8;
+  for (let i = 0; i < syl; i++) {
+    const t = t0 + i * 0.16 + (i > 4 ? (i - 4) * 0.02 : 0);
+    const f0 = 620 - i * 28 + (i % 2) * 40;
+    const src = ctx.createOscillator(); src.type = 'sawtooth';
+    src.frequency.setValueAtTime(f0 * 1.15, t);
+    src.frequency.exponentialRampToValueAtTime(f0 * 0.82, t + 0.13);
+    const vib = ctx.createOscillator(); vib.frequency.value = 28;
+    const vg = ctx.createGain(); vg.gain.value = 18;
+    vib.connect(vg).connect(src.frequency);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(1, t + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+    formants.forEach(([f, q], j) => {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const g = ctx.createGain(); g.gain.value = [1, 0.7, 0.35][j];
+      src.connect(bp).connect(g).connect(env);
+    });
+    // breathy "h" at the start of each syllable
+    const n = ctx.createBufferSource(); n.buffer = noiseBuffer(0.2);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.25, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    n.connect(hp).connect(ng).connect(out);
+    env.connect(out);
+    src.start(t); vib.start(t); n.start(t);
+    src.stop(t + 0.16); vib.stop(t + 0.16); n.stop(t + 0.06);
+  }
+}

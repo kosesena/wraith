@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createGhost, Walker } from './ghost.js';
 import { cornerWeb } from './halloween.js';
+import { createCat } from './companion.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const STORY = 4.0;
@@ -768,10 +769,13 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     floorAt: (x, z, y) => { const r = regionAt(plan, x, z, y); return r ? floorAt(r, x, z) : null; },
     ceilAt: (x, z, y) => { const r = regionAt(plan, x, z, y); return r ? ceilAt(r) : null; },
   });
+  const cat = createCat(loader);
+  scene.add(cat.group);
   let room = -1;
 
   function update(dt, t) {
     walker.update(dt, t);
+    cat.update(dt, t, walker.pos, walker.floor);
     void dt;
     const reg = regionAt(plan, walker.pos.x, walker.pos.z, walker.floor);
     const roomIdx = reg && reg.type === 'room' ? reg.index : -1;
@@ -827,9 +831,9 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   // i < 0: just inside the front door, facing into the hall
   function placeAt(i) {
-    if (i < 0) { walker.place(0, -1.6, 0, 0); return; }
+    if (i < 0) { walker.place(0, -1.6, 0, 0); cat.reset(walker.pos, 0); return; }
     const r = roomRegions.find((q) => q.index === i);
-    if (r) walker.place((r.x[0] + r.x[1]) / 2, ROOM_Z[0] + 1.6, r.y, Math.PI);
+    if (r) { walker.place((r.x[0] + r.x[1]) / 2, ROOM_Z[0] + 1.6, r.y, Math.PI); cat.reset(walker.pos, r.y); }
   }
 
   const atFrontDoor = () => walker.floor < 0.1 && Math.abs(walker.pos.x) < 1.3 && walker.pos.z > -1.3;

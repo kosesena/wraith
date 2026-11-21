@@ -171,3 +171,87 @@ export function candleCluster(group, at, n = 5) {
     flames.forEach((f, i) => f.scale.set(0.04, 0.07 + 0.02 * Math.sin(t * (11 + i) + i), 1));
   };
 }
+
+// ---------- a witch on her broom crossing the moon now and then ----------
+const WITCH_TEX = canvasTex(512, 256, (g) => {
+  g.fillStyle = '#040406';
+  g.strokeStyle = '#040406';
+  g.lineCap = 'round';
+  // broom handle
+  g.lineWidth = 7;
+  g.beginPath(); g.moveTo(60, 170); g.lineTo(430, 150); g.stroke();
+  // bristles fanning out behind
+  g.lineWidth = 2.5;
+  for (let i = 0; i < 26; i++) { g.beginPath(); g.moveTo(80, 168); g.lineTo(8 + Math.random() * 20, 132 + i * 3.2 + Math.random() * 6); g.stroke(); }
+  g.beginPath(); g.ellipse(82, 168, 14, 10, 0, 0, Math.PI * 2); g.fill();
+  // body leaning forward, cape streaming back
+  g.beginPath();
+  g.moveTo(300, 150); g.quadraticCurveTo(290, 110, 262, 92); g.quadraticCurveTo(240, 80, 222, 96);
+  g.quadraticCurveTo(170, 110, 120, 126); g.quadraticCurveTo(150, 128, 132, 140); g.quadraticCurveTo(190, 136, 230, 150);
+  g.closePath(); g.fill();
+  // arm reaching to the handle
+  g.lineWidth = 9; g.beginPath(); g.moveTo(268, 106); g.quadraticCurveTo(300, 118, 330, 150); g.stroke();
+  // leg and pointed boot
+  g.lineWidth = 10; g.beginPath(); g.moveTo(245, 150); g.quadraticCurveTo(262, 176, 300, 186); g.stroke();
+  g.beginPath(); g.moveTo(296, 180); g.lineTo(326, 186); g.lineTo(296, 192); g.fill();
+  // head, crooked nose and chin
+  g.beginPath(); g.arc(272, 84, 14, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(282, 80); g.lineTo(300, 88); g.lineTo(283, 90); g.fill();
+  // hat: wide brim and a bent cone
+  g.beginPath(); g.ellipse(266, 72, 30, 6, -0.25, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(250, 70); g.quadraticCurveTo(250, 30, 222, 18); g.quadraticCurveTo(250, 34, 284, 64); g.fill();
+  // hair trailing
+  g.lineWidth = 3;
+  for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(258, 86); g.quadraticCurveTo(230, 92 + i * 3, 205, 96 + i * 5); g.stroke(); }
+});
+
+export function addWitch(scene, { from = new THREE.Vector3(-90, 40, -110), to = new THREE.Vector3(60, 52, -110), every = [22, 40] } = {}) {
+  const sprite = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.5), new THREE.MeshBasicMaterial({ map: WITCH_TEX, transparent: true, depthWrite: false, fog: false }));
+  sprite.visible = false;
+  scene.add(sprite);
+  let start = 6 + Math.random() * 6, dur = 9;
+  return (t, camera) => {
+    const k = (t - start) / dur;
+    if (k > 1) { start = t + every[0] + Math.random() * (every[1] - every[0]); sprite.visible = false; return; }
+    if (k < 0) { sprite.visible = false; return; }
+    sprite.visible = true;
+    sprite.position.lerpVectors(from, to, k);
+    sprite.position.y += Math.sin(k * Math.PI * 3) * 1.6;      // a swoop or two on the way
+    sprite.quaternion.copy(camera.quaternion);                 // always face the viewer
+    sprite.rotateZ(Math.sin(k * Math.PI * 3) * 0.12);
+  };
+}
+
+// ---------- and now and then she swoops low over the ghost, cackling ----------
+export function addWitchFlyby(scene, { getTarget, onClosest, every = [28, 50] } = {}) {
+  const sprite = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: WITCH_TEX, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  sprite.visible = false;
+  scene.add(sprite);
+  let start = 14 + Math.random() * 8, dur = 4.2, from = null, to = null, cackled = false;
+  return (t, camera, active) => {
+    if (!active) { sprite.visible = false; return; }
+    if (t > start + dur) { start = t + every[0] + Math.random() * (every[1] - every[0]); sprite.visible = false; from = null; return; }
+    if (t < start) { sprite.visible = false; return; }
+    if (!from) {
+      // a straight pass across the camera's view, 4-5 m above the ghost
+      const g = getTarget();
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+      const fwd = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate().setY(0).normalize();
+      const mid = g.clone().addScaledVector(fwd, 3).setY(g.y + 4.2);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      from = mid.clone().addScaledVector(right, -26 * dir).add(new THREE.Vector3(0, 4, 0)).addScaledVector(fwd, 6);
+      to = mid.clone().addScaledVector(right, 26 * dir).add(new THREE.Vector3(0, 6, 0)).addScaledVector(fwd, -4);
+      sprite.userData.dir = dir;
+      cackled = false;
+    }
+    const k = (t - start) / dur;
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    sprite.visible = true;
+    sprite.position.lerpVectors(from, to, e);
+    sprite.position.y -= Math.sin(k * Math.PI) * 4.5;            // dip down over us
+    sprite.quaternion.copy(camera.quaternion);
+    if (sprite.userData.dir < 0) sprite.rotateY(Math.PI);          // fly the right way round
+    sprite.rotateZ(-Math.sin(k * Math.PI * 2) * 0.15);
+    if (!cackled && k > 0.42) { cackled = true; onClosest && onClosest(); }
+  };
+}

@@ -10,9 +10,10 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createInterior } from './interior.js';
 import { createGhost, Input, Walker } from './ghost.js';
-import { startAudio, creak, thunder, setMuted, isMuted } from './audio.js';
+import { startAudio, creak, thunder, cackle, setMuted, isMuted } from './audio.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { addBats, addLeaves, candleCluster, cornerWeb } from './halloween.js';
+import { addBats, addLeaves, candleCluster, cornerWeb, addWitch, addWitchFlyby } from './halloween.js';
+import { createCat } from './companion.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
@@ -390,6 +391,7 @@ function toOverview() {
   mode = 'overview';
   input.setEnabled(false);
   yardGhost.group.visible = false;
+  yardCat.group.visible = false;
   useCamera(camera, scene);
   setHud('overview');
   home();
@@ -402,12 +404,14 @@ function toYard({ fromInside = false } = {}) {
   controls.enabled = false;
   $('detail').style.display = 'none'; active = -1; markList();
   yardGhost.group.visible = true;
+  yardCat.group.visible = true;
   if (fromInside) {
     yard.place(0, doorZ + 1.4, porchAt(doorZ + 1.4), 0);
     yard.facing = Math.PI;
   } else {
     yard.place(0, YARD.zFront - 1.6, 0, 0);   // just inside the gate, facing the house
   }
+  yardCat.reset(yard.pos, yard.floor);
   useCamera(walkCam, scene);
   input.setEnabled(true);
   setHud('yard');
@@ -419,6 +423,7 @@ function toInside(i) {
   flight = null;
   controls.enabled = false;
   yardGhost.group.visible = false;
+  yardCat.group.visible = false;
   interior.placeAt(i);
   input.setEnabled(true);
   useCamera(interior.camera, interior.scene);
@@ -522,7 +527,7 @@ gltf.scene.updateMatrixWorld(true);
 // ---------- the yard: gravel path, iron fence and gate, lamps, dead trees, graves, lightning ----------
 async function buildYard() {
   const get = (n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null);
-  const [gate, lamp, tree, graves, stump, pumpkins] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins'].map(get));
+  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron'].map(get));
   const put = (src, x, z, rot = 0, sc = 1, block = 0) => {
     if (!src) return null;
     const o = cloneSkinned(src);
@@ -596,6 +601,44 @@ async function buildYard() {
       scene.add(l);
       yardLamps.push({ l, phase: x * 3.1, base: 3.5, fast: true });
     });
+  // figures: a skeleton rocking on the porch with a pumpkin in its lap, a skull and a lantern by the door,
+  // a raven watching the gate and a witch's cauldron bubbling among the graves
+  const sk = put(skeleton, 3.5, doorZ + 4.9, -0.7, 1.15, 0.7);
+  if (sk) { yardTicks.push((t) => { sk.rotation.x = Math.sin(t * 1.15) * 0.07; }); }
+  const sp = put(skullPumpkin, -3.2, doorZ + 4.6, 0.5, 1.2, 0.5);
+  if (sp) {
+    const l = new THREE.PointLight(0xff8a30, 2.6, 4, 1.8); l.position.set(-2.95, 0.4, doorZ + 4.95); scene.add(l);
+    yardLamps.push({ l, phase: 4.2, base: 2.6, fast: true });
+  }
+  const rv = put(raven, -3.3, YARD.zFront - 2.2, Math.PI / 2, 1.0, 0.4);
+  if (rv) {
+    let look = 0, next = 0, target = 0;
+    yardTicks.push((t) => {
+      if (t > next) { next = t + 1.5 + Math.random() * 3.5; target = (Math.random() - 0.5) * 1.6; }
+      look += (target - look) * 0.25;                      // birds turn their heads in quick snaps
+      rv.rotation.y = Math.PI / 2 + look;
+      rv.position.y = Math.max(0, Math.sin(t * 0.7) * 0.0);
+    });
+  }
+  const cx0 = -10.5, cz0 = 9.0;
+  if (put(cauldron, cx0, cz0, 0.6, 1.0, 1.0)) {
+    const fire = new THREE.PointLight(0xff7a2a, 5, 6, 1.8); fire.position.set(cx0, 0.25, cz0); scene.add(fire);
+    const brew = new THREE.PointLight(0x7dff6a, 3, 5, 1.8); brew.position.set(cx0, 1.3, cz0); scene.add(brew);
+    yardLamps.push({ l: fire, phase: 1.3, base: 5, fast: true }, { l: brew, phase: 2.9, base: 3, fast: true });
+    // green steam curling up out of the pot
+    const tex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(160,255,140,0.8)'); gr.addColorStop(1, 'rgba(160,255,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
+    const puffs = Array.from({ length: 22 }, (_, i) => {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.userData.phase = i / 22; scene.add(m); return m;
+    });
+    yardTicks.push((t) => puffs.forEach((m) => {
+      const k = (t * 0.25 + m.userData.phase) % 1;
+      m.position.set(cx0 + Math.sin(k * 9 + m.userData.phase * 20) * 0.25 * k, 1.05 + k * 2.4, cz0 + Math.cos(k * 7 + m.userData.phase * 13) * 0.25 * k);
+      m.scale.setScalar(0.35 + k * 1.1);
+      m.material.opacity = (1 - k) * 0.45;
+    }));
+  }
+
   // candles on the porch either side of the door
   yardTicks.push(candleCluster(scene, new THREE.Vector3(-1.05, porchY, doorZ + 0.9), 6), candleCluster(scene, new THREE.Vector3(1.05, porchY, doorZ + 0.9), 5));
   // cobwebs strung across the fence corners and the gate posts
@@ -607,6 +650,8 @@ async function buildYard() {
 const yardTicks = [];
 const tickBats = addBats(scene, { count: 18, center: new THREE.Vector3(0, 14, -1) });
 const tickLeaves = addLeaves(scene, { count: 160, area: 21, top: 10 });
+const tickFlyby = addWitchFlyby(scene, { getTarget: () => (yard ? new THREE.Vector3(yard.pos.x, yard.floor, yard.pos.z) : new THREE.Vector3()), onClosest: () => cackle() });
+const tickWitch = addWitch(scene, { from: new THREE.Vector3(-85, 41, -84), to: new THREE.Vector3(45, 52, -84) });
 const yardLamps = [];
 const lightning = { next: 8 + Math.random() * 10, t: -1 };
 buildYard();
@@ -614,6 +659,9 @@ buildYard();
 const yardGhost = createGhost(loader);
 yardGhost.group.visible = false;
 scene.add(yardGhost.group);
+const yardCat = createCat(loader);
+yardCat.group.visible = false;
+scene.add(yardCat.group);
 yard = new Walker({
   camera: walkCam, ghost: yardGhost, input, distance: 4.2,
   canStand: (x, z) => !yardBlocked(x, z),
@@ -680,6 +728,7 @@ renderer.setAnimationLoop(() => {
 
   if (mode === 'yard') {
     yard.update(dt, t);
+    yardCat.update(dt, t, yard.pos, yard.floor);
     hint.classList.toggle('door', nearDoor());
   } else {
     if (flight) {
@@ -710,6 +759,8 @@ renderer.setAnimationLoop(() => {
 
   yardLamps.forEach(({ l, phase, base = 9, fast }) => { l.intensity = base * (fast ? 0.8 + 0.2 * Math.sin(t * 13 + phase) * Math.sin(t * 7.1 + phase) : 0.93 + 0.07 * Math.sin(t * 17 + phase) * Math.sin(t * 5.3 + phase)); });
   tickBats(t);
+  tickWitch(t, mode === 'yard' ? walkCam : camera);
+  tickFlyby(t, walkCam, mode === 'yard');
   tickLeaves(t, dt);
   yardTicks.forEach((f) => f(t));
   // lightning: a double flash every 10-25 s, thunder a moment later
