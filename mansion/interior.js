@@ -737,6 +737,12 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // the Night Watchman walks the west half of the ground-floor corridor with his green lantern
     { name: 'watchman', at: [-9, 0.3, -10.6], rotY: Math.PI / 2, light: [0x60ff70, 1.6, [0.35, 0.55, 0.2]], phase: 4.2, patrol: [-15, -3.5] },
   ];
+  // the Bug Hunter works the first haunted room: its surviving mutants are his bugs
+  const bugRoom = roomRegions.find((r) => reqOf(r.index).verdict === 'haunted');
+  if (bugRoom) {
+    const [x0, x1] = bugRoom.x;
+    BOTS.push({ name: 'bughunter', at: [(x0 + x1) / 2, bugRoom.y + 0.3, -5.4], rotY: Math.PI / 2, light: [0x7dff5a, 1.3, [0, 0.7, 0.3]], phase: 1.3, patrol: [x0 + 1.8, x1 - 1.8], speed: 0.5 });
+  }
   BOTS.forEach((b) => loader.loadAsync(`./assets/bots/${b.name}.glb`).then((g) => {
     const bot = new THREE.Group();
     bot.add(g.scene);
@@ -750,7 +756,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     fx.ticks.push((t) => {
       if (b.patrol) {
         // there and back at a slow float, turning round at each end
-        const [x0, x1] = b.patrol, len = x1 - x0, speed = 0.7;
+        const [x0, x1] = b.patrol, len = x1 - x0, speed = b.speed || 0.7;
         const u = (t * speed) % (2 * len), out = u < len;
         bot.position.x = out ? x0 + u : x1 - (u - len);
         const want = out ? Math.PI / 2 : -Math.PI / 2;
