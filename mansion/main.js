@@ -215,7 +215,7 @@ function renderList(reqs) {
     const t = document.createElement('span'); t.className = 'rt'; t.textContent = req.title;
     b.append(dot, id, t);
     b.title = req.title;
-    b.addEventListener('click', () => (mode === 'inside' ? interior.placeAt(i) : select(i)));
+    b.addEventListener('click', () => (mode === 'overview' ? select(i) : toInside(i)));
     nav.append(b);
   });
 }

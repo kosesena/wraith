@@ -218,32 +218,74 @@ function wrap(g, text, x, y, maxW, lh, maxLines) {
   }
 }
 
-// ---------- furniture (placeholders until Meshy props arrive) ----------
-function candle(group, x, y, z, flames) {
-  box(group, MAT.brass, 0.08, 0.32, 0.08, x, y, z);
-  box(group, new THREE.MeshStandardMaterial({ color: 0xeee6d0 }), 0.05, 0.14, 0.05, x, y + 0.32, z);
-  const f = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), MAT.flame);
-  f.scale.y = 1.8; f.position.set(x, y + 0.5, z);
-  group.add(f);
-  flames.push(f);
+// ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
+const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered'];
+const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas'];
+
+function loadProps(loader) {
+  return Promise.all(PROPS.map((n) => loader.loadAsync(`./assets/props/${n}.glb`)
+    .then((g) => {
+      g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      return [n, g.scene];
+    })
+    .catch(() => [n, null])))
+    .then((pairs) => Object.fromEntries(pairs));
 }
 
-function furnish(group, r, req, fx, survivors) {
+function loadPaintings() {
+  const tl = new THREE.TextureLoader();
+  return Promise.all(PAINTINGS.map((n) => tl.loadAsync(`./assets/paintings/${n}.jpg`).then((t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }).catch(() => null)));
+}
+
+function place(group, props, name, x, y, z, rotY = 0, scale = 1) {
+  const src = props[name];
+  if (!src) return null;
+  const o = src.clone(true);
+  o.position.set(x, y, z);
+  o.rotation.y = rotY;
+  o.scale.setScalar(scale);
+  group.add(o);
+  return o;
+}
+
+// a gilded frame around an oil painting, hung on a wall (rotY: 0 faces +z, PI/2 faces +x, -PI/2 faces -x)
+function hang(group, tex, x, y, z, rotY, width = 0.9) {
+  if (!tex) return;
+  const aspect = tex.image.height / tex.image.width;
+  const w = width, h = width * aspect;
+  const g = new THREE.Group();
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
+  art.position.z = 0.03;
+  g.add(art);
+  const t = 0.09, d = 0.07;
+  [[0, h / 2 + t / 2, w + 2 * t, t], [0, -h / 2 - t / 2, w + 2 * t, t], [w / 2 + t / 2, 0, t, h], [-w / 2 - t / 2, 0, t, h]].forEach(([px, py, sw, sh]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, d), MAT.gold);
+    m.position.set(px, py, d / 2);
+    g.add(m);
+  });
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  group.add(g);
+}
+
+function furnish(group, r, req, fx, survivors, props, paintings) {
   const [a, b] = r.x, y = r.y, cx = (a + b) / 2, w = b - a;
   const v = req.verdict;
+  const ceil = y + r.ceil;
   // rug
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.55, 2.6), new THREE.MeshStandardMaterial({ color: v === 'untested' ? 0x2a2622 : 0x4a1e2a, roughness: 1 }));
   rug.rotation.x = -Math.PI / 2; rug.position.set(cx, y + 0.01, -2.9); group.add(rug);
 
   if (v === 'untested') {
-    // furniture under dust sheets
-    const shapes = [[cx - 0.6, -2.6, 1.3, 0.8, 0.9], [a + 0.6, -3.6, 0.6, 1.9, 1.5], [cx + 1.0, -1.6, 0.8, 0.9, 0.8]];
-    shapes.forEach(([x, z, sx, sy, sz]) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), MAT.sheet);
-      m.scale.set(sx * 2, sy * 2, sz * 2); m.position.set(x, y + sy * 0.55, z);
-      group.add(m);
-    });
-    // dust motes
+    // everything under dust sheets, one painting left bare and crooked
+    place(group, props, 'covered', cx - 0.8, y, -3.3, 0.4);
+    place(group, props, 'covered', cx + 1.0, y, -1.9, -2.2, 0.95);
+    place(group, props, 'cabinet', a + 0.36, y, -3.4, Math.PI / 2, 0.9);
+    hang(group, paintings[(r.index + 1) % 4], b - 0.06, y + 1.8, -3.0, -Math.PI / 2, 0.8);
     const n = 160, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) pos.set([a + Math.random() * w, y + Math.random() * 2.6, -5.6 + Math.random() * 5.4], i * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -252,42 +294,44 @@ function furnish(group, r, req, fx, survivors) {
     return;
   }
 
-  // table, chair, bookshelf
-  box(group, MAT.darkWood, 1.5, 0.06, 0.8, cx, y + 0.74, -2.7);
-  [[-0.65, -0.32], [0.65, -0.32], [-0.65, 0.32], [0.65, 0.32]].forEach(([dx, dz]) => box(group, MAT.darkWood, 0.07, 0.74, 0.07, cx + dx, y, -2.7 + dz));
-  const chair = new THREE.Group();
-  box(chair, MAT.darkWood, 0.5, 0.06, 0.5, 0, 0.45, 0);
-  box(chair, MAT.darkWood, 0.5, 0.6, 0.06, 0, 0.5, -0.22);
-  [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]].forEach(([dx, dz]) => box(chair, MAT.darkWood, 0.05, 0.45, 0.05, dx, 0, dz));
-  chair.position.set(cx + 0.2, y, -1.9);
-  if (v === 'haunted') { chair.rotation.z = Math.PI / 2; chair.position.set(cx + 1.4, y + 0.25, -1.6); }
-  group.add(chair);
-  const shelf = box(group, MAT.darkWood, 0.4, 2.2, 1.6, a + 0.25, y, -3.6);
-  for (let s = 0; s < 4; s++) for (let k = 0; k < 7; k++) {
-    const hue = [0x5a2430, 0x23394f, 0x3c4a2a, 0x6b5530][(s + k) % 4];
-    box(group, new THREE.MeshStandardMaterial({ color: hue, roughness: 0.8 }), 0.26, 0.38 + Math.random() * 0.08, 0.16, a + 0.3, y + 0.15 + s * 0.52, -4.25 + k * 0.2);
-  }
-  void shelf;
-  // candelabra
-  [[-0.18, 0], [0, 0], [0.18, 0]].forEach(([dx, dz]) => candle(group, cx + dx, y + 0.8, -2.7 + dz, fx.flames));
-
-  if (v === 'haunted') {
-    // one portrait per surviving mutant, on the side walls
-    const spots = [[b - 0.04, -1.9, -1], [b - 0.04, -4.1, -1], [a + 0.04, -1.6, 1], [cx, -0.04, 0]];
-    survivors.slice(0, 3).forEach((s, k) => {
-      const [x, z, dir] = spots[k];
-      const p = new THREE.Group();
-      const art = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshStandardMaterial({ map: portraitTex(s), roughness: 0.6, emissive: 0xffffff, emissiveMap: portraitTex(s), emissiveIntensity: 0.25 }));
-      p.add(art);
-      const fr = 0.07;
-      [[0, 0.66, 1.14, fr], [0, -0.66, 1.14, fr], [0.54, 0, fr, 1.39], [-0.54, 0, fr, 1.39]].forEach(([px, py, sw, sh]) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.06), MAT.gold); m.position.set(px, py, 0.02); p.add(m);
-      });
-      p.position.set(x, y + 1.75, z);
-      p.rotation.y = dir === -1 ? -Math.PI / 2 : Math.PI / 2;
-      group.add(p);
+  if (v === 'guarded') {
+    place(group, props, 'table', cx, y, -2.9);
+    place(group, props, 'candle3', cx, y + 0.75, -2.9, 0.3);
+    place(group, props, 'armchair', cx + 1.15, y, -1.9, -2.3);
+    place(group, props, 'greenchair', cx - 1.0, y, -2.0, 2.3);
+    place(group, props, 'cabinet', a + 0.36, y, -3.4, Math.PI / 2, 0.9);
+    place(group, props, 'chandelier', cx, ceil - 0.84, -2.9, 0, 0.8);
+    hang(group, paintings[r.index % 4], b - 0.06, y + 1.85, -2.9, -Math.PI / 2, 0.95);
+    // flames on the candelabra's three candles
+    [[-0.11, 0.38], [0, 0.42], [0.11, 0.38]].forEach(([dx, dy]) => {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), MAT.flame);
+      f.position.set(cx + dx * Math.cos(0.3), y + 0.75 + dy, -2.9 - dx * Math.sin(0.3));
+      group.add(f); fx.flames.push(f);
     });
+    return;
   }
+
+  // haunted: an empty rocking chair that keeps rocking, a guttered candle, a portrait per surviving mutant
+  const rock = place(group, props, 'rocking', cx - 0.9, y, -2.3, 0.6);
+  if (rock) fx.rockers.push({ o: rock, phase: Math.random() * 6 });
+  place(group, props, 'table', cx + 0.8, y, -3.3);
+  place(group, props, 'candle1', cx + 0.8, y + 0.75, -3.3);
+  place(group, props, 'sofa', cx, y, -5.3, 0, 0.9);
+  const spots = [[b - 0.04, -1.9, -1], [b - 0.04, -4.1, -1], [a + 0.04, -1.6, 1], [a + 0.04, -3.9, 1]];
+  survivors.slice(0, 4).forEach((s, k) => {
+    const [x, z, dir] = spots[k];
+    const p = new THREE.Group();
+    const tex = portraitTex(s);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 }));
+    p.add(art);
+    const fr = 0.07;
+    [[0, 0.66, 1.14, fr], [0, -0.66, 1.14, fr], [0.54, 0, fr, 1.39], [-0.54, 0, fr, 1.39]].forEach(([px, py, sw, sh]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.06), MAT.gold); m.position.set(px, py, 0.02); p.add(m);
+    });
+    p.position.set(x, y + 1.75, z);
+    p.rotation.y = dir === -1 ? -Math.PI / 2 : Math.PI / 2;
+    group.add(p);
+  });
 }
 
 // ---------- the ghost we play ----------
@@ -302,7 +346,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   const world = new THREE.Group();
   scene.add(world);
   const colliders = [];
-  const fx = { flames: [], dust: [], ghosts: [], roomLights: [] };
+  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [] };
 
   // floors, ceilings, walls
   for (const r of plan) {
@@ -407,8 +451,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
     // light by verdict
     if (req.verdict === 'guarded') {
-      const l = new THREE.PointLight(0xffb066, 7, 9, 1.6); l.position.set(cx, r.y + 1.6, -2.7); scene.add(l);
-      fx.roomLights.push({ l, base: 7, kind: 'warm', phase: Math.random() * 9 });
+      const l = new THREE.PointLight(0xffb066, 5, 9, 1.6); l.position.set(cx, r.y + 2.2, -2.4); scene.add(l);
+      fx.roomLights.push({ l, base: 5, kind: 'warm', phase: Math.random() * 9 });
     } else if (req.verdict === 'haunted') {
       const l = new THREE.PointLight(0x6dffa8, 4, 8, 1.6); l.position.set(cx, r.y + 1.8, -2.6); scene.add(l);
       fx.roomLights.push({ l, base: 4, kind: 'haunt', phase: Math.random() * 9 });
@@ -420,7 +464,26 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     } else {
       const l = new THREE.PointLight(0x7f93ff, 1.2, 5, 1.8); l.position.set(cx, r.y + 1.8, -0.6); scene.add(l);
     }
-    furnish(world, r, req, fx, req.survivors || []);
+  });
+
+  // furniture and paintings arrive asynchronously
+  Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
+    roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
+    // entrance hall
+    place(world, props, 'clock', -2.55, 0, -4.6, Math.PI / 2);
+    place(world, props, 'gothicchair', 2.55, 0, -4.4, -Math.PI / 2, 0.8);
+    place(world, props, 'chandelier', 0, 4.2 - 1.05, -3);
+    place(world, props, 'candelabra', 2.5, 0, -1.2, -Math.PI / 2, 0.9);
+    hang(world, paintings[2], -2.94, 2.2, -2.0, Math.PI / 2, 1.5);
+    hang(world, paintings[0], 2.94, 2.1, -2.2, -Math.PI / 2, 0.9);
+    // corridors: a portrait between the doors on every floor, a chair under some
+    [0, STORY, 2 * STORY].forEach((y, lv) => {
+      const xs = lv === 2 ? [-9.5, 9.5] : [-11.5, -6.2, 12.5];
+      xs.forEach((x, k) => {
+        hang(world, paintings[(k + lv) % 4], x, y + 1.85, -8.95, 0, 0.75);
+        if (k % 2 === 0) place(world, props, 'greenchair', x, y, -8.55, 0, 0.95);
+      });
+    });
   });
 
   // ---------- player ghost ----------
@@ -454,6 +517,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       g.g.material.opacity = 0.55 + 0.35 * Math.sin(t * 2 + g.phase);
     });
     fx.dust.forEach((d) => { d.rotation.y = Math.sin(t * 0.05) * 0.05; });
+    fx.rockers.forEach((r) => { r.o.rotation.x = Math.sin(t * 1.6 + r.phase) * 0.09; });
   }
 
   // i < 0: just inside the front door, facing into the hall
