@@ -23,6 +23,8 @@
   canvas { display: block; }
   .hud { position: fixed; }
   #brand, #credit { pointer-events: none; }
+  #muteBtn { all: unset; pointer-events: auto; cursor: pointer; margin-top: 8px; display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 5; }
 
   #brand { top: 24px; left: 28px; }
   #brand h1 { margin: 0; font-family: "Cormorant Garamond", serif; font-weight: 600; font-size: 34px; letter-spacing: 0.18em; }
@@ -68,11 +70,11 @@
   .action { all: unset; position: fixed; left: 50%; transform: translateX(-50%); bottom: 32px; cursor: pointer; padding: 12px 22px; border-radius: 999px; border: 1px solid rgba(255,162,74,0.5); background: rgba(30,18,10,0.7); color: #ffd2a6; font-size: 14px; letter-spacing: 0.04em; backdrop-filter: blur(8px); }
   .action:hover { background: rgba(60,34,16,0.85); }
   #leaveBtn, #hint { display: none; }
-  body.inside #enterBtn, body.inside #walkIn, body.inside #back { display: none; }
-  body.inside #leaveBtn { display: block; top: 118px; bottom: auto; left: 28px; transform: none; padding: 8px 16px; font-size: 13px; }
-  body.inside #hint { display: block; left: 50%; transform: translateX(-50%); bottom: 24px; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; pointer-events: none; }
+  body.inside #enterBtn, body.inside #walkIn, body.inside #back, body.yard #enterBtn, body.yard #walkIn { display: none; }
+  body.inside #leaveBtn, body.yard #leaveBtn { display: block; top: 150px; bottom: auto; left: 28px; transform: none; padding: 8px 16px; font-size: 13px; }
+  body.inside #hint, body.yard #hint { display: block; left: 50%; transform: translateX(-50%); bottom: 24px; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; pointer-events: none; }
   #hint .doorhint { display: none; color: #ffd2a6; }
-  #hint.door .doorhint { display: inline; }
+  body.yard #hint.door .yardonly, body.inside #hint.door .insideonly { display: inline; }
   body.inside #detail { bottom: 72px; }
   #walkIn { all: unset; margin-top: 14px; cursor: pointer; font-size: 13px; color: #ffd2a6; border: 1px solid rgba(255,162,74,0.4); border-radius: 8px; padding: 7px 12px; display: inline-block; }
   body:has(#detail[style*="block"]) #enterBtn { display: none; }
@@ -96,6 +98,7 @@
     <h1>WRAITH</h1>
     <div class="spec">spec <b id="specName">—</b></div>
     <div id="sample">sample data</div>
+    <button id="muteBtn" type="button">Sound on</button>
   </div>
   <div id="tally" class="hud">
     <div class="chip"><span class="dot guarded"></span><b id="nGuarded">0</b> guarded</div>
@@ -114,7 +117,8 @@
   </section>
   <button id="enterBtn" class="hud action" type="button">Enter the mansion</button>
   <button id="leaveBtn" class="hud action" type="button">Leave the mansion</button>
-  <div id="hint" class="hud">Drag to look · WASD or arrows to float · Shift to hurry<span class="doorhint"> · E to step outside</span></div>
+  <div id="hint" class="hud">Drag to look · WASD or arrows to float · Shift to hurry<span class="doorhint yardonly"> · E to open the door</span><span class="doorhint insideonly"> · E to step outside</span></div>
+  <div id="fade"></div>
   <div id="credit" class="hud">Mansion model created with Meshy · CC BY 4.0</div>
   <div id="loading" class="hud">SUMMONING…</div>
   <script type="module" src="./main.js"></script>

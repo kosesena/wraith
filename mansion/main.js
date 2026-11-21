@@ -7,6 +7,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createInterior } from './interior.js';
+import { createGhost, Input, Walker } from './ghost.js';
+import { startAudio, creak, setMuted, isMuted } from './audio.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
@@ -283,12 +285,8 @@ function markList() {
 }
 
 $('back').addEventListener('click', home);
-addEventListener('keydown', (e) => {
-  if (mode === 'outside' && e.key === 'Escape') home();
-  if (mode === 'inside' && e.key.toLowerCase() === 'e' && interior.atFrontDoor()) leave();
-});
 
-// picking
+// picking (overview only)
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 let hover = -1;
@@ -298,17 +296,22 @@ function pick(e) {
   const hit = ray.intersectObjects(pickables)[0];
   return hit ? hit.object.userData.roomIndex : -1;
 }
+function pickDoor(e) {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  return ray.intersectObject(doorPick).length > 0;
+}
 let downAt = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-  if (mode !== 'outside') return;
-  if (pickDoor(e)) { enter(-1); return; }
+  if (mode !== 'overview') return;
+  if (pickDoor(e)) { toYard(); return; }
   const i = pick(e);
   if (i >= 0) select(i);
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (mode !== 'outside') { renderer.domElement.style.cursor = 'grab'; return; }
+  if (mode !== 'overview') { renderer.domElement.style.cursor = 'grab'; return; }
   hover = pick(e);
   renderer.domElement.style.cursor = hover >= 0 || pickDoor(e) ? 'pointer' : '';
 });
@@ -316,45 +319,147 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  walkCam.aspect = innerWidth / innerHeight;
+  walkCam.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   if (interior) interior.resize();
 });
 
-// ---------- inside / outside ----------
-let mode = 'outside';
+// ---------- modes: overview (orbit) · yard (ghost outside) · inside ----------
+let mode = 'overview';
 let interior = null;
+let yard = null;          // Walker outside
+let doorZ = 1.6;          // measured from the model after load
+let porch = [];           // floor heights along the front path, measured after load
+let doorAnim = null;      // { t0, from, to, then }
 const hint = $('hint');
+const input = new Input(renderer.domElement);
+const walkCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 400);
+
 const doorPick = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 3.2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-doorPick.position.set(0, 2.1, 1.6);
 scene.add(doorPick);
-function pickDoor(e) {
-  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  return ray.intersectObject(doorPick).length > 0;
+
+// the front door is ours (the Meshy model's door is part of the facade), hinged on its left edge
+const doorHinge = new THREE.Group();
+const doorLeaf = new THREE.Mesh(
+  new THREE.BoxGeometry(1.24, 2.4, 0.07),
+  new THREE.MeshStandardMaterial({ color: 0x1d120c, roughness: 0.55 }),
+);
+doorLeaf.position.set(0.62, 1.2, 0);
+doorHinge.add(doorLeaf);
+const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: 0.8, roughness: 0.3 }));
+knob.position.set(1.08, 1.1, 0.06);
+doorHinge.add(knob);
+scene.add(doorHinge);
+const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 2.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.6, 0.28).multiplyScalar(1.6), toneMapped: false }));
+scene.add(doorGlow);
+const doorSpill = new THREE.PointLight(0xffa860, 0, 9, 1.6);
+scene.add(doorSpill);
+
+const fade = $('fade');
+const fadeTo = (v) => new Promise((res) => { fade.style.opacity = v; setTimeout(res, 550); });
+
+function setHud(m) {
+  document.body.classList.toggle('inside', m === 'inside');
+  document.body.classList.toggle('yard', m === 'yard');
+  $('leaveBtn').textContent = m === 'inside' ? 'Step outside' : 'Overview';
 }
-function enter(i) {
+
+function useCamera(cam, sc) { renderPass.scene = sc; renderPass.camera = cam; }
+
+function toOverview() {
+  mode = 'overview';
+  input.setEnabled(false);
+  yardGhost.group.visible = false;
+  useCamera(camera, scene);
+  setHud('overview');
+  home();
+}
+
+function toYard({ fromInside = false } = {}) {
+  startAudio();
+  mode = 'yard';
+  flight = null;
+  controls.enabled = false;
+  $('detail').style.display = 'none'; active = -1; markList();
+  yardGhost.group.visible = true;
+  if (fromInside) {
+    yard.place(0, doorZ + 1.4, porchAt(doorZ + 1.4), 0);
+    yard.facing = Math.PI;
+  } else {
+    yard.place(0, doorZ + 9, 0, 0);
+  }
+  useCamera(walkCam, scene);
+  input.setEnabled(true);
+  setHud('yard');
+}
+
+function toInside(i) {
+  startAudio();
   mode = 'inside';
   flight = null;
   controls.enabled = false;
+  yardGhost.group.visible = false;
   interior.placeAt(i);
-  interior.setActive(true);
-  renderPass.scene = interior.scene;
-  renderPass.camera = interior.camera;
-  document.body.classList.add('inside');
+  input.setEnabled(true);
+  useCamera(interior.camera, interior.scene);
+  setHud('inside');
   if (i < 0) { $('detail').style.display = 'none'; active = -1; markList(); }
 }
-function leave() {
-  mode = 'outside';
-  interior.setActive(false);
-  renderPass.scene = scene;
-  renderPass.camera = camera;
-  document.body.classList.remove('inside');
-  home();
+
+const nearDoor = () => yard && Math.abs(yard.pos.x) < 1.4 && yard.pos.z - doorZ < 2.8 && yard.pos.z > doorZ;
+
+async function openDoorAndEnter() {
+  if (doorAnim) return;
+  creak();
+  input.setEnabled(false);
+  doorAnim = { t0: performance.now(), from: 0, to: -1.75, ms: 1500 };
+  await new Promise((r) => setTimeout(r, 1200));
+  await fadeTo(1);
+  doorAnim = null;
+  doorHinge.rotation.y = 0;
+  toInside(-1);
+  await fadeTo(0);
 }
-$('enterBtn').addEventListener('click', () => enter(-1));
-$('leaveBtn').addEventListener('click', leave);
-$('walkIn').addEventListener('click', () => enter(active));
+
+async function stepOutside() {
+  await fadeTo(1);
+  toYard({ fromInside: true });
+  doorHinge.rotation.y = -1.75;
+  await fadeTo(0);
+  creak();
+  doorAnim = { t0: performance.now(), from: -1.75, to: 0, ms: 1500 };
+}
+
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (mode === 'overview' && k === 'escape') home();
+  if (mode === 'yard' && k === 'escape') toOverview();
+  if (mode === 'yard' && k === 'e' && nearDoor()) openDoorAndEnter();
+  if (mode === 'inside' && k === 'e' && interior.atFrontDoor()) stepOutside();
+});
+$('enterBtn').addEventListener('click', () => toYard());
+$('leaveBtn').addEventListener('click', () => (mode === 'inside' ? stepOutside() : toOverview()));
+$('walkIn').addEventListener('click', () => toInside(active));
+const mute = $('muteBtn');
+mute.addEventListener('click', () => { setMuted(!isMuted()); mute.textContent = isMuted() ? 'Sound off' : 'Sound on'; });
+
+// floor height of the porch path in front of the door (the ghost floats, so this only needs to be close)
+function porchAt(z) {
+  if (!porch.length || z < porch[0].z || z > porch[porch.length - 1].z) return 0;
+  const i = Math.min(porch.length - 2, Math.floor((z - porch[0].z) / 0.25));
+  const a = porch[i], b = porch[i + 1];
+  return a.y + (b.y - a.y) * THREE.MathUtils.clamp((z - a.z) / 0.25, 0, 1);
+}
+function yardBlocked(x, z) {
+  if (Math.hypot(x, z) > 45) return true;
+  const lane = Math.abs(x) < 0.95 && z > doorZ + 0.3;
+  if (lane) return false;
+  if (x > -8 && x < 8 && z > -6.2 && z < 2.0) return true;
+  if (Math.abs(x) < 2.9 && z >= 2.0 && z < 4.6) return true;
+  return false;
+}
 
 // ---------- load ----------
 const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
@@ -374,15 +479,43 @@ gltf.scene.traverse((o) => {
   }
 });
 scene.add(gltf.scene);
+gltf.scene.updateMatrixWorld(true);
+
+// measure the door and the porch path once
+{
+  const r = new THREE.Raycaster(new THREE.Vector3(0, 1.9, 30), new THREE.Vector3(0, 0, -1));
+  const hit = r.intersectObject(gltf.scene, true)[0];
+  if (hit) doorZ = hit.point.z;
+  for (let z = doorZ + 0.2; z <= doorZ + 7; z += 0.25) {
+    r.set(new THREE.Vector3(0, 2.2, z), new THREE.Vector3(0, -1, 0));
+    const h = r.intersectObject(gltf.scene, true)[0];
+    porch.push({ z, y: h ? Math.max(0, h.point.y) : 0 });
+  }
+  const sill = porchAt(doorZ + 0.3);
+  doorHinge.position.set(-0.62, sill, doorZ + 0.04);
+  doorGlow.position.set(0, sill + 1.2, doorZ - 0.02);
+  doorSpill.position.set(0, sill + 1.6, doorZ + 0.8);
+  doorPick.position.set(0, sill + 1.3, doorZ + 0.3);
+}
+
+const yardGhost = createGhost(loader);
+yardGhost.group.visible = false;
+scene.add(yardGhost.group);
+yard = new Walker({
+  camera: walkCam, ghost: yardGhost, input, distance: 4.2,
+  canStand: (x, z) => !yardBlocked(x, z),
+  floorAt: (x, z) => porchAt(z) * (Math.abs(x) < 1.4 ? 1 : 0),
+});
 
 window.__wraith = data;
 interior = window.__interior = createInterior({
-  requirements: data.requirements, renderer, loader,
+  requirements: data.requirements, loader, input,
   onRoom: (i) => {
     active = i; markList();
     if (i >= 0) showDetail(data.requirements[i]); else $('detail').style.display = 'none';
   },
 });
+window.__yard = yard; window.__door = () => doorZ;
 $('specName').textContent = data.spec || 'unnamed';
 if (data.sample) $('sample').style.display = 'block';
 renderTally(data.requirements);
@@ -406,18 +539,37 @@ renderer.setAnimationLoop(() => {
     return;
   }
 
-  if (flight) {
-    const k = Math.min(1, (performance.now() - flight.t0) / flight.ms);
-    const e = ease(k);
-    camera.position.lerpVectors(flight.from, flight.to, e);
-    controls.target.lerpVectors(flight.fromT, flight.toT, e);
-    if (k >= 1) flight = null;
+  if (doorAnim) {
+    const k = Math.min(1, (performance.now() - doorAnim.t0) / doorAnim.ms);
+    const e = 1 - Math.pow(1 - k, 3);
+    doorHinge.rotation.y = doorAnim.from + (doorAnim.to - doorAnim.from) * e;
+    if (k >= 1 && doorAnim.to === 0) doorAnim = null;
+    if (mode === 'yard' && doorAnim && doorAnim.to !== 0) {
+      // drift through the opening door
+      yard.pos.z += (doorZ - 0.6 - yard.pos.z) * Math.min(1, dt * 1.6);
+      yard.pos.x += (0 - yard.pos.x) * Math.min(1, dt * 3);
+    }
   }
-  controls.enabled = !flight;
-  controls.update();
+  const open = Math.min(1, Math.abs(doorHinge.rotation.y) / 1.2);
+  doorSpill.intensity = open * 6;
+
+  if (mode === 'yard') {
+    yard.update(dt, t);
+    hint.classList.toggle('door', nearDoor());
+  } else {
+    if (flight) {
+      const k = Math.min(1, (performance.now() - flight.t0) / flight.ms);
+      const e = ease(k);
+      camera.position.lerpVectors(flight.from, flight.to, e);
+      controls.target.lerpVectors(flight.fromT, flight.toT, e);
+      if (k >= 1) flight = null;
+    }
+    controls.enabled = !flight;
+    controls.update();
+  }
 
   rooms.forEach((r, i) => {
-    const boost = i === hover ? 1.3 : 1;
+    const boost = i === hover && mode === 'overview' ? 1.3 : 1;
     if (r.req.verdict === 'haunted') {
       const flicker = 0.75 + 0.25 * Math.sin(t * 7.3 + i) * Math.sin(t * 2.1 + i * 3);
       r.glass.material.color.copy(r.base).multiplyScalar(flicker * boost);

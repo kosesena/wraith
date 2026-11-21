@@ -1,6 +1,7 @@
 // Interior of the mansion: a floor plan of axis-aligned regions, walls generated from
 // region adjacency, one room per requirement, and a third-person ghost the player steers.
 import * as THREE from 'three';
+import { createGhost, Walker } from './ghost.js';
 
 const STORY = 3.6;
 const ROOM_Z = [-5.8, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -290,14 +291,7 @@ function furnish(group, r, req, fx, survivors) {
 }
 
 // ---------- the ghost we play ----------
-function fallbackGhost() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.7, 6, 16), new THREE.MeshStandardMaterial({ color: 0xe9e2d4, roughness: 0.9 }));
-  body.position.y = 0.7; g.add(body);
-  return g;
-}
-
-export function createInterior({ requirements, renderer, loader, onRoom }) {
+export function createInterior({ requirements, loader, input, onRoom }) {
   const plan = buildPlan();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07060a);
@@ -430,130 +424,21 @@ export function createInterior({ requirements, renderer, loader, onRoom }) {
   });
 
   // ---------- player ghost ----------
-  const cloth = { uTime: { value: 0 }, uSpeed: { value: 0 }, uTurn: { value: 0 } };
-  const player = new THREE.Group();
-  scene.add(player);
-  let body = fallbackGhost();
-  player.add(body);
-  const lantern = new THREE.PointLight(0xffa85a, 3.2, 7, 1.6);
-  lantern.position.set(-0.35, 0.75, 0.25);
-  player.add(lantern);
-  loader.loadAsync('./assets/ghost.glb').then((gltf) => {
-    const m = gltf.scene;
-    const bb = new THREE.Box3().setFromObject(m);
-    const s = 1.35 / (bb.max.y - bb.min.y);
-    m.scale.setScalar(s);
-    bb.setFromObject(m);
-    m.position.y -= bb.min.y;
-    m.position.x -= (bb.min.x + bb.max.x) / 2;
-    m.position.z -= (bb.min.z + bb.max.z) / 2;
-    m.traverse((o) => {
-      if (!o.isMesh) return;
-      o.material.metalness = 0;
-      o.material.roughness = 0.85;
-      // soft inner glow so the cloak reads as a ghost, not cloth in the dark
-      o.material.emissive = new THREE.Color(0xffffff);
-      o.material.emissiveMap = o.material.map;
-      o.material.emissiveIntensity = 0.12;
-      clothify(o, cloth);
-    });
-    player.remove(body);
-    body = m;
-    player.add(body);
-  }).catch(() => {});
-
-  const state = {
-    pos: new THREE.Vector3(0, 0, -3.5), floor: 0, yaw: Math.PI, pitch: 0.18, facing: Math.PI,
-    keys: new Set(), room: -1, locked: false, speed: 0, turn: 0,
-  };
-
-  // ---------- input ----------
-  const el = renderer.domElement;
-  const onKey = (down) => (e) => {
-    if (!active) return;
-    const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
-      down ? state.keys.add(k) : state.keys.delete(k);
-      e.preventDefault();
-    }
-  };
-  addEventListener('keydown', onKey(true));
-  addEventListener('keyup', onKey(false));
-  let dragging = null;
-  el.addEventListener('pointerdown', (e) => { if (active) dragging = [e.clientX, e.clientY]; });
-  addEventListener('pointerup', () => { dragging = null; });
-  addEventListener('pointermove', (e) => {
-    if (!active || !dragging) return;
-    const dx = e.clientX - dragging[0], dy = e.clientY - dragging[1];
-    dragging = [e.clientX, e.clientY];
-    state.yaw -= dx * 0.005;
-    state.pitch = THREE.MathUtils.clamp(state.pitch + dy * 0.004, -0.35, 0.9);
+  const ghost = createGhost(loader);
+  scene.add(ghost.group);
+  const walker = new Walker({
+    camera, ghost, input, colliders,
+    canStand: (x, z, y) => !!regionAt(plan, x, z, y),
+    floorAt: (x, z, y) => { const r = regionAt(plan, x, z, y); return r ? floorAt(r, x, z) : null; },
+    ceilAt: (x, z, y) => { const r = regionAt(plan, x, z, y); return r ? ceilAt(r) : null; },
   });
-
-  // ---------- movement ----------
-  const RADIUS = 0.28;
-  const canStand = (x, z, y) => {
-    for (const [dx, dz] of [[RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS], [0, 0]]) {
-      if (!regionAt(plan, x + dx, z + dz, y)) return false;
-    }
-    return true;
-  };
-  const ray = new THREE.Raycaster();
-  let active = false;
+  let room = -1;
 
   function update(dt, t) {
-    // move
-    const f = (state.keys.has('w') || state.keys.has('arrowup') ? 1 : 0) - (state.keys.has('s') || state.keys.has('arrowdown') ? 1 : 0);
-    const s = (state.keys.has('d') || state.keys.has('arrowright') ? 1 : 0) - (state.keys.has('a') || state.keys.has('arrowleft') ? 1 : 0);
-    if (f || s) {
-      const speed = (state.keys.has('shift') ? 5.5 : 2.8) * dt;
-      const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-      const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-      const mv = fwd.multiplyScalar(f).add(right.multiplyScalar(s)).normalize().multiplyScalar(speed);
-      const nx = state.pos.x + mv.x, nz = state.pos.z + mv.z;
-      if (canStand(nx, nz, state.floor)) { state.pos.x = nx; state.pos.z = nz; }
-      else if (canStand(nx, state.pos.z, state.floor)) state.pos.x = nx;
-      else if (canStand(state.pos.x, nz, state.floor)) state.pos.z = nz;
-      const target = Math.atan2(-mv.x, -mv.z);
-      let dA = target - state.facing;
-      dA = Math.atan2(Math.sin(dA), Math.cos(dA));
-      state.facing += dA * Math.min(1, dt * 10);
-    }
-    // smoothed speed (0..1) and turn rate drive the cloak
-    const moving = f || s ? (state.keys.has('shift') ? 1 : 0.6) : 0;
-    state.speed += (moving - state.speed) * Math.min(1, dt * 4);
-    const turn = Math.atan2(Math.sin(state.facing - (state.lastFacing ?? state.facing)), Math.cos(state.facing - (state.lastFacing ?? state.facing))) / Math.max(dt, 1e-3);
-    state.lastFacing = state.facing;
-    state.turn += (THREE.MathUtils.clamp(turn, -4, 4) - state.turn) * Math.min(1, dt * 6);
-    cloth.uTime.value = t;
-    cloth.uSpeed.value = state.speed;
-    cloth.uTurn.value = state.turn;
-    const reg = regionAt(plan, state.pos.x, state.pos.z, state.floor);
-    if (reg) state.floor = floorAt(reg, state.pos.x, state.pos.z);
-
-    // which room are we in?
+    walker.update(dt, t);
+    const reg = regionAt(plan, walker.pos.x, walker.pos.z, walker.floor);
     const roomIdx = reg && reg.type === 'room' ? reg.index : -1;
-    if (roomIdx !== state.room) { state.room = roomIdx; onRoom(roomIdx); }
-
-    // ghost body: float and sway
-    player.position.set(state.pos.x, state.floor + 0.28 + Math.sin(t * 2.2) * 0.06, state.pos.z);
-    player.rotation.y = state.facing + Math.PI;
-    body.rotation.z = Math.sin(t * 1.7) * 0.04 - state.turn * 0.04;
-    body.rotation.x = state.speed * 0.16;   // lean into the glide
-    lantern.intensity = 3.0 + Math.sin(t * 13) * 0.15 + Math.sin(t * 7.1) * 0.2;
-
-    // third-person camera with wall avoidance
-    const head = new THREE.Vector3(state.pos.x, state.floor + 1.35, state.pos.z);
-    const back = new THREE.Vector3(Math.sin(state.yaw) * Math.cos(state.pitch), Math.sin(state.pitch), Math.cos(state.yaw) * Math.cos(state.pitch));
-    let dist = 3.2;
-    ray.set(head, back); ray.far = dist;
-    const hit = ray.intersectObjects(colliders, false)[0];
-    if (hit) dist = Math.max(0.6, hit.distance - 0.25);
-    const camPos = head.clone().addScaledVector(back, dist);
-    const ceil = reg ? ceilAt(reg) - 0.2 : camPos.y;
-    camPos.y = Math.min(camPos.y, ceil);
-    camera.position.lerp(camPos, 1 - Math.pow(0.0005, dt));
-    camera.lookAt(head);
+    if (roomIdx !== room) { room = roomIdx; onRoom(roomIdx); }
 
     // ambience
     fx.flames.forEach((fl, i) => { fl.scale.setScalar(0.85 + 0.25 * Math.sin(t * 11 + i * 1.7)); fl.scale.y *= 1.8; });
@@ -571,60 +456,18 @@ export function createInterior({ requirements, renderer, loader, onRoom }) {
     fx.dust.forEach((d) => { d.rotation.y = Math.sin(t * 0.05) * 0.05; });
   }
 
+  // i < 0: just inside the front door, facing into the hall
   function placeAt(i) {
-    if (i < 0) { state.pos.set(0, 0, -3.6); state.floor = 0; state.yaw = 0; state.facing = 0; camera.position.set(0, 2, -0.6); return; }
+    if (i < 0) { walker.place(0, -1.6, 0, 0); return; }
     const r = roomRegions.find((q) => q.index === i);
-    if (!r) return;
-    state.pos.set((r.x[0] + r.x[1]) / 2, 0, -4.6);
-    state.floor = r.y;
-    state.yaw = Math.PI;   // camera behind, ghost faces the window
-    state.facing = Math.PI;
-    camera.position.set(state.pos.x, r.y + 2, state.pos.z - 3);
+    if (r) walker.place((r.x[0] + r.x[1]) / 2, -4.4, r.y, Math.PI);
   }
 
-  const atFrontDoor = () => state.floor < 0.1 && Math.abs(state.pos.x) < 1.2 && state.pos.z > -1.0;
+  const atFrontDoor = () => walker.floor < 0.1 && Math.abs(walker.pos.x) < 1.3 && walker.pos.z > -1.3;
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return {
-    scene, camera, update, placeAt, resize, atFrontDoor,
-    setActive(v) { active = v; if (!v) state.keys.clear(); },
-    get room() { return state.room; },
-    debug: state,
-    cloth,
-  };
-}
-
-// Bends the lower cloak in the vertex shader: idle ripple, trailing tails while gliding,
-// and a sideways swing when turning. The hood (top of the mesh) stays still.
-function clothify(mesh, uniforms) {
-  const g = mesh.geometry;
-  g.computeBoundingBox();
-  const { min, max } = g.boundingBox;
-  const top = max.y, bottom = min.y, height = max.y - min.y;
-  mesh.material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, {
-      uTop: { value: top }, uBottom: { value: bottom }, uHeight: { value: height },
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        uniform float uTime, uSpeed, uTurn, uTop, uBottom, uHeight;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float h = clamp((uTop - transformed.y) / (uTop - uBottom), 0.0, 1.0);
-        float w = smoothstep(0.22, 1.0, h);          // 0 at the hood, 1 at the tails
-        float w2 = w * w;
-        float A = uHeight;
-        // travelling waves run down the cloak, faster and wider while gliding
-        float phase = uTime * (2.4 + uSpeed * 2.0) - h * 7.0;
-        float ripple = sin(phase + transformed.x / A * 6.0) * 0.055
-                     + sin(phase * 0.63 + transformed.z / A * 9.0 + 1.3) * 0.03;
-        transformed.x += A * (ripple * w * (1.0 + uSpeed) + uTurn * 0.09 * w2);
-        transformed.z += A * (cos(phase * 0.8 + transformed.x / A * 5.0) * 0.045 * w
-                              - uSpeed * 0.30 * w2);  // tails trail behind
-        transformed.y += A * (uSpeed * 0.10 * w2 + sin(phase * 1.3) * 0.015 * w);
-      `);
-  };
-  mesh.material.needsUpdate = true;
+  return { scene, camera, update, placeAt, resize, atFrontDoor, walker, get room() { return room; } };
 }
 
 function makeGhostTex() {
