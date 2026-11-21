@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WRAITH · Haunted Mansion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070a14;
+    --panel: rgba(12, 16, 28, 0.78);
+    --line: rgba(160, 175, 220, 0.14);
+    --text: #e6e8f0;
+    --muted: #8b93ad;
+    --guarded: #ffa24a;
+    --haunted: #6dffa8;
+    --untested: #5a607a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .hud { position: fixed; }
+  #brand, #credit { pointer-events: none; }
+
+  #brand { top: 24px; left: 28px; }
+  #brand h1 { margin: 0; font-family: "Cormorant Garamond", serif; font-weight: 600; font-size: 34px; letter-spacing: 0.18em; }
+  #brand .spec { margin-top: 2px; color: var(--muted); font-size: 13px; letter-spacing: 0.04em; }
+  #brand .spec b { color: var(--text); font-weight: 500; }
+  #sample { display: none; margin-top: 10px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; width: fit-content; }
+
+  #tally { top: 24px; right: 28px; display: flex; gap: 8px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); backdrop-filter: blur(8px); font-size: 13px; }
+  .chip b { font-size: 16px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .dot.guarded { background: var(--guarded); box-shadow: 0 0 10px var(--guarded); }
+  .dot.haunted { background: var(--haunted); box-shadow: 0 0 10px var(--haunted); }
+  .dot.untested { background: var(--untested); }
+
+  #rooms { top: 84px; right: 28px; bottom: 28px; width: 300px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(8px); padding: 8px; }
+  #rooms button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 8px 44px 1fr; align-items: center; gap: 10px; width: 100%; padding: 10px; border-radius: 9px; cursor: pointer; font-size: 13px; color: var(--muted); }
+  #rooms button:hover, #rooms button.active { background: rgba(255,255,255,0.06); color: var(--text); }
+  #rooms .rid { font-family: "JetBrains Mono", monospace; color: var(--text); }
+  #rooms .rt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #detail { left: 28px; bottom: 28px; width: min(520px, calc(100vw - 390px)); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); padding: 20px 22px; display: none; }
+  #detail .head { padding-right: 150px; display: flex; align-items: center; gap: 10px; }
+  #detail .rid { font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--muted); }
+  #detail .verdict { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  #detail .verdict.guarded { color: var(--guarded); }
+  #detail .verdict.haunted { color: var(--haunted); }
+  #detail .verdict.untested { color: var(--muted); }
+  #detail h2 { margin: 10px 0 12px; font-family: "Cormorant Garamond", serif; font-weight: 500; font-size: 22px; line-height: 1.3; }
+  #detail .meta { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  #detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 32vh; overflow-y: auto; }
+  #detail li { font-variant-ligatures: none; font-family: "JetBrains Mono", monospace; font-size: 12px; border-left: 2px solid var(--haunted); padding: 6px 10px; background: rgba(109,255,168,0.05); border-radius: 0 6px 6px 0; }
+  #detail li .loc { color: var(--muted); }
+  #detail li del { color: #ff8a8a; text-decoration: none; }
+  #detail li ins { color: var(--haunted); text-decoration: none; }
+  #detail .tests { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  #back { all: unset; position: absolute; top: 16px; right: 16px; cursor: pointer; font-size: 12px; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  #back:hover { color: var(--text); }
+
+  #loading { inset: 0; display: grid; place-items: center; font-family: "Cormorant Garamond", serif; font-size: 22px; letter-spacing: 0.2em; color: var(--muted); background: var(--bg); transition: opacity 0.8s; }
+  #credit { left: 28px; bottom: 10px; font-size: 10px; color: rgba(139,147,173,0.6); }
+
+  @media (max-width: 820px) {
+    #rooms { top: auto; height: 34vh; left: 16px; right: 16px; width: auto; bottom: 16px; }
+    #tally { right: 16px; top: 76px; left: 16px; }
+    #brand { left: 16px; top: 16px; }
+    #detail { left: 16px; right: 16px; width: auto; bottom: calc(34vh + 28px); }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+  <div id="brand" class="hud">
+    <h1>WRAITH</h1>
+    <div class="spec">spec <b id="specName">—</b></div>
+    <div id="sample">sample data</div>
+  </div>
+  <div id="tally" class="hud">
+    <div class="chip"><span class="dot guarded"></span><b id="nGuarded">0</b> guarded</div>
+    <div class="chip"><span class="dot haunted"></span><b id="nHaunted">0</b> haunted</div>
+    <div class="chip"><span class="dot untested"></span><b id="nUntested">0</b> untested</div>
+  </div>
+  <nav id="rooms" class="hud" aria-label="Requirements"></nav>
+  <section id="detail" class="hud" aria-live="polite">
+    <button id="back" type="button">Back to mansion · Esc</button>
+    <div class="head"><span class="rid" id="dId"></span><span class="verdict" id="dVerdict"></span></div>
+    <h2 id="dTitle"></h2>
+    <div class="meta" id="dMeta"></div>
+    <ul id="dSurvivors"></ul>
+    <div class="tests" id="dTests"></div>
+  </section>
+  <div id="credit" class="hud">Mansion model created with Meshy · CC BY 4.0</div>
+  <div id="loading" class="hud">SUMMONING…</div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

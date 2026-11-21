@@ -1,0 +1,113 @@
+{
+  "spec": "library-loans",
+  "generatedAt": "2026-11-21T21:15:00Z",
+  "sample": true,
+  "requirements": [
+    {
+      "id": "1.1",
+      "title": "When a member borrows a book, the system shall record the loan with a due date 14 days later.",
+      "verdict": "guarded",
+      "tests": ["creates loan with 14-day due date [R1.1]"],
+      "mutants": { "total": 9, "killed": 9 },
+      "survivors": []
+    },
+    {
+      "id": "1.2",
+      "title": "When a book is returned after its due date, the system shall charge 0.50 per late day.",
+      "verdict": "guarded",
+      "tests": ["late fee for 3 days is 1.50 [R1.2]", "property: fee grows linearly [R1.2]"],
+      "mutants": { "total": 12, "killed": 12 },
+      "survivors": []
+    },
+    {
+      "id": "1.3",
+      "title": "If a member has unpaid fees above 10.00, the system shall refuse new loans.",
+      "verdict": "haunted",
+      "tests": ["blocks member with 12.00 unpaid [R1.3]"],
+      "mutants": { "total": 7, "killed": 5 },
+      "survivors": [
+        { "file": "src/loans.ts", "line": 48, "original": "unpaid > 10", "mutated": "unpaid >= 10", "tests": ["blocks member with 12.00 unpaid [R1.3]"] },
+        { "file": "src/loans.ts", "line": 51, "original": "return { ok: false, reason: 'fees' }", "mutated": "return { ok: false, reason: '' }", "tests": ["blocks member with 12.00 unpaid [R1.3]"] }
+      ]
+    },
+    {
+      "id": "1.4",
+      "title": "The system shall allow at most 5 active loans per member.",
+      "verdict": "guarded",
+      "tests": ["sixth loan is refused [R1.4]"],
+      "mutants": { "total": 6, "killed": 6 },
+      "survivors": []
+    },
+    {
+      "id": "2.1",
+      "title": "When a member reserves a book that is on loan, the system shall add them to the end of its queue.",
+      "verdict": "untested",
+      "tests": [],
+      "mutants": { "total": 0, "killed": 0 },
+      "survivors": []
+    },
+    {
+      "id": "2.2",
+      "title": "When a reserved book is returned, the system shall hold it for the first member in the queue for 3 days.",
+      "verdict": "guarded",
+      "tests": ["hold goes to first in queue [R2.2]", "hold expires after 3 days [R2.2]"],
+      "mutants": { "total": 11, "killed": 11 },
+      "survivors": []
+    },
+    {
+      "id": "2.3",
+      "title": "If a hold expires, the system shall offer the book to the next member in the queue.",
+      "verdict": "haunted",
+      "tests": ["property: expired hold moves on [R2.3]"],
+      "mutants": { "total": 8, "killed": 5 },
+      "survivors": [
+        { "file": "src/holds.ts", "line": 77, "original": "queue.shift()", "mutated": "queue.pop()", "tests": ["property: expired hold moves on [R2.3]"] },
+        { "file": "src/holds.ts", "line": 79, "original": "now - hold.since > THREE_DAYS", "mutated": "true", "tests": ["property: expired hold moves on [R2.3]"] },
+        { "file": "src/holds.ts", "line": 83, "original": "notify(next)", "mutated": "", "tests": ["property: expired hold moves on [R2.3]"] }
+      ]
+    },
+    {
+      "id": "2.4",
+      "title": "The system shall let a member cancel their own reservation.",
+      "verdict": "guarded",
+      "tests": ["member cancels reservation [R2.4]"],
+      "mutants": { "total": 4, "killed": 4 },
+      "survivors": []
+    },
+    {
+      "id": "3.1",
+      "title": "When a librarian marks a book as lost, the system shall charge its replacement price.",
+      "verdict": "guarded",
+      "tests": ["lost book charges replacement price [R3.1]"],
+      "mutants": { "total": 5, "killed": 5 },
+      "survivors": []
+    },
+    {
+      "id": "3.2",
+      "title": "The system shall record every fee change in an audit log with actor and reason.",
+      "verdict": "untested",
+      "tests": [],
+      "mutants": { "total": 0, "killed": 0 },
+      "survivors": []
+    },
+    {
+      "id": "3.3",
+      "title": "If a librarian waives a fee, the system shall require a reason of at least 10 characters.",
+      "verdict": "haunted",
+      "tests": ["waiver without reason fails [R3.3]"],
+      "mutants": { "total": 6, "killed": 4 },
+      "survivors": [
+        { "file": "src/fees.ts", "line": 112, "original": "reason.length < 10", "mutated": "reason.length < 1", "tests": ["waiver without reason fails [R3.3]"] },
+        { "file": "src/fees.ts", "line": 115, "original": "audit.record(waiver)", "mutated": "", "tests": ["waiver without reason fails [R3.3]"] }
+      ]
+    },
+    {
+      "id": "3.4",
+      "title": "The system shall show each member their total unpaid fees.",
+      "verdict": "guarded",
+      "tests": ["total sums all unpaid fees [R3.4]"],
+      "mutants": { "total": 5, "killed": 5 },
+      "survivors": []
+    }
+  ]
+}
