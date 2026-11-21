@@ -12,6 +12,7 @@ import { createInterior } from './interior.js';
 import { createGhost, Input, Walker } from './ghost.js';
 import { startAudio, creak, thunder, setMuted, isMuted } from './audio.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { addBats, addLeaves, candleCluster, cornerWeb } from './halloween.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
@@ -521,7 +522,7 @@ gltf.scene.updateMatrixWorld(true);
 // ---------- the yard: gravel path, iron fence and gate, lamps, dead trees, graves, lightning ----------
 async function buildYard() {
   const get = (n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null);
-  const [gate, lamp, tree, graves, stump] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump'].map(get));
+  const [gate, lamp, tree, graves, stump, pumpkins] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins'].map(get));
   const put = (src, x, z, rot = 0, sc = 1, block = 0) => {
     if (!src) return null;
     const o = cloneSkinned(src);
@@ -582,7 +583,30 @@ async function buildYard() {
   put(stump, 6.5, 16, 1.2, 0.8, 0.7);
   // the family plot
   [[-14.5, 3.5, 0.5], [-17.5, 11.5, -0.35], [14.5, 2.5, 2.7], [16.5, 15, 3.4]].forEach(([x, z, r]) => put(graves, x, z, r, 1, 1.3));
+
+  // Halloween: jack-o'-lanterns on the steps, by the gate and among the graves, each lit from inside
+  const porchY = porchAt(doorZ + 0.8);
+  [[-1.5, doorZ + 5.0, 0.4, 0.8], [1.55, doorZ + 5.1, -0.5, 0.75], [-2.0, YARD.zFront - 1.3, 0.2, 0.85], [2.1, YARD.zFront - 1.1, -0.3, 0.8], [-13.2, 5.4, 0.9, 0.7], [15.6, 4.8, 2.4, 0.65]]
+    .forEach(([x, z, r, s]) => {
+      const o = put(pumpkins, x, z, r, s, 0.5 * s);
+      if (!o) return;
+      o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xff8a2a); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.35; } });
+      const l = new THREE.PointLight(0xff8a30, 3.5, 5, 1.8);
+      l.position.set(x, 0.45 * s + 0.2, z + 0.3);
+      scene.add(l);
+      yardLamps.push({ l, phase: x * 3.1, base: 3.5, fast: true });
+    });
+  // candles on the porch either side of the door
+  yardTicks.push(candleCluster(scene, new THREE.Vector3(-1.05, porchY, doorZ + 0.9), 6), candleCluster(scene, new THREE.Vector3(1.05, porchY, doorZ + 0.9), 5));
+  // cobwebs strung across the fence corners and the gate posts
+  const fy = 1.5;
+  [[-YARD.x - 0.3, YARD.zFront + 0.3, 1, -1], [YARD.x + 0.3, YARD.zFront + 0.3, -1, -1], [-YARD.x - 0.3, YARD.zBack - 0.3, 1, 1], [YARD.x + 0.3, YARD.zBack - 0.3, -1, 1]]
+    .forEach(([x, z, dx, dz]) => cornerWeb(scene, new THREE.Vector3(x, fy, z), new THREE.Vector3(dx, 0, 0), new THREE.Vector3(0, 0, dz), 1.3, 0.12));
+  cornerWeb(scene, new THREE.Vector3(-1.55, 2.6, YARD.zFront + 0.3), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0), 0.9, 0.05);
 }
+const yardTicks = [];
+const tickBats = addBats(scene, { count: 18, center: new THREE.Vector3(0, 14, -1) });
+const tickLeaves = addLeaves(scene, { count: 160, area: 21, top: 10 });
 const yardLamps = [];
 const lightning = { next: 8 + Math.random() * 10, t: -1 };
 buildYard();
@@ -684,7 +708,10 @@ renderer.setAnimationLoop(() => {
     }
   });
 
-  yardLamps.forEach(({ l, phase }) => { l.intensity = 9 * (0.93 + 0.07 * Math.sin(t * 17 + phase) * Math.sin(t * 5.3 + phase)); });
+  yardLamps.forEach(({ l, phase, base = 9, fast }) => { l.intensity = base * (fast ? 0.8 + 0.2 * Math.sin(t * 13 + phase) * Math.sin(t * 7.1 + phase) : 0.93 + 0.07 * Math.sin(t * 17 + phase) * Math.sin(t * 5.3 + phase)); });
+  tickBats(t);
+  tickLeaves(t, dt);
+  yardTicks.forEach((f) => f(t));
   // lightning: a double flash every 10-25 s, thunder a moment later
   if (t > lightning.next) { lightning.t = t; lightning.next = t + 10 + Math.random() * 15; setTimeout(() => thunder(), 600 + Math.random() * 900); }
   const lt = t - lightning.t;

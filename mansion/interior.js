@@ -2,6 +2,7 @@
 // region adjacency, one room per requirement, and a third-person ghost the player steers.
 import * as THREE from 'three';
 import { createGhost, Walker } from './ghost.js';
+import { cornerWeb } from './halloween.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const STORY = 4.0;
@@ -715,6 +716,21 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   }).catch(() => {});
   Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
     roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
+    // cobwebs: thick in untested rooms, a couple in haunted ones, none where someone still keeps house
+    roomRegions.forEach((r) => {
+      const v = reqOf(r.index).verdict;
+      if (v === 'guarded') return;
+      const top = r.y + r.ceil - 0.04, [a, b] = r.x, z0 = ROOM_Z[0];
+      const corners = [[a, z0, 1, 1], [b, z0, -1, 1], [a, 0, 1, -1], [b, 0, -1, -1]];
+      (v === 'untested' ? corners : corners.slice(0, 2)).forEach(([x, z, dx, dz]) =>
+        cornerWeb(world, new THREE.Vector3(x, top, z), new THREE.Vector3(dx, 0, 0), new THREE.Vector3(0, 0, dz), v === 'untested' ? 1.6 : 1.1, 0.1));
+    });
+    // and in the far ends of every corridor
+    [0, STORY, 2 * STORY].forEach((y, lv) => {
+      const xEnd = lv === 2 ? [-16, 18] : [-21, 21], top = y + (lv === 2 ? 3.2 : 3.8) - 0.04;
+      cornerWeb(world, new THREE.Vector3(xEnd[0], top, COR_Z[0]), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 1.3, 0.1);
+      cornerWeb(world, new THREE.Vector3(xEnd[1], top, COR_Z[1]), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), 1.3, 0.1);
+    });
     // entrance hall
     const clock = place(world, props, 'clock', -2.55, 0, ZC - 2.4, Math.PI / 2);
     if (clock) {

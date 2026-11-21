@@ -30,3 +30,4 @@
 | Tree Stump 01 | [Poly Haven](https://polyhaven.com/a/tree_stump_01) | Rob Tuytel | CC0 |
 | Textures: Forest Leaves 04 | [Poly Haven](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | CC0 |
 | Textures: Gravel Stones | [Poly Haven](https://polyhaven.com/a/gravel_stones) | Amal Kumar | CC0 |
+| Jack-o'-lantern group (`assets/props/pumpkins.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
