@@ -2,7 +2,7 @@
 // region adjacency, one room per requirement, and a third-person ghost the player steers.
 import * as THREE from 'three';
 import { createGhost, Walker } from './ghost.js';
-import { cornerWeb } from './halloween.js';
+import { cornerWeb, candleCluster } from './halloween.js';
 import { createCat } from './companion.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -287,7 +287,7 @@ function drapes(group, wx, y, top) {
 }
 
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
-const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace'];
+const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins'];
 const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
 
 function loadProps(loader) {
@@ -386,6 +386,19 @@ function hearth(group, props, fx, wallX, y, z, lit) {
   fx.fires.push({ fire, flames, phase: Math.random() * 6, y });
 }
 
+// a Halloween still life on a round table: a stack of old books with a candle cluster on top,
+// a skull beside a lit jack-o'-lantern, scattered bones, and cobwebs hanging off the edge
+function dressTable(group, props, fx, x, y, z) {
+  const top = y + 0.75;
+  place(group, props, 'bookstack', x - 0.16, top, z - 0.12, 0.4);
+  fx.ticks.push(candleCluster(group, new THREE.Vector3(x - 0.16, top + 0.165, z - 0.12), 3));
+  const sp = place(group, props, 'skullpumpkin', x + 0.08, top, z + 0.06, -0.5, 0.55);
+  if (sp) sp.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xff7a20); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.25; } });
+  place(group, props, 'bones', x + 0.12, top, z + 0.28, 2.2, 0.5);
+  cornerWeb(group, new THREE.Vector3(x - 0.38, top, z + 0.12), new THREE.Vector3(0.6, 0, 0.8).normalize(), new THREE.Vector3(0, -1, 0), 0.55, 0.05);
+  cornerWeb(group, new THREE.Vector3(x + 0.3, top, z - 0.27), new THREE.Vector3(-0.7, 0, 0.7).normalize(), new THREE.Vector3(0, -1, 0), 0.45, 0.05);
+}
+
 function furnish(group, r, req, fx, survivors, props, paintings) {
   const [a, b] = r.x, y = r.y, cx = (a + b) / 2, w = b - a;
   const v = req.verdict;
@@ -433,7 +446,7 @@ function furnish(group, r, req, fx, survivors, props, paintings) {
   const rock = place(group, props, 'rocking', cx - 0.9, y, ZC + 0.6, 0.6);
   if (rock) fx.rockers.push({ o: rock, phase: Math.random() * 6 });
   place(group, props, 'table', cx + 0.8, y, ZC - 0.4);
-  place(group, props, 'candle1', cx + 0.8, y + 0.75, ZC - 0.4);
+  dressTable(group, props, fx, cx + 0.8, y, ZC - 0.4);
   place(group, props, 'sofa', cx, y, ROOM_Z[0] + 0.55, 0, 1.0);
   hearth(group, props, fx, b, y, ZC - 0.1, false);
   place(group, props, 'bookcase', a + 0.32, y, -2.0, Math.PI / 2 + 0.05);
@@ -563,7 +576,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   const world = new THREE.Group();
   scene.add(world);
   const colliders = [];
-  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [], windows: [], portraits: [], clockHands: [], fires: [] };
+  const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [], windows: [], portraits: [], clockHands: [], fires: [], ticks: [] };
 
   // floors, ceilings, walls
   for (const r of plan) {
@@ -748,6 +761,10 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     place(world, props, 'gothicchair', 2.55, 0, ZC - 2.2, -Math.PI / 2, 0.8);
     place(world, props, 'chandelier', 0, 3.8 - 0.84, ZC, 0, 0.8);
     place(world, props, 'candelabra', 2.5, 0, -1.2, -Math.PI / 2, 0.9);
+    place(world, props, 'table', -1.9, 0, -2.4);
+    dressTable(world, props, fx, -1.9, 0, -2.4);
+    place(world, props, 'pumpkins', 2.2, 0, -7.6, -0.6, 0.7);
+    const hp = new THREE.PointLight(0xff8a30, 2.5, 4, 1.8); hp.position.set(2.2, 0.5, -7.3); scene.add(hp);
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
     // corridors: a portrait between the doors on every floor, a chair under some
@@ -806,6 +823,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     });
     fx.dust.forEach((d) => { d.rotation.y = Math.sin(t * 0.05) * 0.05; });
     fx.rockers.forEach((r) => { r.o.rotation.x = Math.sin(t * 1.6 + r.phase) * 0.09; });
+    fx.ticks.forEach((f) => f(t));
     fx.fires.forEach((f) => {
       const k = 0.75 + 0.25 * Math.sin(t * 13 + f.phase) * Math.sin(t * 7.7 + f.phase * 2);
       f.fire.intensity = 6 * k;

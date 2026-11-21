@@ -527,7 +527,7 @@ gltf.scene.updateMatrixWorld(true);
 // ---------- the yard: gravel path, iron fence and gate, lamps, dead trees, graves, lightning ----------
 async function buildYard() {
   const get = (n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null);
-  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron, scarecrow] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron', 'scarecrow'].map(get));
+  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron, scarecrow, arch, reaper] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron', 'scarecrow', 'arch', 'reaper'].map(get));
   const put = (src, x, z, rot = 0, sc = 1, block = 0) => {
     if (!src) return null;
     const o = cloneSkinned(src);
@@ -646,6 +646,42 @@ async function buildYard() {
     sc.rotation.z = Math.sin(t * 0.9) * 0.02 + Math.sin(t * 2.3) * 0.015 * gust;
     sc.rotation.y = 1.45 + Math.sin(t * 0.5) * 0.04 * (0.4 + gust);
   });
+
+  // the twisted-tree arch over the path, its jack-o'-lantern burning, with a hanging sign
+  const archZ = YARD.zFront - 3.6;
+  const ar = put(arch, 0, archZ, 0, 1.0);
+  if (ar) {
+    obstacles.push({ x: -1.65, z: archZ, r: 0.5 }, { x: 1.65, z: archZ, r: 0.5 });
+    ar.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xff7a20); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.18; } });
+    const head = new THREE.PointLight(0xff8a30, 10, 9, 1.7); head.position.set(0, 4.3, archZ + 0.9); scene.add(head);
+    yardLamps.push({ l: head, phase: 0.7, base: 10, fast: true });
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+    const g = c.getContext('2d');
+    g.fillStyle = '#2a1a10'; g.fillRect(0, 0, 512, 160);
+    for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(0,0,0,${0.08 + Math.random() * 0.1})`; g.fillRect(0, i * 20 + Math.random() * 6, 512, 2); }
+    g.fillStyle = '#e8c690'; g.font = '700 74px "Cormorant Garamond", serif'; g.textAlign = 'center'; g.fillText('WRAITH', 256, 92);
+    g.font = 'italic 26px "Cormorant Garamond", serif'; g.fillText('enter if your tests dare', 256, 136);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.53, 0.05), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    sign.position.set(0, 3.0, archZ + 0.25);
+    scene.add(sign);
+    [-0.7, 0.7].forEach((dx) => { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.55), new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8 })); ch.position.set(dx, 3.52, archZ + 0.25); scene.add(ch); });
+    yardTicks.push((t) => { sign.rotation.z = Math.sin(t * 0.8) * 0.03; sign.rotation.x = Math.sin(t * 0.6) * 0.04; });
+  }
+
+  // the reaper waits by the eastern graves and slowly turns to watch the ghost go by
+  const rp = put(reaper, 11.8, 5.6, -1.2, 1.0, 0.6);
+  if (rp) {
+    const cold = new THREE.PointLight(0x8fa8ff, 2.2, 6, 1.8); cold.position.set(11.3, 2.6, 6.2); scene.add(cold);
+    let facing = -1.2;
+    yardTicks.push((t) => {
+      const dx = yard.pos.x - 11.8, dz = yard.pos.z - 5.6;
+      const want = Math.hypot(dx, dz) < 10 ? Math.atan2(dx, dz) : -1.2;
+      facing += Math.atan2(Math.sin(want - facing), Math.cos(want - facing)) * 0.015;
+      rp.rotation.y = facing;
+      rp.scale.y = 1 + Math.sin(t * 0.8) * 0.006;      // the robe rises and falls, as if breathing
+    });
+  }
 
   // candles on the porch either side of the door
   yardTicks.push(candleCluster(scene, new THREE.Vector3(-1.05, porchY, doorZ + 0.9), 6), candleCluster(scene, new THREE.Vector3(1.05, porchY, doorZ + 0.9), 5));

@@ -36,3 +36,6 @@
 | Skull and jack-o'-lantern, raven, cauldron (`skullpumpkin.glb`, `raven.glb`, `cauldron.glb`) | Generated with Meshy (smart topology t2.5) from our own concepts | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Witch silhouette, bats, cobwebs, leaves, candles | Drawn in code (`halloween.js`) | WRAITH | MIT (repo licence) |
 | Scarecrow (`assets/props/scarecrow.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | see Meshy plan licence |
+| Twisted-tree arch with jack-o'-lantern (`arch.glb`), Grim Reaper (`reaper.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concepts | WRAITH | see Meshy plan licence |
+| Scattered bones (`bones.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | see Meshy plan licence |
+| Book stack (`bookstack.glb`) | Book Encyclopedia Set 01 from [Poly Haven](https://polyhaven.com/a/book_encyclopedia_set_01), restacked | John Malcolm | CC0 |
