@@ -728,22 +728,31 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const src = makeSpecter(gl.scene);
     fx.ghosts.forEach((g) => g.g.add(cloneSkinned(src)));
   }).catch(() => {});
-  // Wraith Warden, the keeper of the house, waits in the entrance hall facing the door
-  loader.loadAsync('./assets/bots/warden.glb').then((g) => {
-    const warden = new THREE.Group();
-    warden.add(g.scene);
-    warden.position.set(1.1, 0.3, -3.4);
-    warden.rotation.y = -0.35;
-    const glow = new THREE.PointLight(0xa070ff, 1.6, 3.5, 2);
-    glow.position.set(0, 0.85, 0.35);
-    warden.add(glow);
-    world.add(warden);
+  // the Kiro Crew bots live here as ghosts; each floats in place with its own light
+  const BOTS = [
+    // Wraith Warden, the keeper of the house, waits in the entrance hall facing the door
+    { name: 'warden', at: [1.1, 0.3, -3.4], rotY: -0.35, light: [0xa070ff, 1.4, [0, 0.85, 0.35]], phase: 0 },
+    // the Butler greets whoever comes in, his head-candle lit
+    { name: 'butler', at: [-1.1, 0.3, -3.4], rotY: 0.35, light: [0xffa040, 0.8, [0, 1.3, 0.3]], phase: 2.1, flicker: true },
+  ];
+  BOTS.forEach((b) => loader.loadAsync(`./assets/bots/${b.name}.glb`).then((g) => {
+    const bot = new THREE.Group();
+    bot.add(g.scene);
+    bot.position.set(...b.at);
+    bot.rotation.y = b.rotY;
+    const [color, power, lp] = b.light;
+    const glow = new THREE.PointLight(color, power, 3.5, 2);
+    glow.position.set(...lp);
+    bot.add(glow);
+    world.add(bot);
     fx.ticks.push((t) => {
-      warden.position.y = 0.3 + Math.sin(t * 1.3) * 0.06;
-      warden.rotation.z = Math.sin(t * 0.9) * 0.04;
-      glow.intensity = 1.4 + 0.4 * Math.sin(t * 2.1);
+      bot.position.y = b.at[1] + Math.sin(t * 1.3 + b.phase) * 0.06;
+      bot.rotation.z = Math.sin(t * 0.9 + b.phase) * 0.04;
+      glow.intensity = b.flicker
+        ? power * (0.85 + 0.15 * Math.sin(t * 11 + b.phase) * Math.sin(t * 7.3))
+        : power + 0.4 * Math.sin(t * 2.1 + b.phase);
     });
-  }).catch(() => {});
+  }).catch(() => {}));
 
   Promise.all([loadProps(loader), loadPaintings()]).then(([props, paintings]) => {
     roomRegions.forEach((r) => { const req = reqOf(r.index); furnish(world, r, req, fx, req.survivors || [], props, paintings); });
