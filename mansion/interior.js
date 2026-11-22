@@ -526,6 +526,97 @@ function roundTable(group, x, z) {
   group.add(g);
 }
 
+// the lines a bot's monitor types out, built from the verdicts (no invented numbers)
+function screenLines(b, reqs) {
+  const all = reqs || [];
+  const mutants = all.reduce((s, r) => s + (r.mutants?.total || 0), 0);
+  const killed = all.reduce((s, r) => s + (r.mutants?.killed || 0), 0);
+  const survivors = all.flatMap((r) => (r.survivors || []).map((s) => ({ ...s, id: r.id })));
+  const L = [];
+  if (b.key === 'warden') {
+    L.push('$ wraith judge');
+    all.forEach((r) => L.push(`R${r.id.padEnd(4)} ${r.verdict.padEnd(9)} ${r.mutants?.killed || 0}/${r.mutants?.total || 0}`));
+  } else if (b.key === 'bughunter') {
+    L.push('$ wraith ghosts');
+    survivors.forEach((s) => L.push(`${s.file.split('/').pop()}:${s.line}  SURVIVED`, `  ${s.original} -> ${s.mutated || '(removed)'}`));
+  } else if (b.key === 'watchman') {
+    L.push('$ npx stryker run');
+    all.forEach((r) => { if (r.mutants?.total) L.push(`R${r.id}  killed ${r.mutants.killed}/${r.mutants.total}`); });
+    L.push(`score ${mutants ? Math.round(100 * killed / mutants) : 0}%`);
+  } else if (b.key === 'scribe') {
+    L.push('$ cat .kiro/specs/*/requirements.md');
+    all.forEach((r) => L.push(`R${r.id} ${r.title.slice(0, 30)}…`));
+  } else if (b.key === 'gardener') {
+    L.push('$ ls .kiro/steering');
+    L.push('tests-cite-requirements.md', 'no-fake-tests.md', 'evidence-before-done.md');
+    all.filter((r) => r.verdict === 'untested').forEach((r) => L.push(`weed: R${r.id} has no test`));
+  } else {
+    L.push('$ wraith run');
+    L.push(`worker 1: ${mutants} mutants planted`, `worker 2: ${all.filter((r) => (r.tests || []).length).length}/${all.length} cited`, `worker 3: ${all.length} verdicts`);
+  }
+  return L;
+}
+
+// a work corner: oak desk with a drawer, monitor typing the bot's terminal, keyboard, mouse, mug,
+// a desk lamp and a cushioned chair. Built facing +z (the sitter on the +z side), then turned.
+function workDesk(group, x, z, rotY, b, reqs, fx) {
+  const g = new THREE.Group();
+  const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
+  add(new THREE.BoxGeometry(1.5, 0.05, 0.7), OAK, 0, 0.75, 0);
+  [[-0.7, -0.3], [-0.7, 0.3]].forEach(([lx, lz]) => add(new THREE.BoxGeometry(0.05, 0.73, 0.05), PAINT, lx, 0.365, lz));
+  add(new THREE.BoxGeometry(0.42, 0.72, 0.64), PAINT, 0.52, 0.37, 0);                    // drawer unit
+  [0.2, 0.45].forEach((y) => add(new THREE.BoxGeometry(0.16, 0.025, 0.02), OAK, 0.52, y, 0.33));
+  // monitor
+  const screenH = 0.4, screenW = 0.66;
+  add(new THREE.BoxGeometry(screenW + 0.05, screenH + 0.05, 0.03), PAINT, 0, 1.12, -0.2);
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 10), PAINT, 0, 0.86, -0.22);
+  add(new THREE.BoxGeometry(0.22, 0.015, 0.14), PAINT, 0, 0.78, -0.22);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 310;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const screen = add(new THREE.PlaneGeometry(screenW, screenH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 1.12, -0.183);
+  void screen;
+  const lines = screenLines(b, reqs);
+  const accent = ink(b.color);
+  let shown = -1;
+  const draw = (n) => {
+    ctx.fillStyle = '#fdf8f1'; ctx.fillRect(0, 0, 512, 310);
+    ctx.fillStyle = `#${pastel(b.color, 0.3).getHexString()}`; ctx.fillRect(0, 0, 512, 26);
+    ctx.fillStyle = '#3a2c22'; ctx.font = '600 15px Inter, sans-serif'; ctx.fillText(`${b.name} · terminal`, 12, 18);
+    ctx.font = '15px "JetBrains Mono", monospace';
+    const view = lines.slice(Math.max(0, n - 13), n + 1);
+    view.forEach((ln, i) => { ctx.fillStyle = ln.startsWith('$') ? accent : /SURVIVED|weed|haunted/.test(ln) ? '#1d9a5a' : '#3a2c22'; ctx.fillText(ln, 12, 48 + i * 19); });
+    if (Math.floor(performance.now() / 500) % 2) { ctx.fillStyle = accent; ctx.fillRect(12, 48 + view.length * 19 - 13, 9, 15); }
+    tex.needsUpdate = true;
+  };
+  draw(0);
+  fx.ticks.push((t) => {
+    const n = Math.floor(t * 1.6) % (lines.length + 6);           // types a line every ~0.6 s, pauses, starts over
+    const step = Math.min(n, lines.length - 1) * 2 + (Math.floor(t * 2) % 2);
+    if (step !== shown) { shown = step; draw(Math.min(n, lines.length - 1)); }
+  });
+  // keyboard, mouse, mug
+  add(new THREE.BoxGeometry(0.44, 0.02, 0.14), PAINT, -0.05, 0.785, 0.12);
+  add(new THREE.BoxGeometry(0.06, 0.02, 0.09), PAINT, 0.28, 0.785, 0.13);
+  const mugMat = new THREE.MeshStandardMaterial({ color: pastel(b.color, 0.35), roughness: 0.4 });
+  add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), mugMat, -0.52, 0.825, 0.12);
+  const handle = add(new THREE.TorusGeometry(0.03, 0.008, 6, 12, Math.PI), mugMat, -0.565, 0.83, 0.12); handle.rotation.z = Math.PI / 2;
+  // desk lamp with a warm pool of light
+  add(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 16), PAINT, -0.55, 0.785, -0.2);
+  const arm = add(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 8), PAINT, -0.55, 0.98, -0.2); arm.rotation.z = 0.2;
+  const shade = add(new THREE.ConeGeometry(0.09, 0.12, 16, 1, true), new THREE.MeshStandardMaterial({ color: pastel(b.color, 0.25), side: THREE.DoubleSide, roughness: 0.5 }), -0.5, 1.16, -0.15);
+  shade.rotation.x = 0.5;
+  const bulb = new THREE.PointLight(0xffd9a0, 1.2, 2.5, 1.6); bulb.position.set(-0.5, 1.08, -0.1); g.add(bulb);
+  // chair
+  const cushion = new THREE.MeshStandardMaterial({ color: pastel(b.color, 0.45), roughness: 0.9 });
+  add(new THREE.BoxGeometry(0.46, 0.05, 0.44), PAINT, 0, 0.46, 0.55);
+  add(new THREE.BoxGeometry(0.42, 0.05, 0.4), cushion, 0, 0.5, 0.55);
+  [[-0.2, 0.36], [0.2, 0.36], [-0.2, 0.74], [0.2, 0.74]].forEach(([lx, lz]) => add(new THREE.BoxGeometry(0.035, 0.46, 0.035), PAINT, lx, 0.23, lz));
+  add(new THREE.BoxGeometry(0.46, 0.45, 0.04), PAINT, 0, 0.72, 0.76);
+  g.position.set(x, 0, z); g.rotation.y = rotY;
+  group.add(g);
+}
+
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
 const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins', 'bonehand', 'grimtome'];
 const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
@@ -1142,7 +1233,9 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         pt.colorSpace = THREE.SRGBColorSpace;
         hang(world, pt, b.x[1] - 0.06, 2.05, crewCZ - 1.6, -Math.PI / 2, 1.0);
       }).catch(() => {});
-      const tx = b.x[1] - 1.1, tz = crewCZ + 0.4;
+      // the bot's work corner against the east wall, under its portrait
+      workDesk(world, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      const tx = b.x[1] - 0.6, tz = crewCZ + 0.9;
       roundTable(world, tx, tz);
       place(world, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
       const jarMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, roughness: 0.2 });
