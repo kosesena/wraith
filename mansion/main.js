@@ -21,11 +21,41 @@ import { createLightPool } from './lightpool.js';
 const params = new URLSearchParams(location.search);
 const VERDICTS_URL = params.get('verdicts') || './verdicts.json';
 
+// The house has 12 lit windows. A spec with more acceptance criteria than that is shown one room per
+// requirement (R1, R2 ...): a room is haunted if any of its criteria is, untested if any is and none
+// is haunted, guarded only when all are; its survivors are the union of theirs.
+const WINDOWS = 12;
+export function groupByRequirement(data) {
+  if (!data || !Array.isArray(data.requirements) || data.requirements.length <= WINDOWS) return data;
+  const groups = new Map();
+  for (const r of data.requirements) {
+    const major = String(r.id).split('.')[0];
+    if (!groups.has(major)) groups.set(major, []);
+    groups.get(major).push(r);
+  }
+  const rank = { haunted: 2, untested: 1, guarded: 0 };
+  const requirements = [...groups.entries()].map(([major, list]) => {
+    const worst = list.reduce((w, r) => (rank[r.verdict] > rank[w] ? r.verdict : w), 'guarded');
+    const seen = new Set(), survivors = [];
+    for (const r of list) for (const sv of r.survivors) { const k = `${sv.file}:${sv.line}:${sv.mutated}`; if (!seen.has(k)) { seen.add(k); survivors.push(sv); } }
+    return {
+      id: major,
+      title: `${list.length} criteria: ${list.map((r) => `R${r.id} ${r.verdict}`).join(' · ')}. ${list[0].title}`,
+      verdict: worst,
+      tests: [...new Set(list.flatMap((r) => r.tests))],
+      mutants: { total: list.reduce((n, r) => n + r.mutants.total, 0), killed: list.reduce((n, r) => n + r.mutants.killed, 0) },
+      survivors,
+      criteria: list,
+    };
+  });
+  return { ...data, requirements, grouped: true };
+}
+
 async function loadVerdicts() {
   try {
     const r = await fetch(VERDICTS_URL, { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
-    return await r.json();
+    return groupByRequirement(await r.json());
   } catch {
     const r = await fetch('./sample/verdicts.sample.json');
     const data = await r.json();
