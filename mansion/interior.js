@@ -787,6 +787,15 @@ function floorPlant(group, x, z, color) {
 }
 
 // a round little dog, lying down with its head up; the tail wags. Built facing +z.
+// a round pet bed: a plump rim around a soft cushion, in the room's pastel
+function petBed(group, x, z, color, r = 0.34) {
+  const g = new THREE.Group();
+  const cushion = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.9, 0.07, 28), soft(color, 0.7)); cushion.position.y = 0.035; g.add(cushion);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.075, 12, 32), soft(color, 0.45)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.075; g.add(rim);
+  g.position.set(x, 0, z); group.add(g);
+  return g;
+}
+
 function dog(group, x, z, rotY, fur, patch, fx) {
   const g = new THREE.Group();
   const F = mat(fur, 0.95), P = mat(patch, 0.95), dark = mat(0x2a201a, 0.4);
@@ -1826,10 +1835,10 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       characterProps(W, b, fx);
       // pets, scattered so that no two rooms are alike
       const cxr = (b.x[0] + b.x[1]) / 2;
-      if (b.key === 'watchman') dog(world, cxr + 1.2, crewCZ + 2.4, -2.2, 0xf3e6d2, 0xc98a4b, fx);           // the night watchman's beagle
-      if (b.key === 'warden') dog(world, b.x[0] + 1.25, CREW_Z[0] + 1.4, 1.2, 0xe9e6ef, 0x8f8aa3, fx);      // a sleepy grey pup at the sofa
-      if (b.key === 'butler') petCat(world, b.x[0] + 0.5, 0.52, CREW_Z[0] + 1.62, Math.PI / 2, 0x26222a, 'sit', fx);   // a black cat on the sofa
-      if (b.key === 'gardener') petCat(world, cxr - 1.5, 0.39, crewCZ + 2.0, 0.6, 0xf0a052, 'curl', fx);       // a ginger cat asleep on the pouf
+      if (b.key === 'watchman') { petBed(W, cxr + 1.2, crewCZ + 2.4, b.color, 0.42); dog(world, cxr + 1.2, crewCZ + 2.4, -2.2, 0xf3e6d2, 0xc98a4b, fx); }           // the night watchman's beagle
+      if (b.key === 'warden') { petBed(W, b.x[0] + 1.3, CREW_Z[0] + 1.4, b.color, 0.42); dog(world, b.x[0] + 1.3, CREW_Z[0] + 1.4, 1.2, 0xe9e6ef, 0x8f8aa3, fx); }      // a sleepy grey pup at the sofa
+      if (b.key === 'butler') { petBed(W, b.x[0] + 0.6, CREW_Z[0] + 2.55, b.color, 0.3); petCat(world, b.x[0] + 0.6, 0.05, CREW_Z[0] + 2.55, Math.PI / 2, 0x26222a, 'sit', fx); }   // a black cat on the sofa
+      if (b.key === 'gardener') { petBed(W, cxr - 0.75, crewCZ + 2.35, b.color, 0.3); petCat(world, cxr - 0.75, 0.05, crewCZ + 2.35, 0.6, 0xf0a052, 'curl', fx); }       // a ginger cat asleep on the pouf
       if (b.key === 'scribe') budgie(world, b.x[1] - 1.5, 1.25, crewCZ - 2.4, -0.6, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
       if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.18, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
       place(W, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
