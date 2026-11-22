@@ -185,6 +185,23 @@ const MAT = {
   sheet: new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 1 }),
   night: new THREE.MeshBasicMaterial({ map: TEX.night }),
   flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.7, 0.3).multiplyScalar(3), toneMapped: false }),
+  // the Crew wing is the one cosy corner of the house: fresh fabric walls, honey-coloured panelling
+  cosyWall: new THREE.MeshStandardMaterial({
+    roughness: 0.9,
+    map: canvasTex(256, 256, (g, w, h) => {
+      // cream wallpaper with soft apricot stripes and little stars between them
+      g.fillStyle = '#f2dfc8'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ecceae';
+      for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 22, h);
+      g.fillStyle = 'rgba(176,120,200,0.55)';
+      for (const [sx, sy] of [[43, 40], [107, 168], [171, 72], [235, 200]]) {
+        g.beginPath();
+        for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 8, a = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+        g.fill();
+      }
+    }, true),
+  }),
+  cosyPanel: pbr('dark_wooden_planks', { tint: 0xd49a68, normalScale: 0.6 }),
 };
 
 // ---------- geometry helpers ----------
@@ -206,7 +223,7 @@ function box(group, mat, w, h, d, x, y, z) {
   return m;
 }
 
-function wallStrip(group, colliders, p0, p1, normal, y0, y1) {
+function wallStrip(group, colliders, p0, p1, normal, y0, y1, cosy = false) {
   // p0/p1: endpoints (x,z) of the wall line; normal points into the room
   const len = Math.hypot(p1.x - p0.x, p1.z - p0.z);
   if (len < 0.01 || y1 - y0 < 0.01) return;
@@ -214,9 +231,9 @@ function wallStrip(group, colliders, p0, p1, normal, y0, y1) {
   const n = new THREE.Vector3(normal.x, 0, normal.z);
   const atFloor = y0 < 0.01 + Math.floor(y0 / STORY + 1e-6) * STORY + 0.5;
   const pan = atFloor ? Math.min(1.0, y1 - y0) : 0;
-  if (pan > 0) colliders.push(quad(group, MAT.panel, mid.clone().setY(y0 + pan / 2), n, len, pan, TILE.planks));
+  if (pan > 0) colliders.push(quad(group, cosy ? MAT.cosyPanel : MAT.panel, mid.clone().setY(y0 + pan / 2), n, len, pan, TILE.planks));
   const top = y0 + pan;
-  if (y1 > top) colliders.push(quad(group, MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, TILE.wallpaper));
+  if (y1 > top) colliders.push(quad(group, cosy ? MAT.cosyWall : MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, cosy ? 1.2 : TILE.wallpaper));
   // mouldings: skirting board, dado rail on top of the panelling, crown under the ceiling
   const strip = (h, d, y) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), MAT.trim);
@@ -245,6 +262,26 @@ function plaqueTex(req) {
 }
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+
+// a round woven rug in the bot's colour, with a cream border and a ring of little stars
+function rugTex(color) {
+  return canvasTex(512, 512, (g, w, h) => {
+    const c = hex(color);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#efe0c8'; g.beginPath(); g.arc(w / 2, h / 2, 250, 0, Math.PI * 2); g.fill();
+    g.fillStyle = c; g.beginPath(); g.arc(w / 2, h / 2, 226, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(w / 2, h / 2, 150, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(40,20,10,0.25)'; g.lineWidth = 2;
+    for (let r = 20; r < 226; r += 9) { g.beginPath(); g.arc(w / 2, h / 2, r, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = '#efe0c8';
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, x = w / 2 + Math.cos(a) * 190, y = h / 2 + Math.sin(a) * 190;
+      g.beginPath();
+      for (let k = 0; k < 10; k++) { const rr = k % 2 ? 5 : 12, aa = a + (k / 10) * Math.PI * 2; g.lineTo(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr); }
+      g.fill();
+    }
+  });
+}
 
 // brass-framed name plate beside a Crew bot's door
 function crewPlateTex(b) {
@@ -728,7 +765,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         let j = i;
         const key = segs[i].span ? segs[i].span.join() : '-';
         while (j + 1 < segs.length && (segs[j + 1].span ? segs[j + 1].span.join() : '-') === key) j++;
-        if (segs[i].span) wallStrip(world, colliders, e.p(segs[i].s), e.p(segs[j].s1), e.n, segs[i].span[0], segs[i].span[1]);
+        if (segs[i].span) wallStrip(world, colliders, e.p(segs[i].s), e.p(segs[j].s1), e.n, segs[i].span[0], segs[i].span[1], r.type === 'crew');
         i = j + 1;
       }
     }
@@ -861,9 +898,29 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const l = new THREE.PointLight(b.color, 3, 10, 1.6);
     l.position.set(cx, 2.8, crewCZ);
     scene.add(l);
-    const warm = new THREE.PointLight(0xffb070, 5, 12, 1.6);
+    const warm = new THREE.PointLight(0xffc080, 7, 13, 1.5);
     warm.position.set(cx, 2.8, crewCZ + 1.5);
     scene.add(warm);
+    // cosy touches: a round rug, fairy lights sagging along both side walls, bunting over the dashboard
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshStandardMaterial({ map: rugTex(b.color), transparent: true, roughness: 1 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0.012, crewCZ + 0.8); world.add(rug);
+    const bulbGeo = new THREE.SphereGeometry(0.035, 8, 6);
+    const bulbA = new THREE.MeshBasicMaterial({ color: new THREE.Color(b.color).multiplyScalar(2.2), toneMapped: false });
+    const bulbB = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.75, 0.4).multiplyScalar(2.2), toneMapped: false });
+    [b.x[0] + 0.08, b.x[1] - 0.08].forEach((wx) => {
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24, z = CREW_Z[1] - 0.3 + (CREW_Z[0] - CREW_Z[1] + 0.6) * u;
+        const sag = Math.sin(((u * 3) % 1) * Math.PI) * 0.22;   // three swags per wall
+        const bulb = new THREE.Mesh(bulbGeo, i % 2 ? bulbA : bulbB);
+        bulb.position.set(wx, 3.45 - sag, z); world.add(bulb);
+      }
+    });
+    const flagCols = [b.color, 0xefe0c8, 0xff9a3c];
+    for (let i = 0; i < 13; i++) {
+      const fx0 = cx - 1.8 + i * 0.3, sag = Math.sin((i / 12) * Math.PI) * 0.18;
+      const flag = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 3), new THREE.MeshStandardMaterial({ color: flagCols[i % 3], roughness: 0.9 }));
+      flag.rotation.x = Math.PI; flag.position.set(fx0, 3.4 - sag, CREW_Z[0] + 0.12); world.add(flag);
+    }
     const off = k * 0.9;
     fx.ticks.push((t) => {
       const p = (t + off) % 4;
@@ -960,6 +1017,13 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
       if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.55; }
       place(world, props, 'bookcase', b.x[0] + 0.32, 0, crewCZ, Math.PI / 2);
+      // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
+      place(world, props, 'armchair', b.x[0] + 1.3, 0, CREW_Z[1] - 1.6, 2.4, 0.95);
+      place(world, props, 'pumpkins', b.x[1] - 0.7, 0, CREW_Z[0] + 0.7, -0.5, 0.55);
+      texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
+        pt.colorSpace = THREE.SRGBColorSpace;
+        hang(world, pt, b.x[1] - 0.06, 2.05, crewCZ - 1.6, -Math.PI / 2, 1.0);
+      }).catch(() => {});
       const tx = b.x[1] - 1.1, tz = crewCZ + 0.4;
       place(world, props, 'table', tx, 0, tz);
       place(world, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
