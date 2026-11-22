@@ -2605,7 +2605,16 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     floorAt: (x, z, y) => { const r = regionAt(plan, x, z, y); return r ? floorAt(r, x, z) : null; },
     ceilAt: (x, z, y) => { const r = regionAt(plan, x, z, y); return r ? ceilAt(r) : null; },
   });
-  const cat = createCat(loader);
+  // the cat walks the stair treads as drawn (16 steps per flight), not the ramp
+  const treadAt = (x, z, y) => {
+    const r = regionAt(plan, x, z, y);
+    if (!r) return null;
+    if (!r.ramp) return r.y;
+    const { axis, from, to, y0, y1 } = r.ramp;
+    const t = THREE.MathUtils.clamp(((axis === 'x' ? x : z) - from) / (to - from), 0, 1);
+    return y0 + (y1 - y0) * Math.min(16, Math.floor(t * 16) + 1) / 16;
+  };
+  const cat = createCat(loader, treadAt);
   scene.add(cat.group);
   let room = -1;
 

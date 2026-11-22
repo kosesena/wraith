@@ -47,7 +47,9 @@ function prepare(scene, height) {
   return holder;
 }
 
-export function createCat(loader) {
+// groundAt(x, z, y) -> the height a paw stands on there (stair treads, not the smooth ramp the ghost
+// floats along), or null to follow the ghost's floor
+export function createCat(loader, groundAt = null) {
   const group = new THREE.Group();
   const uniforms = { uPhase: { value: 0 }, uSpeed: { value: 0 } };
   let sitting = null, walking = null;
@@ -101,7 +103,11 @@ export function createCat(loader) {
         const heading = Math.atan2(to.x, to.z);
         facing += Math.atan2(Math.sin(heading - facing), Math.cos(heading - facing)) * Math.min(1, dt * 8);
       }
-      pos.y += (target.y - pos.y) * Math.min(1, dt * 6);
+      // on stairs the paws land on each tread: a quick hop up or down to the next step, never sunk
+      // into the step edges as on the ghost's smooth ramp
+      const g = groundAt ? groundAt(pos.x, pos.z, pos.y) : null;
+      if (g != null) pos.y += (g - pos.y) * Math.min(1, dt * 16);
+      else pos.y += (target.y - pos.y) * Math.min(1, dt * 6);
       // drop the breadcrumbs we have already passed
       while (trail.length > 2 && trail[0].distanceTo(pos) < 0.3) trail.shift();
       const moving = speed > 0.25;
