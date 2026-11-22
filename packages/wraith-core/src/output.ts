@@ -36,6 +36,7 @@ export async function writeVerdictsAtomic(root: string, text: string): Promise<s
   const target = join(root, VERDICTS_PATH);
   const tmp = join(dir, `.verdicts.${process.pid}.tmp`);
   try {
+    // Stryker disable next-line StringLiteral: Node reads an empty encoding as utf8, so the mutant is equivalent
     await writeFile(tmp, text, 'utf8');
     await rename(tmp, target);
   } catch (err) {
