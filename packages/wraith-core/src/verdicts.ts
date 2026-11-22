@@ -11,6 +11,21 @@ export function truncate(code: string): string {
 
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+const PLACEHOLDER = /%[sdifjoOp#%]|\$[A-Za-z_][\w.]*/g;
+/** a `test.each` title as written in the source: a pattern for its expanded names, or null (4.12) */
+export function templatePattern(name: string): RegExp | null {
+  if (!PLACEHOLDER.test(name)) return null;
+  PLACEHOLDER.lastIndex = 0;
+  let src = '', last = 0;
+  for (const m of name.matchAll(PLACEHOLDER)) {
+    src += name.slice(last, m.index).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    src += m[0] === '%%' ? '%' : '.+?';
+    last = (m.index ?? 0) + m[0].length;
+  }
+  src += name.slice(last).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${src}$`, 's');
+}
+
 function bySurvivorOrder(a: Mutant, b: Mutant): number {
   return byName(a.file, b.file) || a.start.line - b.start.line || a.start.column - b.start.column || byName(a.id, b.id);
 }
@@ -41,7 +56,11 @@ export function computeVerdicts(reqs: Requirement[], cites: TestCitation[], repo
       }
       const entry = citing.get(id) ?? { names: new Set<string>(), ids: new Set<string>() };
       entry.names.add(c.fullName);
-      const reportIds = idsByKey.get(`${c.file}\u0000${c.fullName}`) ?? idsByName.get(c.fullName) ?? [];
+      let reportIds = idsByKey.get(`${c.file}\u0000${c.fullName}`) ?? idsByName.get(c.fullName) ?? [];
+      if (reportIds.length === 0) {
+        const pattern = templatePattern(c.fullName);
+        if (pattern) reportIds = [...report.tests].filter(([, t]) => t.file === c.file && pattern.test(t.name)).map(([tid]) => tid);
+      }
       if (reportIds.length === 0) warnings.push(`${c.file}: citing test "${c.fullName}" not found in report`);
       for (const rid of reportIds) {
         if (report.tests.get(rid)?.failed) throw new WraithError(`citing test "${c.fullName}" failed in the mutation report; fix it before judging`);

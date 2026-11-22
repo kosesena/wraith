@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
-import { computeVerdicts, truncate } from '../src/verdicts.js';
+import { computeVerdicts, templatePattern, truncate } from '../src/verdicts.js';
 import { readReport } from '../src/report.js';
 import type { Mutant, MutationReport, Requirement, TestCitation } from '../src/types.js';
 
@@ -229,5 +229,32 @@ describe('verdict properties', () => {
       expect(JSON.stringify(computeVerdicts(reqs, [...cites].reverse(), { mutants: shuffled, tests: rep.tests })))
         .toBe(JSON.stringify(computeVerdicts(reqs, cites, rep)));
     }));
+  });
+});
+
+describe('test.each templates', () => {
+  const R: Requirement[] = [{ id: '8.1', title: 'invalid dates throw' }];
+
+  it('credits a kill by an expanded test.each case to its templated citation [R4.12]', () => {
+    const rep = report([mut('1', 'Killed', ['0', '1'], ['1'])], { 0: 'dates invalid due date "2025-1-01" throws [R8.1]', 1: 'dates invalid due date "2025-02-30" throws [R8.1]' });
+    const v = computeVerdicts(R, [cite('dates invalid due date %j throws [R8.1]', ['8.1'])], rep);
+    expect(v.requirements[0]).toMatchObject({ verdict: 'guarded', mutants: { total: 1, killed: 1 } });
+    expect(v.warnings).toEqual([]);
+  });
+
+  it('matches $name interpolation and keeps other text literal [R4.12]', () => {
+    expect(templatePattern('stage $stage at $days days (x.y) [R1.1]')!.test('stage first at 7 days (x.y) [R1.1]')).toBe(true);
+    expect(templatePattern('stage $stage at $days days (x.y) [R1.1]')!.test('stage first at 7 days (xzy) [R1.1]')).toBe(false);
+    expect(templatePattern('case %# of %s')!.test('case 3 of a')).toBe(true);
+    expect(templatePattern('100%% sure %s')!.test('100% sure yes')).toBe(true);
+    expect(templatePattern('plain name [R1.1]')).toBeNull();
+  });
+
+  it('only matches report tests in the citing file [R4.12]', () => {
+    const rep: MutationReport = { mutants: [mut('1', 'Killed', ['0'], ['0'])], tests: new Map([['0', { name: 'bad %j case 1', file: 'elsewhere.ts', failed: false }]]) };
+    rep.tests.set('0', { name: 'bad 1 [R8.1]', file: 'elsewhere.ts', failed: false });
+    const v = computeVerdicts(R, [cite('bad %j [R8.1]', ['8.1'])], rep);
+    expect(v.requirements[0]?.mutants.total).toBe(0);
+    expect(v.warnings).toEqual(['requirement 8.1: no mutants covered', 't.ts: citing test "bad %j [R8.1]" not found in report']);
   });
 });

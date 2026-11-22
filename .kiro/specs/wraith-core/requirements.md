@@ -77,6 +77,7 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 9. THE SYSTEM SHALL compute verdicts from the three inputs only, with no network call, no LLM call, no clock reading and no randomness.
 10. WHEN the same three inputs are given twice, THE SYSTEM SHALL return byte-identical verdicts, in the order of the requirements document.
 11. IF a citing test is reported as failing in the Stryker report, THEN THE SYSTEM SHALL fail with an error naming the test, and SHALL NOT assign `haunted`.
+12. WHEN a citing test's name is a template (`test.each`: printf placeholders such as `%s`, `%j`, `%#`, or `$name` interpolations), THE SYSTEM SHALL treat every report test in the same file whose name fits the template, with each placeholder standing for any text, as that citing test.
 
 ### Requirement 5: Describe survivors
 
@@ -120,6 +121,7 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 6. IF Stryker is missing, fails to start, or does not produce a report, THEN THE SYSTEM SHALL print the cause and exit with code 2.
 7. IF any input cannot be parsed, THEN THE SYSTEM SHALL print the error and exit with code 2, and SHALL NOT overwrite an existing `verdicts.json`.
 8. WHEN stdout is not a TTY or `NO_COLOR` is set, THE SYSTEM SHALL print without colour codes.
+9. WHEN `wraith scan` runs Stryker itself, THE SYSTEM SHALL run it with `--disableBail`, so that every test that kills a mutant is reported and not only the first.
 
 ### Requirement 8: `wraith gate` command
 

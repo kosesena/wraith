@@ -96,7 +96,7 @@ describe('wraith scan', () => {
 describe('runStryker', () => {
   it('reports a missing command and a run without a report [R7.6]', async () => {
     const root = await mkdtemp(join(tmpdir(), 'w-'));
-    await expect(runStryker(root, { command: 'wraith-no-such-binary' })).rejects.toThrow('could not start "wraith-no-such-binary stryker run"');
+    await expect(runStryker(root, { command: 'wraith-no-such-binary' })).rejects.toThrow('could not start "wraith-no-such-binary stryker run --disableBail"');
     await expect(runStryker(root, { command: process.execPath, args: ['-e', ''] })).rejects.toThrow('Stryker finished but wrote no report');
     await expect(runStryker(root, { command: process.execPath, args: ['-e', 'process.exit(3)'] })).rejects.toThrow('exited with code 3');
   });
@@ -229,5 +229,20 @@ describe('isEntry', () => {
     expect(isEntry(real, pathToFileURL(real).href)).toBe(true);
     expect(isEntry(join(dir, 'other.js'), pathToFileURL(real).href)).toBe(false);
     expect(isEntry(undefined, pathToFileURL(real).href)).toBe(false);
+  });
+});
+
+describe('runStryker arguments', () => {
+  it('runs stryker with --disableBail so every killing test is reported [R7.9]', async () => {
+    const { mkdtemp, readFile, writeFile, chmod } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const root = await mkdtemp(join(tmpdir(), 'wraith-args-'));
+    // a stand-in for npx: records its arguments and writes a report where Stryker would
+    const bin = join(root, 'fake-npx');
+    await writeFile(bin, `#!${process.execPath}\nconst fs = require('node:fs'); fs.writeFileSync('args.json', JSON.stringify(process.argv.slice(2))); fs.mkdirSync('reports/mutation', { recursive: true }); fs.writeFileSync('reports/mutation/mutation.json', '{}');\n`);
+    await chmod(bin, 0o755);
+    await runStryker(root, { command: bin });
+    expect(JSON.parse(await readFile(join(root, 'args.json'), 'utf8'))).toEqual(['stryker', 'run', '--disableBail']);
   });
 });

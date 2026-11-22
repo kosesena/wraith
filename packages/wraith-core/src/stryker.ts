@@ -8,7 +8,9 @@ export const DEFAULT_REPORT = join('reports', 'mutation', 'mutation.json');
 
 export async function runStryker(root: string, opts: { command?: string; args?: string[]; reportPath?: string } = {}): Promise<{ reportPath: string }> {
   const command = opts.command ?? 'npx';
-  const args = opts.args ?? ['stryker', 'run'];
+  // --disableBail: Stryker would stop at the first failing test and report only that one; a mutant
+  // counts as caught when any spec-backed test kills it, so every killer must be reported (7.9)
+  const args = opts.args ?? ['stryker', 'run', '--disableBail'];
   const reportPath = join(root, opts.reportPath ?? DEFAULT_REPORT);
   const tail: string[] = [];
   const code = await new Promise<number>((resolve, reject) => {
