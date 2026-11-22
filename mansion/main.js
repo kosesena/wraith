@@ -100,33 +100,62 @@ function radialTexture(stops, size = 256) {
 // a big orange harvest moon, mottled with maria and craters, with a warm halo; now and then a
 // witch on her broom crosses it, a few bats wheel about it
 const moonTex = (() => {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d'), R = S * 0.3, cx = S / 2, cy = S / 2;
-  const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, S / 2);
-  halo.addColorStop(0, 'rgba(255,150,60,0.55)'); halo.addColorStop(0.4, 'rgba(255,120,40,0.18)'); halo.addColorStop(1, 'rgba(255,100,30,0)');
+  // painted in code to read like the real thing: a limb-darkened disc, dark maria from layered value
+  // noise, bright highlands, and craters with a shadowed wall and a lit rim
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), R = S * 0.34, cx = S / 2, cy = S / 2;
+  const halo = g.createRadialGradient(cx, cy, R * 0.95, cx, cy, S / 2);
+  halo.addColorStop(0, 'rgba(255,160,70,0.5)'); halo.addColorStop(0.35, 'rgba(255,120,40,0.16)'); halo.addColorStop(1, 'rgba(255,100,30,0)');
   g.fillStyle = halo; g.fillRect(0, 0, S, S);
-  const disc = g.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.1, cx, cy, R);
-  disc.addColorStop(0, '#ffd48a'); disc.addColorStop(0.65, '#f7a640'); disc.addColorStop(1, '#d9741c');
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const N = 64, grid = Array.from({ length: N * N }, rnd);
+  const lerp = (a, b, t) => a + (b - a) * t, sm = (t) => t * t * (3 - 2 * t);
+  const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi);
+    const v = (i, j) => grid[((j % N + N) % N) * N + ((i % N + N) % N)];
+    return lerp(lerp(v(xi, yi), v(xi + 1, yi), xf), lerp(v(xi, yi + 1), v(xi + 1, yi + 1), xf), yf); };
+  const fbm = (x, y) => { let a = 0, amp = 0.55, f = 1; for (let o = 0; o < 5; o++) { a += amp * vnoise(x * f, y * f); amp *= 0.5; f *= 2.1; } return a; };
+  const img = g.getImageData(0, 0, S, S), d = img.data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (x - cx) / R, dy = (y - cy) / R, r2 = dx * dx + dy * dy;
+    if (r2 > 1) continue;
+    const mu = Math.sqrt(1 - r2);                              // limb darkening
+    const sea = fbm(dx * 2.2 + 3, dy * 2.2 + 7);               // maria
+    const fine = fbm(dx * 14, dy * 14);                        // regolith grain
+    let v = 0.78 + (fine - 0.5) * 0.18;
+    if (sea > 0.52) v -= Math.min(0.32, (sea - 0.52) * 1.6);
+    v *= 0.55 + 0.45 * Math.pow(mu, 0.5);
+    const i = (y * S + x) * 4, edge = Math.min(1, (1 - Math.sqrt(r2)) * R / 2);
+    d[i] = 255 * Math.min(1, v * 1.12); d[i + 1] = 255 * Math.min(1, v * 0.74); d[i + 2] = 255 * Math.min(1, v * 0.42); d[i + 3] = 255 * edge;
+  }
+  g.putImageData(img, 0, 0);
+  // halo again over the edge, then craters
   g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
-  g.fillStyle = disc; g.fillRect(0, 0, S, S);
-  // maria: soft darker seas; craters: small rings
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 9; i++) {
-    const x = cx + (rnd() - 0.5) * R * 1.4, y = cy + (rnd() - 0.5) * R * 1.4, r = R * (0.12 + rnd() * 0.22);
-    const m = g.createRadialGradient(x, y, 0, x, y, r); m.addColorStop(0, 'rgba(150,70,20,0.35)'); m.addColorStop(1, 'rgba(150,70,20,0)');
-    g.fillStyle = m; g.fillRect(x - r, y - r, r * 2, r * 2);
+  for (let i = 0; i < 140; i++) {
+    const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * R * 0.95, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    const r = (rnd() < 0.08 ? 18 + rnd() * 26 : 2 + rnd() * 9) * (1 - (rr / R) * 0.4);
+    const fl = 1 - (rr / R) * 0.5;                              // craters foreshorten towards the limb
+    g.save(); g.translate(x, y); g.rotate(a); g.scale(fl, 1);
+    g.fillStyle = 'rgba(70,30,8,0.28)'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,225,170,0.22)'; g.beginPath(); g.arc(r * 0.18, r * 0.18, r * 0.8, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,230,180,0.25)'; g.lineWidth = Math.max(1, r * 0.12); g.beginPath(); g.arc(0, 0, r, Math.PI * 0.1, Math.PI * 1.0); g.stroke();
+    g.restore();
   }
-  for (let i = 0; i < 26; i++) {
-    const x = cx + (rnd() - 0.5) * R * 1.8, y = cy + (rnd() - 0.5) * R * 1.8, r = 2 + rnd() * 9;
-    g.strokeStyle = 'rgba(140,60,15,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = 'rgba(255,220,160,0.15)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.6, 0, Math.PI * 2); g.fill();
-  }
+  // a rayed crater, like Tycho
+  const tx = cx + R * 0.15, ty = cy + R * 0.55;
+  for (let i = 0; i < 26; i++) { const a = rnd() * Math.PI * 2, L = R * (0.3 + rnd() * 0.6); g.strokeStyle = 'rgba(255,230,190,0.07)'; g.lineWidth = 3 + rnd() * 5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(a) * L, ty + Math.sin(a) * L); g.stroke(); }
   g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 })();
 const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true }));
-moonSprite.position.set(-36, 33, -90);
-moonSprite.scale.setScalar(36);
+// the real moon: a NASA-derived surface map (three.js examples) on a sphere, tinted to a harvest
+// orange and lit from the side, in front of the painted halo
+const moonBall = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.55, 0.86, 0.42), fog: false }));
+new THREE.TextureLoader().load('./assets/textures/moon.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; moonBall.material.map = t; moonBall.material.needsUpdate = true; });
+moonBall.rotation.y = -Math.PI / 2;   // the familiar near side towards the house
+scene.add(moonBall);
+moonSprite.position.set(-30, 30, -82);
+moonSprite.scale.setScalar(78);   // huge and low, as if it hung just over the garden
+moonBall.position.copy(moonSprite.position).add(new THREE.Vector3(0, 0, 1)); moonBall.scale.setScalar(78 * 0.34);   // fills the painted disc
 scene.add(moonSprite);
 const silhouette = (draw, w = 256, h = 128) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
@@ -146,7 +175,7 @@ const witchTex = silhouette((g, w, h) => {
   g.beginPath(); g.moveTo(w * 0.52, h * 0.58); g.lineTo(w * 0.5, h * 0.78); g.stroke();                                     // leg
 });
 const flyer = new THREE.Sprite(new THREE.SpriteMaterial({ map: witchTex, fog: false, depthWrite: false, transparent: true }));
-flyer.scale.set(9, 4.5, 1); flyer.visible = false; scene.add(flyer);
+flyer.scale.set(14, 7, 1); flyer.visible = false; scene.add(flyer);
 const batTex = silhouette((g, w, h) => {
   const x = w / 2, y = h / 2, s = h / 40;
   g.beginPath(); g.moveTo(x, y);
@@ -157,14 +186,14 @@ const batTex = silhouette((g, w, h) => {
 }, 128, 64);
 const moonBats = Array.from({ length: 5 }, (_, i) => {
   const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: batTex, fog: false, depthWrite: false, transparent: true }));
-  b.userData = { r: 14 + i * 3.5, sp: 0.18 + i * 0.05, ph: i * 1.7, s: 1.6 + (i % 3) * 0.5 }; scene.add(b); return b;
+  b.userData = { r: 18 + i * 4.5, sp: 0.18 + i * 0.05, ph: i * 1.7, s: 2.4 + (i % 3) * 0.7 }; scene.add(b); return b;
 });
 function moonTick(t) {
   const m = moonSprite.position;
   // the witch crosses every 26 s, rising slightly, bobbing on her broom
   const k = (t % 26) / 9;
   flyer.visible = k < 1;
-  if (flyer.visible) flyer.position.set(m.x - 34 + k * 68, m.y - 6 + k * 8 + Math.sin(t * 3) * 0.6, m.z + 2);
+  if (flyer.visible) flyer.position.set(m.x - 48 + k * 96, m.y - 8 + k * 12 + Math.sin(t * 3) * 0.6, m.z + 2);
   moonBats.forEach((b) => {
     const { r, sp, ph, s } = b.userData, a = t * sp + ph;
     b.position.set(m.x + Math.cos(a) * r, m.y + Math.sin(a * 1.3) * r * 0.5, m.z + 3);
