@@ -1485,6 +1485,40 @@ const MIST_TEX = canvasTex(64, 64, (g, w, h) => {
 });
 
 // ---------- the ghost we play ----------
+// what each Crew bot is doing: 'sleep' | 'work' | 'idle'; empty means use the sample rhythm
+const botStates = {};
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+// three soft "z"s drifting up from a sleeping bot's head, in the bot's own space
+let zTex = null;
+function sleepBubbles(bot) {
+  if (!zTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); g.font = '700 52px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#8f6ad8'; g.fillText('z', 32, 34);
+    zTex = new THREE.CanvasTexture(c); zTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const zs = [0, 1, 2].map(() => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false, opacity: 0 }));
+    sp.visible = false; bot.parent ? bot.parent.add(sp) : null; return sp;
+  });
+  const head = new THREE.Vector3();
+  return {
+    update(t, on) {
+      if (!zs[0].parent && bot.parent) zs.forEach((z) => bot.parent.add(z));
+      zs.forEach((z, i) => {
+        z.visible = on;
+        if (!on) return;
+        const u = ((t * 0.35 + i / 3) % 1);
+        bot.localToWorld(head.set(0, 0.9, 0.15));
+        z.position.set(head.x + Math.sin(u * 6 + i) * 0.08, head.y + 0.15 + u * 0.7, head.z);
+        const s = 0.12 + u * 0.14; z.scale.set(s, s, s);
+        z.material.opacity = Math.sin(Math.PI * u) * 0.9;
+      });
+    },
+  };
+}
+
 export function createInterior({ requirements, loader, input, onRoom }) {
   const plan = buildPlan();
   const scene = new THREE.Scene();
@@ -1730,6 +1764,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // soft glows: the rooms are bright now, so a strong coloured light would tint the white bodies
     const power = b.key === 'butler' ? 0.5 : b.key === 'watchman' ? 1.6 : 0.6;
     return {
+      key: b.key, k, room: b,
       name: b.model, phase: k * 1.7, flicker: b.flicker, patrol: b.patrol,
       at: b.patrol ? [(b.patrol[0] + b.patrol[1]) / 2, 0.3, COR_Z[0] + 0.9] : [cx, 0.3, crewCZ + 1.2],
       rotY: b.patrol ? Math.PI / 2 : 0,
@@ -1746,6 +1781,29 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     glow.position.set(...lp);
     bot.add(glow);
     world.add(bot);
+    // room bots live a day: asleep in bed, at the desk while working, or idle in the middle
+    // of the room. The state comes from Kiro Crew when connected (setBotState), otherwise from
+    // a slow sample rhythm so the house never looks frozen.
+    let pose = null, from = null, to = null, moveT0 = 0, state = null;
+    const zzz = b.patrol ? null : sleepBubbles(bot);
+    if (!b.patrol) {
+      const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
+      const r = b.room, bedX = r.x[1] - 0.68, bedZ = CREW_Z[0] + 1.08;
+      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7;
+      const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
+      b.poses = {
+        // lying on its back, head on the pillow by the headboard, feet toward the room
+        sleep: P(bedX, 0.5 + size.z * 0.35, bedZ + size.y * 0.42, -Math.PI / 2, 0),
+        work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
+        idle: P(...b.at, 0, b.rotY),
+      };
+      pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
+    }
+    const sampleState = (t) => {
+      const u = (t + b.k * 17) % 96;
+      return u < 34 ? 'work' : u < 44 ? 'idle' : u < 84 ? 'sleep' : 'idle';
+    };
+    const tmpQ = new THREE.Quaternion();
     fx.ticks.push((t) => {
       if (b.patrol) {
         // there and back at a slow float, turning round at each end
@@ -1754,12 +1812,34 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         bot.position.x = out ? x0 + u : x1 - (u - len);
         const want = out ? Math.PI / 2 : -Math.PI / 2;
         bot.rotation.y += Math.atan2(Math.sin(want - bot.rotation.y), Math.cos(want - bot.rotation.y)) * 0.08;
+        bot.position.y = b.at[1] + Math.sin(t * 1.3 + b.phase) * 0.06;
+        bot.rotation.z = Math.sin(t * 0.9 + b.phase) * 0.04;
+      } else {
+        const want = botStates[b.key] || sampleState(t);
+        if (want !== state) {
+          state = want; from = { p: pose.p.clone(), q: pose.q.clone() }; to = b.poses[state] || b.poses.idle; moveT0 = t;
+        }
+        // glide there along a low arc, turning on the way
+        const k = Math.min(1, (t - moveT0) / 2.8), e = k * k * (3 - 2 * k);
+        pose.p.lerpVectors(from.p, to.p, e); pose.p.y += Math.sin(Math.PI * k) * 0.45;
+        pose.q.slerpQuaternions(from.q, to.q, e);
+        bot.position.copy(pose.p);
+        bot.quaternion.copy(pose.q);
+        const asleep = state === 'sleep' && k >= 1;
+        if (asleep) {
+          const breath = 1 + Math.sin(t * 1.4 + b.phase) * 0.025;   // slow breathing
+          bot.scale.set(1, 1, breath);
+        } else {
+          bot.scale.set(1, 1, 1);
+          bot.position.y += Math.sin(t * 1.3 + b.phase) * 0.06;
+          tmpQ.setFromAxisAngle(Z_AXIS, Math.sin(t * 0.9 + b.phase) * 0.04); bot.quaternion.multiply(tmpQ);
+        }
+        zzz.update(t, asleep);
       }
-      bot.position.y = b.at[1] + Math.sin(t * 1.3 + b.phase) * 0.06;
-      bot.rotation.z = Math.sin(t * 0.9 + b.phase) * 0.04;
-      glow.intensity = b.flicker
+      const dim = state === 'sleep' ? 0.25 : 1;
+      glow.intensity = dim * (b.flicker
         ? power * (0.85 + 0.15 * Math.sin(t * 11 + b.phase) * Math.sin(t * 7.3))
-        : power + 0.4 * Math.sin(t * 2.1 + b.phase);
+        : power + 0.4 * Math.sin(t * 2.1 + b.phase));
     });
   }).catch(() => {}));
 
@@ -1969,7 +2049,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, resize, atFrontDoor, walker, get room() { return room; }, get culler() { return culler; } };
+  return { scene, camera, update, placeAt, resize, atFrontDoor, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; } };
 }
 
 function makeGhostTex() {
