@@ -1,0 +1,27 @@
+// Requirement 7.2 / 7.6: run Stryker in the project and hand back where its JSON report went.
+import { spawn } from 'node:child_process';
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
+import { WraithError } from './errors.js';
+
+export const DEFAULT_REPORT = join('reports', 'mutation', 'mutation.json');
+
+export async function runStryker(root: string, opts: { command?: string; args?: string[]; reportPath?: string } = {}): Promise<{ reportPath: string }> {
+  const command = opts.command ?? 'npx';
+  const args = opts.args ?? ['stryker', 'run'];
+  const reportPath = join(root, opts.reportPath ?? DEFAULT_REPORT);
+  const tail: string[] = [];
+  const code = await new Promise<number>((resolve, reject) => {
+    const child = spawn(command, args, { cwd: root, stdio: ['ignore', 'inherit', 'pipe'] });
+    child.stderr.on('data', (d: Buffer) => { tail.push(d.toString()); if (tail.length > 40) tail.shift(); process.stderr.write(d); });
+    child.on('error', (err) => reject(new WraithError(`could not start "${command} ${args.join(' ')}": ${err.message}`)));
+    child.on('close', (c) => resolve(c ?? 1));
+  });
+  if (code !== 0) throw new WraithError(`"${command} ${args.join(' ')}" exited with code ${code}\n${tail.join('').trim().split('\n').slice(-8).join('\n')}`);
+  try {
+    await access(reportPath);
+  } catch {
+    throw new WraithError(`Stryker finished but wrote no report at ${reportPath}; add the "json" reporter`);
+  }
+  return { reportPath };
+}

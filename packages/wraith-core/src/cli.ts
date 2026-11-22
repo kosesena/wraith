@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// wraith scan | wraith gate. Exit codes: 0 ok, 1 gate failed, 2 operational error.
+import { parseArgs } from 'node:util';
+import { WraithError } from './errors.js';
+import { judgeGate, loadVerdicts, parseReqList, scan } from './pipeline.js';
+import { renderSurvivors, renderTable, useColour } from './table.js';
+
+const USAGE = `wraith — do the tests that claim to validate a Kiro requirement actually protect it?
+
+  wraith scan [--spec <name>] [--report <mutation.json>] [--root <dir>]
+  wraith gate [--req 1.2,1.3] [--report <mutation.json>] [--spec <name>] [--root <dir>]
+`;
+
+export async function main(argv: string[], io = { out: process.stdout, err: process.stderr, env: process.env }): Promise<number> {
+  const [cmd, ...rest] = argv;
+  if (cmd !== 'scan' && cmd !== 'gate') {
+    io.out.write(USAGE);
+    return cmd === undefined || cmd === '--help' || cmd === '-h' ? 0 : 2;
+  }
+  try {
+    const { values } = parseArgs({
+      args: rest,
+      options: { spec: { type: 'string' }, report: { type: 'string' }, root: { type: 'string' }, req: { type: 'string' } },
+      strict: true,
+    });
+    const root = values.root ?? process.cwd();
+    const colour = useColour(io.out, io.env);
+
+    if (cmd === 'scan') {
+      const res = await scan({ root, spec: values.spec, report: values.report });
+      io.out.write(`spec ${res.spec}\n\n${renderTable(res.file.requirements, colour)}`);
+      for (const w of res.file.warnings ?? []) io.err.write(`warning: ${w}\n`);
+      io.out.write(`\nwrote ${res.written}\n`);
+      return 0;
+    }
+
+    const file = values.report
+      ? (await scan({ root, spec: values.spec, report: values.report, write: false })).file
+      : await loadVerdicts(root);
+    const fails = judgeGate(file, parseReqList(values.req));
+    if (fails.length === 0) {
+      io.out.write(`gate passed: ${parseReqList(values.req)?.join(', ') ?? 'every requirement'} guarded\n`);
+      return 0;
+    }
+    for (const f of fails) {
+      io.out.write(`R${f.id}  ${f.reason}\n`);
+      if (f.verdict) io.out.write(renderSurvivors(f.verdict, colour).map((l) => `${l}\n`).join(''));
+    }
+    io.out.write(`gate failed: ${fails.length} requirement(s) not guarded\n`);
+    return 1;
+  } catch (err) {
+    io.err.write(`wraith: ${err instanceof WraithError || err instanceof TypeError ? err.message : String(err)}\n`);
+    return 2;
+  }
+}
+
+// run when executed as the bin, not when imported by tests
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  main(process.argv.slice(2)).then((code) => process.exit(code));
+}

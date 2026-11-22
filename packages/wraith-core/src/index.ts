@@ -1,0 +1,10 @@
+// Public API (Requirement 9.1).
+export { parseRequirements, compareIds } from './requirements.js';
+export { parseCitations } from './citations.js';
+export { readReport } from './report.js';
+export { computeVerdicts } from './verdicts.js';
+export { buildVerdictsFile, serializeVerdicts, writeVerdictsAtomic } from './output.js';
+export { scan, judgeGate, loadVerdicts } from './pipeline.js';
+export { renderTable } from './table.js';
+export { WraithError } from './errors.js';
+export type * from './types.js';
