@@ -6,7 +6,6 @@
 // Everything is drawn in code (one instanced mesh per kind) except the hand, the CC0 bone hand that
 // already lies on the hall table inside.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -193,30 +192,36 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
     pathPumps.setMatrixAt(i, m4); pathStems.setMatrixAt(i, m4);
   });
   scene.add(pathPumps, pathStems);
-  // a neon outline figure: skull, spine, ribs, raised arms, bat wings, legs, on a stake
-  const tubes = [];
-  const line = (pts, r = 0.011) => tubes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0))), Math.max(8, pts.length * 6), r, 5, false));
-  const ring = (cx, cy, rx, ry, n = 20) => line(Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos((i / n) * Math.PI * 2) * rx, cy + Math.sin((i / n) * Math.PI * 2) * ry]));
-  ring(0, 1.62, 0.11, 0.13); ring(-0.04, 1.64, 0.025, 0.03, 10); ring(0.04, 1.64, 0.025, 0.03, 10);
-  line([[0, 1.49], [0, 0.95]]);
-  for (let i = 0; i < 4; i++) { const y = 1.4 - i * 0.09, w = 0.15 - i * 0.015; line([[-w, y - 0.03], [-w * 0.6, y + 0.02], [0, y], [w * 0.6, y + 0.02], [w, y - 0.03]]); }
-  ring(0, 0.93, 0.13, 0.06, 16);
-  [-1, 1].forEach((sx) => {
-    line([[sx * 0.15, 1.42], [sx * 0.33, 1.6], [sx * 0.42, 1.85]]);                                        // raised arm
-    line([[sx * 0.42, 1.85], [sx * 0.8, 1.72], [sx * 0.98, 1.45], [sx * 0.8, 1.48], [sx * 0.68, 1.3], [sx * 0.52, 1.4], [sx * 0.33, 1.2], [sx * 0.15, 1.38]], 0.009);   // bat wing
-    line([[sx * 0.42, 1.85], [sx * 0.68, 1.3]], 0.006); line([[sx * 0.8, 1.72], [sx * 0.52, 1.4]], 0.006);
-    line([[sx * 0.09, 0.9], [sx * 0.13, 0.55], [sx * 0.1, 0.2]]);                                           // leg
-  });
-  line([[0, 0.2], [0, -0.05]], 0.014);                                                                      // stake
-  const neonGeo = mergeGeometries(tubes);
-  const neonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 0.3, 1.0).multiplyScalar(2.2), toneMapped: false });
+  // bat-winged skeletons along the path, lit violet like garden LED figures (modelled and animated
+  // in Blender for WRAITH: rigid bones on an armature). Each one plays its own clip at its own
+  // pace: dancing, waving, beckoning you in, beating its wings, clattering its jaw.
   const figs = [];
   for (let z = doorZ + 7.0; z < yardZFront - 1.5; z += 3.2) figs.push([-2.35, z], [2.35, z + 1.6]);
-  const neon = new THREE.InstancedMesh(neonGeo, neonMat, figs.length);
-  figs.forEach(([x, z], i) => { q.setFromEuler(e.set(0, x < 0 ? 0.5 : -0.5, 0)); m4.compose(v.set(x, 0.05, z), q, new THREE.Vector3(0.95, 0.95, 0.95)); neon.setMatrixAt(i, m4); obstacles.push({ x, z, r: 0.35 }); });
-  neon.frustumCulled = false; scene.add(neon);
+  figs.forEach(([x, z]) => obstacles.push({ x, z, r: 0.4 }));
   const purple = new THREE.PointLight(0xa45cff, 3, 10, 1.6); purple.position.set(0, 1.6, (doorZ + 7 + yardZFront) / 2); scene.add(purple);
-  yardTicks.push((t) => { neonMat.color.setRGB(0.7, 0.3, 1.0).multiplyScalar(2.0 + 0.35 * Math.sin(t * 2.1)); });
+  const CLIPS = ['beckon', 'dance', 'wave', 'flap', 'chatter'];
+  loader.loadAsync('./assets/props/bat-skeleton.glb').then((g) => {
+    const mixers = [];
+    g.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      const mt = m.material;
+      if (mt.emissive && mt.emissive.r > 0.9 && mt.emissive.g < 0.2) mt.emissiveIntensity = 6;   // the eyes
+      else if (mt.emissive && mt.emissive.b > 0.5) mt.emissiveIntensity = mt.transparent ? 1.4 : 1.8;
+    });
+    figs.forEach(([x, z], i) => {
+      const s = g.scene.clone(true);
+      s.position.set(x, 0, z); s.rotation.y = x < 0 ? 0.9 : -0.9;   // turned to the path and to whoever comes up it
+      s.scale.setScalar(1.05 + 0.08 * Math.sin(i * 2.3));
+      scene.add(s);
+      const mixer = new THREE.AnimationMixer(s);
+      const clip = g.animations.find((c) => c.name === CLIPS[i % CLIPS.length]) || g.animations[0];
+      const a = mixer.clipAction(clip); a.play(); a.time = (i * 0.37) % clip.duration; a.timeScale = 0.85 + 0.3 * ((i * 7) % 5) / 4;
+      mixers.push(mixer);
+    });
+    let last = null;
+    yardTicks.push((t) => { const dt = last === null ? 0 : Math.min(0.1, t - last); last = t; mixers.forEach((m) => m.update(dt)); });
+  }).catch((e) => console.error('skeletons could not load', e));
 
   // ---- a skeleton hand for the door handle ----
   loader.loadAsync('./assets/props/bonehand.glb').then((g) => {

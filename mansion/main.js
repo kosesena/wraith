@@ -664,9 +664,23 @@ async function buildYard() {
       w.scale.setScalar(s); w.position.set(cx0 - 0.15, 0, cz0 - potR - 0.4 * s); w.rotation.y = 0.15;
       w.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (m.material.emissive && m.material.emissiveIntensity > 0) m.material.emissiveIntensity = 3; } });
       scene.add(w); obstacles.push({ x: w.position.x, z: w.position.z, r: 0.5 });
-      const arm = w.getObjectByName('StirArm'), base = arm ? arm.rotation.clone() : null;
+      const arm = w.getObjectByName('StirArm');
+      // lean the stirring arm forward until the ladle's tip is down inside the pot, not beside it
+      const ladle = w.getObjectByName('Ladle'), centre = pot.getCenter(new THREE.Vector3()), tip = new THREE.Vector3(), p = new THREE.Vector3();
+      const tipOf = () => {
+        w.updateMatrixWorld(true); let low = Infinity;
+        ladle.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (p.y < low) { low = p.y; tip.copy(p); } } });
+        return Math.hypot(tip.x - centre.x, tip.z - centre.z);
+      };
+      if (arm && ladle) {
+        // the tip as near the middle of the pot as the arm allows, and down in the brew, not on the bottom
+        let best = [Infinity, 0];
+        for (let k = 0; k <= 1.2; k += 0.04) { arm.rotation.x = -k; const d = tipOf(); if (tip.y > 0.55 && tip.y < 0.82 && d < best[0]) best = [d, k]; }
+        arm.rotation.x = -best[1];
+      }
+      const base = arm ? arm.rotation.clone() : null;
       yardTicks.push((t) => {
-        if (arm) { arm.rotation.set(base.x + Math.sin(t * 2.2) * 0.12, base.y + Math.cos(t * 2.2) * 0.28, base.z); }
+        if (arm) { arm.rotation.set(base.x + Math.sin(t * 2.2) * 0.06, base.y + Math.cos(t * 2.2) * 0.3, base.z); }
         w.rotation.z = Math.sin(t * 1.1) * 0.025;               // she sways over the pot
       });
     }).catch(() => {});
@@ -729,12 +743,19 @@ async function buildYard() {
   }
 
   // community models (CC0, see CREDITS.md):
-  // a pumpkin-headed villain in a top hat lurks beside the arch, wisps curling round him
-  const vl = put(villain, 3.3, archZ - 0.5, -0.5, 1.0, 0.6);
+  // a pumpkin-headed villain in a top hat keeps the front door, on the porch beside it, wisps
+  // curling round him; he turns to watch whoever comes up the steps
+  const vx = 1.75, vz = doorZ + 2.5, vy = porchAt(vz);
+  const vl = put(villain, vx, vz, -0.3, 1.0, 0.6);
   if (vl) {
-    const glow = new THREE.PointLight(0xa060ff, 3, 5, 1.8); glow.position.set(3.0, 1.6, archZ + 0.3); scene.add(glow);
+    vl.position.y = vy;
+    const glow = new THREE.PointLight(0xa060ff, 3, 5, 1.8); glow.position.set(vx - 0.3, vy + 1.6, vz + 0.8); scene.add(glow);
     yardLamps.push({ l: glow, phase: 2.2, base: 3 });
-    yardTicks.push((t) => { vl.rotation.y = -0.5 + Math.sin(t * 0.4) * 0.12; vl.position.y = Math.sin(t * 1.1) * 0.03; });
+    yardTicks.push((t) => {
+      const look = yard ? Math.atan2(yard.pos.x - vx, yard.pos.z - vz) : -0.3;
+      vl.rotation.y += (THREE.MathUtils.clamp(look, -1.2, 0.6) - vl.rotation.y) * 0.03;
+      vl.position.y = vy + Math.sin(t * 1.1) * 0.03;
+    });
   }
   // a heap of old bones among the western graves
   put(boneHeap, -15.0, 13.8, 0.8, 1.0, 0.8);

@@ -1397,12 +1397,13 @@ function stairGarland(world) {
   const c0 = COR_Z[0], run = 8, rise = STORY;
   const yAt = (z) => THREE.MathUtils.clamp((c0 - z) / run, 0, 1) * rise;
   const bulbs = [], charms = [];
-  [-1.3, 1.3].forEach((x, side) => {
-    for (let z = c0 - 0.3; z > c0 - run + 0.2; z -= 0.12) {
+  // kept a little in from the side walls and the foot of the flight, so no bulb shows past a wall edge
+  [-1.2, 1.2].forEach((x, side) => {
+    for (let z = c0 - 0.7; z > c0 - run + 0.2; z -= 0.12) {
       const seg = ((c0 - z) % 1.0) / 1.0;                       // a swag every metre
       bulbs.push([x, yAt(z) + 1.05 - Math.sin(seg * Math.PI) * 0.18, z, bulbs.length % 3 === 2]);
     }
-    for (let z = c0 - 0.8, k = 0; z > c0 - run + 0.4; z -= 1.0, k++) charms.push([x, yAt(z) + 0.82, z, (k + side) % 2 === 0]);
+    for (let z = c0 - 1.2, k = 0; z > c0 - run + 0.4; z -= 1.0, k++) charms.push([x, yAt(z) + 0.82, z, (k + side) % 2 === 0]);
   });
   const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.6, 0.2).multiplyScalar(2.2), toneMapped: false });
   const violet = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.65, 0.3, 1.0).multiplyScalar(2.2), toneMapped: false });
@@ -1415,7 +1416,7 @@ function stairGarland(world) {
     world.add(im);
   });
   // the wire between the bulbs
-  [-1.3, 1.3].forEach((x) => {
+  [-1.2, 1.2].forEach((x) => {
     const pts = bulbs.filter((b) => b[0] === x).map(([bx, by, bz]) => new THREE.Vector3(bx, by + 0.02, bz));
     world.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.004, 4), new THREE.MeshStandardMaterial({ color: 0x1a1612 })));
   });

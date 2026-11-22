@@ -35,6 +35,7 @@
 | Textures: Forest Leaves 04 | [Poly Haven](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | CC0 |
 | Textures: Gravel Stones | [Poly Haven](https://polyhaven.com/a/gravel_stones) | Amal Kumar | CC0 |
 | Jack-o'-lantern group (`assets/props/pumpkins.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
+| Bat-winged LED skeletons on the path (`assets/props/bat-skeleton.glb`) | Modelled, rigged and animated in Blender for this project (dance, wave, beckon, flap, chatter) | WRAITH | MIT, with the project |
 | Witch at the cauldron (`assets/props/witch.glb`) | Modelled in Blender for this project, in code: robe, hooked nose, glowing eyes, ladle | WRAITH | MIT, with the project |
 | Black cat, rigged and animated (`assets/props/cat-rig.glb`) | Mesh generated with Meshy (image-to-3d, meshy-7.1) from our own concepts; skeleton, IK legs and the walk, trot, idle and sit clips made in Blender for this project | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Skeleton in a rocking chair (`assets/props/skeleton.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
