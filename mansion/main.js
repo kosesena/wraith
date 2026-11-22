@@ -47,6 +47,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// the moon never moves and almost everything it lights stands still, so the shadow map (two million
+// triangles drawn a second time) is refreshed every few frames instead of every frame
+renderer.shadowMap.autoUpdate = false;
+let shadowFrame = 0;
 document.body.prepend(renderer.domElement);
 
 const NIGHT = new THREE.Color(0x0a0f1f);
@@ -786,10 +790,17 @@ function adapt(frame) {
   if (quality.acc < 2) return;
   const avg = quality.acc / quality.n;
   quality.acc = 0; quality.n = 0;
-  if (avg > 1 / 40 && quality.ratio > 1) applyRatio(Math.max(1, quality.ratio - 0.25));
-  else if (avg < 1 / 58 && quality.ratio < quality.max) applyRatio(Math.min(quality.max, quality.ratio + 0.25));
+  // first trade pixels, then (indoors) the ambient-occlusion pass, which draws the scene a second time;
+  // give them back in the opposite order once frames are comfortably fast
+  if (avg > 1 / 40) {
+    if (quality.ratio > 1) applyRatio(Math.max(1, quality.ratio - 0.25));
+    else if (mode === 'inside' && gtao.enabled) { gtao.enabled = false; quality.aoOffAt = avg; }
+  } else if (avg < 1 / 58) {
+    if (mode === 'inside' && !gtao.enabled && avg < (quality.aoOffAt || 1) * 0.45) gtao.enabled = true;
+    else if (quality.ratio < quality.max) applyRatio(Math.min(quality.max, quality.ratio + 0.25));
+  }
 }
-window.__quality = quality;
+window.__quality = quality; window.__renderer = renderer; window.__inner = () => innerComposer; window.__composer = composer; window.__modes = { toYard, toInside, toOverview, get mode() { return mode; } };
 
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
@@ -868,5 +879,6 @@ renderer.setAnimationLoop(() => {
 
   if (t - yardPoolAdopted > 0.5) { yardPoolAdopted = t; yardPool.adopt(); }
   yardPool.update(mode === 'yard' ? poolViewer.set(yard.pos.x, yard.floor + 1.2, yard.pos.z) : controls.target);
+  if (shadowFrame++ % (mode === 'yard' ? 3 : 12) === 0) renderer.shadowMap.needsUpdate = true;
   composer.render();
 });

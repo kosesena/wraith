@@ -1096,18 +1096,19 @@ function bakeStatic(group) {
 // (walls, floors, ceilings, mouldings, panelling, code-drawn furniture). Hundreds of quads become a
 // handful of draw calls. Camera colliders keep pointing at the original quads, which stay valid
 // for raycasting after they leave the scene.
-function bakeByMaterial(root, allow) {
+function bakeByMaterial(root, allow, keyOf = () => '') {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const groups = new Map();
   const isDynamic = (o) => { for (let p = o; p && p !== root; p = p.parent) if (p.userData.dynamic) return true; return false; };
   root.traverse((o) => {
     if (!o.isMesh || o.isSkinnedMesh || Array.isArray(o.material) || !allow.has(o.material) || isDynamic(o)) return;
-    if (!groups.has(o.material)) groups.set(o.material, []);
-    groups.get(o.material).push(o);
+    const k = o.material.uuid + '|' + keyOf(o);
+    if (!groups.has(k)) groups.set(k, { material: o.material, meshes: [] });
+    groups.get(k).meshes.push(o);
   });
   let removed = 0;
-  for (const [material, meshes] of groups) {
+  for (const { material, meshes } of groups.values()) {
     if (meshes.length < 2) continue;
     const geos = meshes.map((o) => {
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -1125,6 +1126,69 @@ function bakeByMaterial(root, allow) {
   return removed;
 }
 
+// ---------- culling: draw only the regions the viewer can actually see ----------
+// Every room is furnished, so drawing the whole house each frame means millions of triangles behind
+// walls. Each furniture mesh is filed under the floor-plan region that holds its centre; each frame
+// only the viewer's region and the regions two steps away (room -> doorway -> corridor) are drawn,
+// and a two-step region only when it is close. The shell (walls, floors, ceilings) stays one mesh
+// per material and is always drawn, so nothing ever opens a hole in a wall.
+const yRange = (r) => (r.ramp ? [Math.min(r.ramp.y0, r.ramp.y1), Math.max(r.ramp.y0, r.ramp.y1)] : [r.y, r.y]);
+const OPEN_WELL = new Set(['stair', 'gallery', 'landing']);
+function regionLinks(plan) {
+  const links = plan.map(() => new Set());
+  plan.forEach((a, i) => plan.forEach((b, j) => {
+    if (j <= i) return;
+    const eps = OPEN_WELL.has(a.type) || OPEN_WELL.has(b.type) ? 0.3 : 0.05;
+    const touch = a.x[0] <= b.x[1] + eps && b.x[0] <= a.x[1] + eps && a.z[0] <= b.z[1] + eps && b.z[0] <= a.z[1] + eps;
+    const [ay0, ay1] = yRange(a), [by0, by1] = yRange(b);
+    if (touch && ay0 <= by1 + 0.5 && by0 <= ay1 + 0.5) { links[i].add(j); links[j].add(i); }
+  }));
+  return links;
+}
+function regionHolding(plan, p) {
+  for (let i = 0; i < plan.length; i++) {
+    const r = plan[i];
+    if (!inside(r, p.x, p.z)) continue;
+    const [y0, y1] = yRange(r);
+    if (p.y >= y0 - 0.3 && p.y <= y1 + r.ceil + 0.3) return i;
+  }
+  return -1;
+}
+function createCuller(plan, world, shell) {
+  const links = regionLinks(plan);
+  const cells = plan.map(() => []);
+  const box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+  world.updateMatrixWorld(true);
+  let filed = 0;
+  world.traverse((o) => {
+    if (!o.isMesh || shell.has(o.material)) return;
+    box.setFromObject(o); box.getCenter(c); box.getSize(sz);
+    if (sz.x > 10 || sz.z > 10) return;          // spans several regions: always drawn
+    const i = regionHolding(plan, c);
+    if (i < 0) return;
+    cells[i].push(o); filed++;
+  });
+  const dist = (r, x, z) => Math.hypot(Math.max(r.x[0] - x, 0, x - r.x[1]), Math.max(r.z[0] - z, 0, z - r.z[1]));
+  let last = '';
+  function update(viewer, camPos) {
+    // visibility spreads from where the ghost is; the third-person camera may hang back through a
+    // doorway, so its own region is drawn too, but nothing is opened up from it
+    const h = regionHolding(plan, viewer), cam = regionHolding(plan, camPos);
+    if (h < 0) return;
+    const show = new Set([h]);
+    if (cam >= 0) show.add(cam);
+    links[h].forEach((n) => {
+      show.add(n);
+      links[n].forEach((m) => { if (dist(plan[m], viewer.x, viewer.z) < 9) show.add(m); });
+    });
+    const key = [...show].sort((a, b) => a - b).join(',');
+    if (key === last) return;
+    last = key;
+    cells.forEach((list, i) => { const v = show.has(i); for (const o of list) o.visible = v; });
+  }
+  return { update, filed, regionOf: (p) => regionHolding(plan, p) };
+}
+
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
 const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins', 'bonehand', 'grimtome'];
 const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
@@ -1132,7 +1196,14 @@ const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas'
 function loadProps(loader) {
   return Promise.all(PROPS.map((n) => loader.loadAsync(`./assets/props/${n}.glb`)
     .then((g) => {
-      g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = false; o.receiveShadow = false;
+        // glass with transmission makes three.js render the whole scene a second time every frame;
+        // plain transparency looks the same on chandelier crystals at this size
+        const m = o.material;
+        if (m && m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = 0.45; m.depthWrite = false; }
+      });
       return [n, g.scene];
     })
     .catch(() => [n, null])))
@@ -1415,6 +1486,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   const world = new THREE.Group();
   scene.add(world);
   const colliders = [];
+  let culler = null;   // set once the furniture has loaded and been baked
   const fx = { flames: [], dust: [], ghosts: [], roomLights: [], rockers: [], windows: [], portraits: [], clockHands: [], fires: [], ticks: [] };
 
   // floors, ceilings, walls
@@ -1787,10 +1859,14 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       });
     });
     // fold the still architecture and code-drawn furniture into a few draw calls
-    const allow = new Set([MAT.wall, MAT.panel, MAT.floor, MAT.boards, MAT.ceiling, MAT.trim, MAT.darkWood, MAT.curtain,
-      MAT.cosyPanel, MAT.cosyFloor, MAT.cosyTrim, MAT.cosyCeiling, BAKED_MAT, PAINT, OAK, ...Object.values(COSY_WALLS)]);
-    const merged = bakeByMaterial(world, allow);
-    console.info(`baked ${merged} meshes into shared draw calls`);
+    const shell = new Set([MAT.wall, MAT.panel, MAT.floor, MAT.boards, MAT.ceiling, MAT.trim,
+      MAT.cosyPanel, MAT.cosyFloor, MAT.cosyTrim, MAT.cosyCeiling, ...Object.values(COSY_WALLS)]);
+    const furniture = new Set([MAT.darkWood, MAT.curtain, BAKED_MAT, PAINT, OAK]);
+    const c = new THREE.Vector3(), bb = new THREE.Box3();
+    const cellOf = (o) => { bb.setFromObject(o).getCenter(c); return regionHolding(plan, c); };
+    const merged = bakeByMaterial(world, shell) + bakeByMaterial(world, furniture, cellOf);
+    culler = createCuller(plan, world, shell);
+    console.info(`baked ${merged} meshes into shared draw calls; ${culler.filed} meshes culled by region`);
   });
 
   // ---------- player ghost ----------
@@ -1814,6 +1890,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function update(dt, t) {
     walker.update(dt, t);
+    if (culler) culler.update(viewer.set(walker.pos.x, walker.floor + 1.0, walker.pos.z), camera.position);
     if (t - poolAdopted > 0.5) { poolAdopted = t; lightPool.adopt(); }   // lamps that loaded late join the pool
     lightPool.update(viewer.set(walker.pos.x, walker.floor + 1.2, walker.pos.z));
     cat.update(dt, t, walker.pos, walker.floor);
@@ -1882,7 +1959,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, resize, atFrontDoor, walker, get room() { return room; } };
+  return { scene, camera, update, placeAt, resize, atFrontDoor, walker, get room() { return room; }, get culler() { return culler; } };
 }
 
 function makeGhostTex() {
