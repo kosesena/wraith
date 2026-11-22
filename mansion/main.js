@@ -996,6 +996,31 @@ function rebuildRooms(next) {
   paintCuts();
 }
 
+// under the Play button: the proof page, every delivered version, and a box to ask for a change
+function showDelivery(p, open) {
+  let box = $('deliveryBox');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'deliveryBox';
+    box.style.cssText = 'position:fixed;left:50%;top:158px;transform:translateX(-50%);width:min(520px,92vw);background:rgba(18,12,26,.92);border:1px solid rgba(255,170,90,.35);border-radius:14px;padding:12px 14px;z-index:20;color:#f2e8dc;font:13px/1.45 Inter,system-ui,sans-serif';
+    document.body.append(box);
+  }
+  const key = JSON.stringify([p.version, p.proof, (p.versions || []).length, open]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const vers = (p.versions || []).slice().reverse().map((v) => `<div>v${v.version} · ${esc(v.at)} · ${v.guarded}/${v.total} guarded${v.change ? ` · “${esc(v.change)}”` : ' · first delivery'} · <a href="${esc(v.url)}" target="_blank" style="color:#ffb070">play</a> · <a href="${esc(v.proof)}" target="_blank" style="color:#ffb070">proof</a></div>`).join('');
+  box.innerHTML = `${p.proof ? `<a href="${esc(p.proof)}" target="_blank" style="color:#ff9a3c;font-weight:700">View the proof: every requirement and the evidence that guards it</a>` : ''}
+    ${vers ? `<div style="margin-top:8px;color:#cdbfb0">${vers}</div>` : ''}
+    ${open ? `<div style="display:flex;gap:8px;margin-top:10px"><input id="changeText" placeholder="Ask the Butler for a change…" style="flex:1;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#f2e8dc;padding:8px 10px;font:inherit">
+      <button id="changeSend" style="border:0;border-radius:8px;background:#ff8a2a;color:#1a0f08;font-weight:700;padding:8px 12px;cursor:pointer">Send</button></div>` : ''}`;
+  $('changeSend')?.addEventListener('click', async () => {
+    const text = $('changeText').value.trim();
+    if (!text) return;
+    $('changeSend').disabled = true; $('changeSend').textContent = 'Sent';
+    await fetch('./live/change', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }).catch(() => {});
+  });
+}
+
 function showOptions(opts) {
   if ($('optionsPanel')) return;
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1052,8 +1077,9 @@ if (LIVE) {
         document.body.append(play);
       }
       play.href = crew.product.url;
-      play.textContent = `▶ Play ${crew.product.title} · ${crew.product.guarded}/${crew.product.total} requirements guarded`;
-    } else $('playBtn')?.remove();
+      play.textContent = `▶ Play ${crew.product.title}${crew.product.version ? ` v${crew.product.version}` : ''} · ${crew.product.guarded}/${crew.product.total} requirements guarded`;
+      showDelivery(crew.product, crew.phase === 'delivered');
+    } else { $('playBtn')?.remove(); $('deliveryBox')?.remove(); }
     // the page already shows the last finished scan; redraw when a newer one lands
     const key = warden ? `${warden.phase}:${warden.updatedAt}` : '';
     if (stamp === '') stamp = key || 'none';

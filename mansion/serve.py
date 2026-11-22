@@ -1,8 +1,9 @@
 """Local preview server for the mansion panel that never lets the browser cache files.
 
-One write route: POST /live/choice takes the customer's pick from the workshop's option cards
+Two write routes. POST /live/choice takes the customer's pick from the workshop's option cards
 ({"option": "B", "note": "..."}) and stores it as live/choice.json, where scripts/workshop.py is
-waiting for it. It listens on 127.0.0.1 only and accepts a small JSON body and nothing else.
+waiting for it; POST /live/change takes a change request
+({"text": "..."}) for a delivered product as live/change.json. It listens on 127.0.0.1 only and accepts a small JSON body and nothing else.
 """
 import functools
 import http.server
@@ -20,7 +21,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_POST(self):
-        if self.path != "/live/choice":
+        if self.path not in ("/live/choice", "/live/change"):
             self.send_error(404)
             return
         n = int(self.headers.get("Content-Length") or 0)
@@ -29,17 +30,23 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
             return
         try:
             body = json.loads(self.rfile.read(n))
-            option = str(body["option"])[:8]
-            note = str(body.get("note", ""))[:600]
+            if self.path == "/live/choice":
+                doc, name = {"option": str(body["option"])[:8], "note": str(body.get("note", ""))[:600]}, "choice.json"
+            else:
+                text = str(body["text"]).strip()[:600]
+                if not text:
+                    raise ValueError("empty")
+                doc, name = {"text": text}, "change.json"
         except (ValueError, KeyError, TypeError):
             self.send_error(400)
             return
+        doc["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         live = os.path.join(HERE, "live")
         os.makedirs(live, exist_ok=True)
-        tmp = os.path.join(live, ".choice.json.tmp")
+        tmp = os.path.join(live, f".{name}.tmp")
         with open(tmp, "w") as f:
-            json.dump({"option": option, "note": note, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, f)
-        os.replace(tmp, os.path.join(live, "choice.json"))
+            json.dump(doc, f)
+        os.replace(tmp, os.path.join(live, name))
         self.send_response(204)
         self.end_headers()
 

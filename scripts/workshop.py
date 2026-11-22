@@ -78,8 +78,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("app")
     ap.add_argument("--rounds", type=int, default=3)
-    ap.add_argument("--from", dest="start", default="order", choices=["order", "spec", "options", "build", "scan", "deliver"])
+    ap.add_argument("--from", dest="start", default="order", choices=["order", "spec", "options", "build", "scan", "deliver", "change"])
     ap.add_argument("--choose", help="pick an option yourself instead of waiting for the customer in the mansion")
+    ap.add_argument("--change", help="a change request to make after delivery (as if the customer sent it)")
+    ap.add_argument("--listen", action="store_true", help="after delivery, keep taking change requests from the mansion")
     a = ap.parse_args()
     app = (ROOT / a.app).resolve() if not Path(a.app).is_absolute() else Path(a.app)
     name = app.name
@@ -139,58 +141,156 @@ You are the Scribe of a Kiro Crew. Work only in {app}. Read REQUEST.md and the s
 You are the Builder of a Kiro Crew. Work only in {app}. Follow the spec in .kiro/specs/{name} and the steering.{chosen_note} Write src/engine.ts (pure, deterministic, seeded RNG, no DOM) and test/engine.test.ts in vitest: every test name ends with the [Rx.y] it proves, every criterion covered, expected values by hand, fast-check properties with an independent oracle. Then write web/index.html, web/style.css and web/main.ts: a canvas game in warm orange, deep purple and a big moon; arrows or A/D on a keyboard, tap left or right half on a phone; index.html loads ./web/main.js. Run throwaway scripts only inside .scratch/ in that folder. Run npx vitest run and npm run build until both pass. Mark tasks done.
 """)
 
+    version = len(read_versions(name)) + 1
     if "scan" in todo:
-        for rnd in range(a.rounds + 1):
-            crew("The Warden is scanning with WRAITH", working=["warden"], phase="scan", order=order)
-            r = npx(app, "wraith", "scan")
-            if r.returncode != 0:
-                crew(f"The scan failed: {r.stderr.strip()[-160:]}", phase="error", order=order)
-                sys.exit(2)
-            v, tally = verdicts(app)
-            shutil.copyfile(app / ".wraith" / "verdicts.json", LIVE / "verdicts.json")
-            (LIVE / "warden.json").write_text(json.dumps({"updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                                          "bots": {"warden": "idle"}, "phase": "done", "project": name,
-                                                          "tally": dict(tally), "gatePassed": tally.get("guarded", 0) == len(v["requirements"])}, indent=2))
-            haunted = [r for r in v["requirements"] if r["verdict"] != "guarded"]
-            if not haunted:
-                break
-            if rnd == a.rounds:
-                crew(f"Still haunted after {a.rounds} rounds: {len(haunted)} requirements", phase="hunt", order=order)
-                sys.exit(1)
-            surv = sorted({(s["line"], s["original"][:30], s["mutated"][:30]) for r in haunted for s in r["survivors"]})
-            crew(f"Round {rnd + 1}: the Bug Hunter is after {len(surv)} surviving bugs", working=["bughunter"], meeting=False, phase="hunt", order=order,
-                 lines={"warden": f"{len(haunted)} requirements are haunted: {len(surv)} planted bugs got past the tests.",
-                        "bughunter": "On it. One assertion per survivor."})
-            kiro(app, f"{3 + rnd}-hunt", f"""
+        stats = prove(app, name, order, a.rounds, version)
+        learn(app, name, order, stats)
+    if "deliver" in todo:
+        deliver(app, name, order, version, None)
+
+    # after delivery the crew keeps the shop open: a change request from the mansion (or --change)
+    # goes to the Scribe as new requirements, the Builder makes it, WRAITH proves it, and the next
+    # version is delivered beside the last
+    changes = [a.change] if a.change else []
+    while a.listen or changes:
+        text = changes.pop(0) if changes else wait_for_change(name, order)
+        version = len(read_versions(name)) + 1
+        crew(f"Change request for v{version}: {text[:70]}", working=["butler"], meeting=True, phase="change", order=order,
+             lines={"butler": f"The customer asks: \"{text[:90]}\". Scribe, put it in the spec.",
+                    "scribe": "New requirements, numbered after the old ones; nothing already proven changes.",
+                    "warden": "And every old requirement must stay guarded too."})
+        time.sleep(12)
+        crew(f"The Scribe is adding the change to the spec (v{version})", working=["scribe"], phase="spec", order=order)
+        kiro(app, f"c{version}-spec", f"""
+You are the Scribe of a Kiro Crew. Work only in {app}. The customer asks for a change: "{text[:300]}". Add it to .kiro/specs/{name}/requirements.md as new requirements (or new criteria at the end of an existing requirement) in EARS form, numbered after the existing ones; never renumber or weaken an existing criterion unless the change contradicts it, and then say so. Update design.md and add tasks to tasks.md listing the new IDs. Do not write code. Finish with the new IDs.
+""")
+        crew(f"The Builder is making the change (v{version})", working=["gardener"], phase="build", order=order)
+        kiro(app, f"c{version}-build", f"""
+You are the Builder of a Kiro Crew. Work only in {app}. Implement the open tasks in .kiro/specs/{name}/tasks.md (a change the customer asked for), following the steering. Keep the engine pure and deterministic; add tests in test/ whose names end with the [Rx.y] they prove, expected values by hand. Do not weaken any existing test. Throwaway scripts only in .scratch/ there. Run npx vitest run and npm run build until both pass. Mark the tasks done.
+""")
+        stats = prove(app, name, order, a.rounds, version)
+        learn(app, name, order, stats)
+        deliver(app, name, order, version, text)
+
+
+def read_versions(name):
+    f = PRODUCTS / name / "versions.json"
+    return json.loads(f.read_text()) if f.exists() else []
+
+
+def wait_for_change(name, order):
+    """Wait for the customer to send a change request from the mansion (serve.py writes it)."""
+    f = LIVE / "change.json"
+    f.unlink(missing_ok=True)
+    while not f.exists():
+        time.sleep(2)
+    req = json.loads(f.read_text())
+    f.unlink(missing_ok=True)
+    return str(req.get("text", "")).strip()[:300] or "small polish"
+
+
+def prove(app, name, order, rounds, version):
+    """Scan, hunt survivors up to `rounds` times, then gate. Keeps every scan in .kiro/history/."""
+    hist = app / ".kiro" / "history"
+    hist.mkdir(parents=True, exist_ok=True)
+    first = None
+    hunted = 0
+    for rnd in range(rounds + 1):
+        crew(f"The Warden is scanning with WRAITH (v{version})", working=["warden"], phase="scan", order=order)
+        r = npx(app, "wraith", "scan")
+        if r.returncode != 0:
+            crew(f"The scan failed: {r.stderr.strip()[-160:]}", phase="error", order=order)
+            sys.exit(2)
+        v, tally = verdicts(app)
+        shutil.copyfile(app / ".wraith" / "verdicts.json", hist / f"v{version}-scan{rnd + 1}.json")
+        shutil.copyfile(app / ".wraith" / "verdicts.json", LIVE / "verdicts.json")
+        (LIVE / "warden.json").write_text(json.dumps({"updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                                      "bots": {"warden": "idle"}, "phase": "done", "project": name,
+                                                      "tally": dict(tally), "gatePassed": tally.get("guarded", 0) == len(v["requirements"])}, indent=2))
+        haunted = [r for r in v["requirements"] if r["verdict"] != "guarded"]
+        surv = sorted({(s["file"], s["line"], s["original"][:30], s["mutated"][:30]) for r in haunted for s in r["survivors"]})
+        if first is None:
+            first = {"requirements": len(v["requirements"]), "haunted": len(haunted), "survivors": len(surv)}
+        if not haunted:
+            break
+        if rnd == rounds:
+            crew(f"Still haunted after {rounds} rounds: {len(haunted)} requirements", phase="hunt", order=order)
+            sys.exit(1)
+        hunted += 1
+        crew(f"Round {rnd + 1}: the Bug Hunter is after {len(surv)} surviving bugs", working=["bughunter"], phase="hunt", order=order,
+             lines={"warden": f"{len(haunted)} requirements are haunted: {len(surv)} planted bugs got past the tests.",
+                    "bughunter": "On it. One assertion per survivor."})
+        kiro(app, f"v{version}-hunt{rnd + 1}", f"""
 You are the Bug Hunter of a Kiro Crew, round {rnd + 1}. Work only in {app}. WRAITH judged {len(haunted)} requirements Haunted: {len(surv)} planted bugs in src survive every test. Read .wraith/verdicts.json for each survivor's file, line, original and mutated code. Strengthen the tests so each one fails: exact values, boundaries, both sides of every condition. Name tests with the [Rx.y] they prove, expected values by hand. Prefer simplifying src over excusing a mutant; never add a Stryker disable without proving the mutant equivalent. Throwaway scripts only in .scratch/ there. Keep npx vitest run green. Finish with what you changed.
 """)
+    crew("The Night Watchman is running the gate", working=["watchman"], phase="gate", order=order)
+    g = npx(app, "wraith", "gate")
+    if g.returncode != 0:
+        crew("The gate failed", phase="gate", order=order)
+        sys.exit(1)
+    return {"version": version, "first": first, "rounds": hunted}
 
-        crew("The Night Watchman is running the gate", working=["watchman"], phase="gate", order=order)
-        g = npx(app, "wraith", "gate")
-        if g.returncode != 0:
-            crew("The gate failed", phase="gate", order=order)
-            sys.exit(1)
 
-    if "deliver" in todo:
-        crew("Building and delivering the product", working=["butler"], phase="deliver", order=order)
-        b = subprocess.run(["npm", "run", "build"], cwd=app, capture_output=True, text=True)
-        if b.returncode != 0:
-            crew(f"The build failed: {b.stderr.strip()[-160:]}", phase="error", order=order)
-            sys.exit(2)
-        out = PRODUCTS / name
-        if out.exists():
-            shutil.rmtree(out)
-        shutil.copytree(app / "dist", out)
-        v, tally = verdicts(app)
-        n = len(v["requirements"])
-        crew(f"Delivered: {name}, {n} of {n} requirements guarded", meeting=True, phase="delivered", order=order,
-             product={"title": name.replace("-", " ").title(), "url": f"./products/{name}/index.html", "guarded": tally.get("guarded", 0), "total": n},
-             lines={"butler": "Delivered to Moonlit Sweets. Press Play by the door to try it.",
-                    "warden": f"Every one of the {n} requirements is guarded: no planted bug got past.",
-                    "watchman": "Gate passed. That's what done means here.",
-                    "bughunter": "Not a single survivor left standing.",
-                    "scribe": "The spec and the tests say the same thing, line for line.",
-                    "gardener": "Next order, please."})
+LESSONS = ROOT / "skeleton" / ".kiro" / "steering" / "lessons-learned.md"
+LEDGER = ROOT / "workshop-ledger.json"
+
+
+def learn(app, name, order, stats):
+    """The Gardener turns what the Bug Hunter had to fix into steering every later order starts with,
+    and the ledger records how many bugs slipped past the first tests of each order."""
+    ledger = json.loads(LEDGER.read_text()) if LEDGER.exists() else []
+    ledger.append({"app": name, "version": stats["version"], "at": time.strftime("%Y-%m-%d %H:%M"),
+                   "lessonsAtStart": LESSONS.read_text().count("\n- ") if LESSONS.exists() else 0, **stats["first"],
+                   "huntRounds": stats["rounds"]})
+    LEDGER.write_text(json.dumps(ledger, indent=2) + "\n")
+    if not stats["rounds"]:
+        return
+    crew("The Gardener is turning this order's survivors into steering", working=["gardener"], phase="learn", order=order,
+         lines={"gardener": "Every survivor the Bug Hunter had to kill becomes a rule, so the next order starts with it."})
+    kiro(app, f"v{stats['version']}-lessons", f"""
+You are the Gardener of a Kiro Crew: you tend the steering. Work only in {app} and {LESSONS}. In .kiro/history/ the first scan of version {stats['version']} lists the planted bugs that slipped past the first tests; the later scans show which the Bug Hunter killed, and test/ shows how. Write at most three general rules that would have caught them from the start (about how to write tests, not about this product), and append them to {LESSONS} under a heading naming {name} v{stats['version']}, as "- " bullets; skip any rule already there. Copy the file into this app's .kiro/steering/. Do not edit src or test.
+""")
+    if LESSONS.exists():
+        shutil.copyfile(LESSONS, app / ".kiro" / "steering" / "lessons-learned.md")
+
+
+def deliver(app, name, order, version, change):
+    crew(f"Building and delivering v{version}", working=["butler"], phase="deliver", order=order)
+    b = subprocess.run(["npm", "run", "build"], cwd=app, capture_output=True, text=True)
+    if b.returncode != 0:
+        crew(f"The build failed: {b.stderr.strip()[-160:]}", phase="error", order=order)
+        sys.exit(2)
+    # the proof goes with the product
+    npx(app, "wraith", "proof", "--out", "dist/proof.html")
+    versions = read_versions(name)
+    out = PRODUCTS / name
+    keep = {d.name: d for d in out.glob("v*")} if out.exists() else {}
+    stash = ROOT / ".workshop-logs" / f"{name}-versions"
+    if stash.exists():
+        shutil.rmtree(stash)
+    stash.mkdir(parents=True)
+    for k, d in keep.items():
+        shutil.copytree(d, stash / k)
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(app / "dist", out)
+    for k in keep:
+        shutil.copytree(stash / k, out / k)
+    shutil.copytree(app / "dist", out / f"v{version}")
+    v, tally = verdicts(app)
+    n = len(v["requirements"])
+    versions.append({"version": version, "at": time.strftime("%Y-%m-%d %H:%M"), "change": change, "guarded": tally.get("guarded", 0),
+                     "total": n, "url": f"./products/{name}/v{version}/index.html", "proof": f"./products/{name}/v{version}/proof.html"})
+    (out / "versions.json").write_text(json.dumps(versions, indent=2) + "\n")
+    crew(f"Delivered v{version}: {n} of {n} requirements guarded", meeting=True, phase="delivered", order=order,
+         product={"title": name.replace("-", " ").title(), "version": version, "url": f"./products/{name}/index.html",
+                  "proof": f"./products/{name}/proof.html", "guarded": tally.get("guarded", 0), "total": n, "versions": versions},
+         lines={"butler": f"v{version} delivered to Moonlit Sweets, with its proof. Press Play to try it; tell me what to change.",
+                "warden": f"Every one of the {n} requirements is guarded: no planted bug got past.",
+                "watchman": "Gate passed. That's what done means here.",
+                "bughunter": "Not a single survivor left standing.",
+                "scribe": "The spec and the tests say the same thing, line for line.",
+                "gardener": "And the lessons from this one are in the steering for the next."})
 
 
 if __name__ == "__main__":
