@@ -21,16 +21,16 @@ async function readText(path: string, what: string): Promise<string> {
   }
 }
 
-export async function pickSpec(root: string, name?: string): Promise<string> {
+export async function pickSpec(root: string, name?: string, kiro = join(root, '.kiro')): Promise<string> {
   if (name) return name;
   let dirs: string[] = [];
   try {
-    dirs = (await readdir(join(root, '.kiro', 'specs'), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    dirs = (await readdir(join(kiro, 'specs'), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   } catch {
-    throw new WraithError(`no Kiro specs found under ${join(root, '.kiro', 'specs')}`);
+    throw new WraithError(`no Kiro specs found under ${join(kiro, 'specs')}`);
   }
   if (dirs.length === 1) return dirs[0] as string;
-  if (dirs.length === 0) throw new WraithError(`no Kiro specs found under ${join(root, '.kiro', 'specs')}`);
+  if (dirs.length === 0) throw new WraithError(`no Kiro specs found under ${join(kiro, 'specs')}`);
   throw new WraithError(`several specs found, choose one with --spec: ${dirs.join(', ')}`);
 }
 
@@ -52,6 +52,10 @@ export async function findTestFiles(root: string, suffix = '.test.ts'): Promise<
 export interface ScanOptions {
   root: string;
   spec?: string;
+  /** the .kiro folder; defaults to <root>/.kiro (a package in a monorepo can point at the repo's) */
+  kiro?: string;
+  /** folder to search for *.test.ts, relative to root; defaults to the whole root */
+  tests?: string;
   report?: string;
   now?: () => Date;
   write?: boolean;
@@ -67,11 +71,12 @@ export interface ScanResult {
 
 export async function scan(opts: ScanOptions): Promise<ScanResult> {
   const { root } = opts;
-  const spec = await pickSpec(root, opts.spec);
-  const reqPath = join(root, '.kiro', 'specs', spec, 'requirements.md');
+  const kiro = opts.kiro ? join(root, opts.kiro) : join(root, '.kiro');
+  const spec = await pickSpec(root, opts.spec, kiro);
+  const reqPath = join(kiro, 'specs', spec, 'requirements.md');
   const reqs = parseRequirements(await readText(reqPath, 'requirements file'), reqPath);
 
-  const testPaths = await findTestFiles(root);
+  const testPaths = await findTestFiles(opts.tests ? join(root, opts.tests) : root);
   const files = await Promise.all(testPaths.map(async (p) => ({ path: toPosix(relative(root, p)), text: await readFile(p, 'utf8') })));
   const { citations, warnings } = parseCitations(files);
 

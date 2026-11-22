@@ -7,11 +7,17 @@ import { renderSurvivors, renderTable, useColour } from './table.js';
 
 const USAGE = `wraith — do the tests that claim to validate a Kiro requirement actually protect it?
 
-  wraith scan [--spec <name>] [--report <mutation.json>] [--root <dir>]
-  wraith gate [--req 1.2,1.3] [--report <mutation.json>] [--spec <name>] [--root <dir>]
+  wraith scan [--spec <name>] [--report <mutation.json>] [--root <dir>] [--kiro <dir>] [--tests <dir>]
+  wraith gate [--req 1.2,1.3] [--report <mutation.json>] [--spec <name>] [--root <dir>] [--kiro <dir>] [--tests <dir>]
 `;
 
-export async function main(argv: string[], io = { out: process.stdout, err: process.stderr, env: process.env }): Promise<number> {
+export interface IO {
+  out: { write(s: string): unknown; isTTY?: boolean };
+  err: { write(s: string): unknown };
+  env: Record<string, string | undefined>;
+}
+
+export async function main(argv: string[], io: IO = { out: process.stdout, err: process.stderr, env: process.env }): Promise<number> {
   const [cmd, ...rest] = argv;
   if (cmd !== 'scan' && cmd !== 'gate') {
     io.out.write(USAGE);
@@ -20,14 +26,14 @@ export async function main(argv: string[], io = { out: process.stdout, err: proc
   try {
     const { values } = parseArgs({
       args: rest,
-      options: { spec: { type: 'string' }, report: { type: 'string' }, root: { type: 'string' }, req: { type: 'string' } },
+      options: { spec: { type: 'string' }, report: { type: 'string' }, root: { type: 'string' }, req: { type: 'string' }, kiro: { type: 'string' }, tests: { type: 'string' } },
       strict: true,
     });
     const root = values.root ?? process.cwd();
     const colour = useColour(io.out, io.env);
 
     if (cmd === 'scan') {
-      const res = await scan({ root, spec: values.spec, report: values.report });
+      const res = await scan({ root, spec: values.spec, report: values.report, kiro: values.kiro, tests: values.tests });
       io.out.write(`spec ${res.spec}\n\n${renderTable(res.file.requirements, colour)}`);
       for (const w of res.file.warnings ?? []) io.err.write(`warning: ${w}\n`);
       io.out.write(`\nwrote ${res.written}\n`);
@@ -35,7 +41,7 @@ export async function main(argv: string[], io = { out: process.stdout, err: proc
     }
 
     const file = values.report
-      ? (await scan({ root, spec: values.spec, report: values.report, write: false })).file
+      ? (await scan({ root, spec: values.spec, report: values.report, kiro: values.kiro, tests: values.tests, write: false })).file
       : await loadVerdicts(root);
     const fails = judgeGate(file, parseReqList(values.req));
     if (fails.length === 0) {

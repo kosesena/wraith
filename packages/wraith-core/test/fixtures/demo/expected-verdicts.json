@@ -1,0 +1,62 @@
+{
+  "spec": "demo",
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "requirements": [
+    {
+      "id": "1.1",
+      "title": "WHEN a shopper adds an item, THE SYSTEM SHALL add its price to the total.",
+      "verdict": "guarded",
+      "tests": [
+        "cart adds a price to the total [R1.1]"
+      ],
+      "mutants": {
+        "total": 3,
+        "killed": 3
+      },
+      "survivors": []
+    },
+    {
+      "id": "1.2",
+      "title": "THE SYSTEM SHALL refuse more than 10 items in one cart.",
+      "verdict": "haunted",
+      "tests": [
+        "cart allows a ninth item"
+      ],
+      "mutants": {
+        "total": 3,
+        "killed": 1
+      },
+      "survivors": [
+        {
+          "file": "src/cart.ts",
+          "line": 5,
+          "original": "count < 10",
+          "mutated": "count <= 10",
+          "tests": [
+            "cart allows a ninth item"
+          ]
+        },
+        {
+          "file": "src/cart.ts",
+          "line": 5,
+          "original": "count < 10",
+          "mutated": "true",
+          "tests": [
+            "cart allows a ninth item"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.3",
+      "title": "THE SYSTEM SHALL show the total with two decimals.",
+      "verdict": "untested",
+      "tests": [],
+      "mutants": {
+        "total": 0,
+        "killed": 0
+      },
+      "survivors": []
+    }
+  ]
+}
