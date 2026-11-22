@@ -67,45 +67,47 @@ function pumpkinParts() {
   return { body: g, stem, mat };
 }
 
-// black cut-out shapes for a lit window, the way houses dress their glass for Halloween: a cat on the
-// sill, a witch on her broom across the moon, a spider on its thread, a flight of bats
+// shadows behind the lit glass, the way a haunted house should look from the garden: a tall
+// figure watching with red eyes, clawed hands pressed against the pane, a horned thing peering in
+// from the side, a skull at the glass. Black shapes, eyes that glow.
 export function windowSilhouette(k) {
   return canvasTex(256, 384, (c, w, h) => {
-    c.clearRect(0, 0, w, h); c.fillStyle = '#0a0608'; c.strokeStyle = '#0a0608';
+    c.clearRect(0, 0, w, h); c.fillStyle = '#070405'; c.strokeStyle = '#070405'; c.lineCap = 'round'; c.lineJoin = 'round';
+    const eyes = (pts, r) => { c.fillStyle = '#ff2a1a'; c.shadowColor = '#ff2a1a'; c.shadowBlur = 12; pts.forEach(([x, y]) => { c.beginPath(); c.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2); c.fill(); }); c.shadowBlur = 0; c.fillStyle = '#070405'; };
     const kind = k % 4;
-    if (kind === 0) {   // cat sitting on the sill, tail curled
-      c.beginPath(); c.ellipse(w * 0.5, h * 0.8, 52, 70, 0, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(w * 0.5, h * 0.56, 38, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(w * 0.5 - 34, h * 0.53); c.lineTo(w * 0.5 - 30, h * 0.43); c.lineTo(w * 0.5 - 10, h * 0.5); c.fill();
-      c.beginPath(); c.moveTo(w * 0.5 + 34, h * 0.53); c.lineTo(w * 0.5 + 30, h * 0.43); c.lineTo(w * 0.5 + 10, h * 0.5); c.fill();
-      c.lineWidth = 14; c.lineCap = 'round'; c.beginPath(); c.moveTo(w * 0.5 + 40, h * 0.92); c.quadraticCurveTo(w * 0.95, h * 0.95, w * 0.85, h * 0.72); c.stroke();
-      c.fillRect(0, h * 0.94, w, h * 0.06);
-    } else if (kind === 1) {   // witch on a broom
-      c.lineWidth = 8; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(w * 0.1, h * 0.62); c.lineTo(w * 0.85, h * 0.48); c.stroke();
-      c.beginPath(); c.moveTo(w * 0.85, h * 0.48); c.lineTo(w * 0.98, h * 0.38); c.lineTo(w * 0.99, h * 0.58); c.fill();
-      c.beginPath(); c.moveTo(w * 0.38, h * 0.57); c.lineTo(w * 0.62, h * 0.52); c.lineTo(w * 0.55, h * 0.36); c.lineTo(w * 0.42, h * 0.38); c.fill();
-      c.beginPath(); c.arc(w * 0.48, h * 0.32, 20, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(w * 0.34, h * 0.29); c.lineTo(w * 0.64, h * 0.27); c.lineTo(w * 0.42, h * 0.12); c.fill();
-      c.beginPath(); c.moveTo(w * 0.55, h * 0.45); c.lineTo(w * 0.28, h * 0.66); c.lineTo(w * 0.36, h * 0.48); c.fill();
-    } else if (kind === 2) {   // spider on its thread
-      c.lineWidth = 3; c.beginPath(); c.moveTo(w * 0.55, 0); c.lineTo(w * 0.55, h * 0.48); c.stroke();
-      c.beginPath(); c.ellipse(w * 0.55, h * 0.56, 26, 32, 0, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(w * 0.55, h * 0.47, 15, 0, Math.PI * 2); c.fill();
-      c.lineWidth = 6;
-      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
-        const y = h * 0.5 + i * 12;
-        c.beginPath(); c.moveTo(w * 0.55, y); c.quadraticCurveTo(w * 0.55 + s * 60, y - 30 + i * 6, w * 0.55 + s * (70 + i * 6), y + 30 + i * 14); c.stroke();
-      }
-    } else {   // a flight of bats
-      const bat = (x, y, s) => {
-        c.beginPath(); c.moveTo(x, y);
-        c.quadraticCurveTo(x - 20 * s, y - 18 * s, x - 46 * s, y - 6 * s); c.quadraticCurveTo(x - 34 * s, y + 2 * s, x - 30 * s, y + 12 * s);
-        c.quadraticCurveTo(x - 18 * s, y + 4 * s, x, y + 12 * s);
-        c.quadraticCurveTo(x + 18 * s, y + 4 * s, x + 30 * s, y + 12 * s); c.quadraticCurveTo(x + 34 * s, y + 2 * s, x + 46 * s, y - 6 * s);
-        c.quadraticCurveTo(x + 20 * s, y - 18 * s, x, y); c.fill();
-      };
-      bat(w * 0.32, h * 0.28, 1.2); bat(w * 0.7, h * 0.42, 0.9); bat(w * 0.45, h * 0.6, 0.7); bat(w * 0.72, h * 0.18, 0.6);
+    if (kind === 0) {   // the watcher: tall, thin, arms down to its knees
+      c.beginPath(); c.ellipse(w * 0.5, h * 0.24, 30, 38, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(w * 0.5 - 22, h * 0.3); c.quadraticCurveTo(w * 0.5 - 60, h * 0.36, w * 0.5 - 52, h); c.lineTo(w * 0.5 + 52, h); c.quadraticCurveTo(w * 0.5 + 60, h * 0.36, w * 0.5 + 22, h * 0.3); c.fill();
+      c.lineWidth = 12; [-1, 1].forEach((s) => { c.beginPath(); c.moveTo(w * 0.5 + s * 52, h * 0.38); c.quadraticCurveTo(w * 0.5 + s * 78, h * 0.62, w * 0.5 + s * 70, h * 0.86); c.stroke();
+        for (let i = -1; i <= 1; i++) { c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.5 + s * 70, h * 0.86); c.lineTo(w * 0.5 + s * (70 + i * 7), h * 0.93); c.stroke(); } c.lineWidth = 12; });
+      eyes([[w * 0.5 - 11, h * 0.235], [w * 0.5 + 11, h * 0.235]], 5);
+    } else if (kind === 1) {   // two clawed hands pressed against the glass, dragging down
+      [[0.3, 0.42, -0.15], [0.7, 0.52, 0.12]].forEach(([fx, fy, rot]) => {
+        c.save(); c.translate(w * fx, h * fy); c.rotate(rot);
+        c.beginPath(); c.ellipse(0, 20, 30, 36, 0, 0, Math.PI * 2); c.fill();
+        [[-26, -70, -0.25], [-9, -88, -0.08], [9, -90, 0.06], [25, -76, 0.22], [-38, -10, -1.1]].forEach(([dx, dy, a]) => {
+          c.lineWidth = 9; c.beginPath(); c.moveTo(dx * 0.6, 0); c.lineTo(dx, dy); c.stroke();
+          c.beginPath(); c.moveTo(dx - 4, dy + 4); c.lineTo(dx + Math.sin(a) * 18, dy - 22); c.lineTo(dx + 5, dy + 2); c.fill();
+        });
+        c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-22 + i * 15, 58); c.lineTo(-24 + i * 15, 58 + 40 + i * 9); c.stroke(); }   // the smears it leaves
+        c.restore();
+      });
+    } else if (kind === 2) {   // a horned thing peering in from the edge of the frame
+      c.beginPath(); c.moveTo(w, h * 0.3); c.quadraticCurveTo(w * 0.42, h * 0.3, w * 0.4, h * 0.5); c.quadraticCurveTo(w * 0.42, h * 0.68, w * 0.62, h * 0.72); c.lineTo(w * 0.7, h); c.lineTo(w, h); c.fill();
+      c.beginPath(); c.moveTo(w * 0.62, h * 0.32); c.quadraticCurveTo(w * 0.5, h * 0.18, w * 0.36, h * 0.1); c.quadraticCurveTo(w * 0.55, h * 0.2, w * 0.72, h * 0.31); c.fill();
+      c.beginPath(); c.moveTo(w * 0.86, h * 0.3); c.quadraticCurveTo(w * 0.86, h * 0.15, w * 0.78, h * 0.06); c.quadraticCurveTo(w * 0.95, h * 0.16, w * 0.95, h * 0.3); c.fill();
+      c.lineWidth = 7; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(w * 0.45, h * (0.8 + i * 0.05)); c.lineTo(w * 0.28, h * (0.78 + i * 0.07)); c.stroke(); }
+      eyes([[w * 0.5, h * 0.47], [w * 0.62, h * 0.46]], 7);
+      c.fillStyle = '#ff2a1a'; c.globalAlpha = 0.75; c.beginPath(); c.moveTo(w * 0.47, h * 0.58); for (let i = 0; i <= 6; i++) c.lineTo(w * (0.47 + i * 0.025), h * (0.58 + (i % 2 ? 0.025 : 0))); c.lineTo(w * 0.62, h * 0.6); c.fill(); c.globalAlpha = 1;
+    } else {   // a skull leaning on the glass
+      c.beginPath(); c.ellipse(w * 0.5, h * 0.42, 74, 84, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(w * 0.5 - 50, h * 0.5); c.lineTo(w * 0.5 - 42, h * 0.66); c.lineTo(w * 0.5 + 42, h * 0.66); c.lineTo(w * 0.5 + 50, h * 0.5); c.fill();
+      c.globalCompositeOperation = 'destination-out';
+      [[-28, -2], [28, -2]].forEach(([dx, dy]) => { c.beginPath(); c.ellipse(w * 0.5 + dx, h * 0.42 + dy, 20, 24, 0, 0, Math.PI * 2); c.fill(); });
+      c.beginPath(); c.moveTo(w * 0.5, h * 0.48); c.lineTo(w * 0.5 - 9, h * 0.53); c.lineTo(w * 0.5 + 9, h * 0.53); c.fill();
+      for (let i = -3; i <= 3; i++) c.fillRect(w * 0.5 + i * 11 - 2, h * 0.58, 4, 26);
+      c.globalCompositeOperation = 'source-over';
+      eyes([[w * 0.5 - 28, h * 0.42], [w * 0.5 + 28, h * 0.42]], 5);
     }
   });
 }
