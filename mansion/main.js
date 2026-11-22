@@ -649,10 +649,27 @@ async function buildYard() {
     });
   }
   const cx0 = -10.5, cz0 = 9.0;
-  if (put(cauldron, cx0, cz0, 0.6, 1.0, 1.0)) {
+  const cauldronObj = put(cauldron, cx0, cz0, 0.6, 1.0, 1.0);
+  if (cauldronObj) {
     const fire = new THREE.PointLight(0xff7a2a, 5, 6, 1.8); fire.position.set(cx0, 0.25, cz0); scene.add(fire);
     const brew = new THREE.PointLight(0x7dff6a, 3, 5, 1.8); brew.position.set(cx0, 1.3, cz0); scene.add(brew);
     yardLamps.push({ l: fire, phase: 1.3, base: 5, fast: true }, { l: brew, phase: 2.9, base: 3, fast: true });
+    // the witch who keeps the brew: on the far side of the pot, facing the path, stirring with a
+    // long ladle while her other claw hovers over the steam (modelled in Blender for WRAITH)
+    loader.loadAsync('./assets/props/witch.glb').then((g) => {
+      const w = g.scene, box = new THREE.Box3().setFromObject(w);
+      const pot = new THREE.Box3().setFromObject(cauldronObj), potR = Math.max(pot.max.x - pot.min.x, pot.max.z - pot.min.z) / 2;
+      // on the house side of the pot, seen in profile from the path: hooked nose over the steam
+      const s = 2.35 / (box.max.y - box.min.y);
+      w.scale.setScalar(s); w.position.set(cx0 - 0.15, 0, cz0 - potR - 0.4 * s); w.rotation.y = 0.15;
+      w.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (m.material.emissive && m.material.emissiveIntensity > 0) m.material.emissiveIntensity = 3; } });
+      scene.add(w); obstacles.push({ x: w.position.x, z: w.position.z, r: 0.5 });
+      const arm = w.getObjectByName('StirArm'), base = arm ? arm.rotation.clone() : null;
+      yardTicks.push((t) => {
+        if (arm) { arm.rotation.set(base.x + Math.sin(t * 2.2) * 0.12, base.y + Math.cos(t * 2.2) * 0.28, base.z); }
+        w.rotation.z = Math.sin(t * 1.1) * 0.025;               // she sways over the pot
+      });
+    }).catch(() => {});
     // green steam curling up out of the pot
     const tex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(160,255,140,0.8)'); gr.addColorStop(1, 'rgba(160,255,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
     const puffs = Array.from({ length: 22 }, (_, i) => {
