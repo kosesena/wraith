@@ -60,3 +60,4 @@
 
 - `assets/props/pillow.glb` — plump pillow with a sewn seam; modelled in Blender for this project.
 - `assets/props/chair.glb`, `footstool.glb`, `lapblanket.glb` — lounge armchair, footstool and knitted lap throw the Crew bots nap in; modelled in Blender for this project (they replace the earlier bed and quilt models).
+- `assets/props/ring-chandelier.glb` — oak ring chandelier wound with greenery and an opal LED band; modelled in Blender by the author for the SAPi project and reused here.

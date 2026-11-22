@@ -1744,13 +1744,57 @@ function meetingRoom(world, requirements, fx) {
 
   // the table group: built along local z, turned to run east-west in the hall
   const T = new THREE.Group(); T.position.set(HX, 0, HZ); T.rotation.y = Math.PI / 2; M.add(T);
-  const rug = add(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ map: throwTex(0xc9a8f0), roughness: 1 }), 0, 0.006, 0, T);
-  rug.rotation.x = -Math.PI / 2; rug.scale.set(2.2, 3.6, 1);
-  const top = add(new THREE.CylinderGeometry(1, 1, 0.05, 64), wood, 0, TOP, 0, T); top.scale.set(0.82, 1, 2.6);
-  const edge = add(new THREE.CylinderGeometry(1, 1, 0.035, 64), darkWood, 0, TOP - 0.04, 0, T); edge.scale.set(0.83, 1, 2.61);
+  // a fine wool rug: cream field, layered plum and gold borders, a central medallion, corner motifs, fringe
+  const RW = 3.6, RL = 6.6;
+  const rugTex = canvasTex(720, 1320, (g, w, h) => {
+    const plum = '#5b3a6e', gold = '#c9a45c', rose = '#c98aa0', cream = '#f4ecdf', sage = '#8fa58a';
+    g.fillStyle = plum; g.fillRect(0, 0, w, h);
+    const band = (m, col) => { g.fillStyle = col; g.fillRect(m, m, w - 2 * m, h - 2 * m); };
+    band(18, gold); band(26, plum); band(58, cream); band(64, rose); band(70, cream);
+    // a running vine in the border
+    g.strokeStyle = gold; g.lineWidth = 3;
+    for (const [x0, y0, x1, y1] of [[42, 42, w - 42, 42], [42, h - 42, w - 42, h - 42], [42, 42, 42, h - 42], [w - 42, 42, w - 42, h - 42]]) {
+      g.beginPath(); const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 30);
+      for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, o = Math.sin(t * n * Math.PI) * 7; i ? g.lineTo(x + (y0 === y1 ? 0 : o), y + (y0 === y1 ? o : 0)) : g.moveTo(x, y); }
+      g.stroke();
+    }
+    // the field: a soft lattice of tiny diamonds
+    g.fillStyle = 'rgba(201,164,92,0.25)';
+    for (let y = 100; y < h - 100; y += 40) for (let x = 100 + ((y / 40) % 2) * 20; x < w - 100; x += 40) { g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.fill(); }
+    // the medallion: concentric lobed rings
+    const cx = w / 2, cy = h / 2;
+    [[210, plum], [190, gold], [176, cream], [150, rose], [126, plum], [104, gold], [88, cream], [52, sage], [30, plum]].forEach(([r, col]) => {
+      g.fillStyle = col; g.beginPath();
+      for (let k = 0; k <= 64; k++) { const a = (k / 64) * Math.PI * 2, rr = r * (1 + 0.08 * Math.cos(a * 8)); g.lineTo(cx + Math.cos(a) * rr * 0.85, cy + Math.sin(a) * rr * 1.25); }
+      g.fill();
+    });
+    // pendants above and below the medallion, and the corner motifs
+    for (const dy of [-1, 1]) { g.fillStyle = plum; g.beginPath(); g.moveTo(cx, cy + dy * 360); g.lineTo(cx + 40, cy + dy * 280); g.lineTo(cx - 40, cy + dy * 280); g.fill(); g.fillStyle = gold; g.beginPath(); g.arc(cx, cy + dy * 300, 12, 0, Math.PI * 2); g.fill(); }
+    for (const [x, y, sx, sy] of [[70, 70, 1, 1], [w - 70, 70, -1, 1], [70, h - 70, 1, -1], [w - 70, h - 70, -1, -1]]) {
+      g.fillStyle = plum; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sx * 150, y); g.quadraticCurveTo(x + sx * 40, y + sy * 40, x, y + sy * 150); g.fill();
+      g.fillStyle = gold; g.beginPath(); g.arc(x + sx * 40, y + sy * 40, 10, 0, Math.PI * 2); g.fill();
+    }
+    // wool: a fine grain over everything
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+  });
+  const rug = add(rbox(RW, 0.018, RL, 0.009), [mat(0x5b3a6e, 1), mat(0x5b3a6e, 1), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1 }), mat(0x5b3a6e, 1), mat(0x5b3a6e, 1), mat(0x5b3a6e, 1)], 0, 0.009, 0, T);
+  void rug;
+  // fringe along the two short ends
+  const fringe = mat(0xf1e6d2, 1);
+  for (const ez of [-1, 1]) for (let i = 0; i < 44; i++) {
+    const f = add(new THREE.BoxGeometry(0.012, 0.004, 0.09), fringe, -RW / 2 + 0.06 + i * ((RW - 0.12) / 43), 0.004, ez * (RL / 2 + 0.04), T);
+    f.rotation.y = (Math.random() - 0.5) * 0.3;
+  }
+  const walnut = mat(0x5c3d2a, 0.35);
+  const top = add(new THREE.CylinderGeometry(1, 1, 0.05, 96), walnut, 0, TOP, 0, T); top.scale.set(0.82, 1, 2.6);
+  const edge = add(new THREE.CylinderGeometry(1, 1, 0.012, 96), brass, 0, TOP - 0.03, 0, T); edge.scale.set(0.83, 1, 2.61);
+  const apron = add(new THREE.CylinderGeometry(1, 1, 0.04, 96), mat(0x4a3022, 0.5), 0, TOP - 0.055, 0, T); apron.scale.set(0.8, 1, 2.58);
   for (const dz of [-1.4, 1.4]) {
-    add(new THREE.CylinderGeometry(0.07, 0.1, TOP - 0.05, 16), darkWood, 0, (TOP - 0.05) / 2, dz, T);
-    const foot = add(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 24), darkWood, 0, 0.025, dz, T); foot.scale.set(1, 1, 0.7);
+    add(new THREE.CylinderGeometry(0.07, 0.1, TOP - 0.05, 24), walnut, 0, (TOP - 0.05) / 2, dz, T);
+    add(new THREE.CylinderGeometry(0.105, 0.105, 0.03, 24), brass, 0, TOP - 0.1, dz, T);
+    const foot = add(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 32), walnut, 0, 0.025, dz, T); foot.scale.set(1, 1, 0.7);
   }
   // food down the middle: donuts, cupcakes, the cake with a little Kiro ghost, cookies, fruit, a teapot
   const plate = (z) => add(new THREE.CylinderGeometry(0.19, 0.16, 0.015, 32), cream, 0, TOP + 0.033, z, T);
@@ -1787,9 +1831,10 @@ function meetingRoom(world, requirements, fx) {
   for (const b of CREW) {
     const st = MEET_SEATS[b.key]; if (!st) continue;
     const c = b.key === 'warden' ? KIRO_VIOLET : b.color, side = st.z < HZ ? 1 : -1;   // +1 sits on the north side
-    add(new THREE.CylinderGeometry(0.27, 0.29, 0.36, 28), soft(c, 0.45), st.x, 0.18, st.z);
+    add(new THREE.CylinderGeometry(0.27, 0.29, 0.36, 36), new THREE.MeshPhysicalMaterial({ color: pastel(c, 0.4), roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.4 }), st.x, 0.18, st.z);
     const cushion = add(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), soft(c, 0.2), st.x, 0.36, st.z); cushion.scale.y = 0.28;
     add(new THREE.TorusGeometry(0.28, 0.012, 6, 40), cream, st.x, 0.36, st.z).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.285, 0.014, 8, 48), brass, st.x, 0.02, st.z).rotation.x = Math.PI / 2;
     const mz = HZ - side * 0.52, mx = st.x + 0.18;
     add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 20), soft(c, 0.1), mx, TOP + 0.075, mz);
     add(new THREE.CylinderGeometry(0.04, 0.04, 0.005, 20), mat(0x5a3a26, 0.3), mx, TOP + 0.12, mz);
@@ -1821,13 +1866,77 @@ function meetingRoom(world, requirements, fx) {
       let t = r.title || ''; while (t.length > 3 && g.measureText(`${t}…`).width > 500) t = t.slice(0, -1);
       g.fillText(t.length < (r.title || '').length ? `${t}…` : t, x + 120, y);
     });
-  }), roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.12 }), HX, 2.0, HALL.z[0] + 0.03);
+  }), roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.12 }), HX, 2.0, HALL.z[0] + 0.075);
   board.material.emissiveMap = board.material.map;
-  add(new THREE.BoxGeometry(3.7, 2.1, 0.03), darkWood, HX, 2.0, HALL.z[0] + 0.012);
-  for (let i = 0; i < 11; i++) {
-    const f = add(new THREE.ConeGeometry(0.07, 0.16, 3), soft(CREW[i % CREW.length].color, 0.35), HX - 2.0 + i * 0.4, 3.3, HALL.z[0] + 0.06);
-    f.rotation.z = Math.PI; f.rotation.y = Math.PI / 6;
+  add(new THREE.BoxGeometry(3.72, 2.12, 0.03), brass, HX, 2.0, HALL.z[0] + 0.058);
+
+  // premium finish: a herringbone oak floor, fluted oak slats across the whole back wall, a soft
+  // greige damask above the panelling elsewhere, and framed pictures with brass picture lights
+  // wide oak planks with staggered joints (a seamless tile: every row wraps round the edge)
+  const herring = canvasTex(1024, 1024, (g, w, h) => {
+    const tones = ['#d2ab7e', '#c9a174', '#d8b488', '#c69d70', '#cfa77a', '#d5b085'];
+    g.fillStyle = '#cda57a'; g.fillRect(0, 0, w, h);
+    const rowH = 64;
+    for (let y = 0; y < h; y += rowH) {
+      let x = -Math.floor(Math.random() * 300);
+      while (x < w) {
+        const len = 220 + Math.floor(Math.random() * 260);
+        g.fillStyle = tones[Math.floor(Math.random() * tones.length)];
+        g.fillRect(x, y, len, rowH);
+        if (x + len > w) { g.fillRect(x - w, y, len, rowH); }   // wrap so the tile repeats seamlessly
+        // a little grain along the plank
+        g.strokeStyle = 'rgba(120,80,45,0.08)'; g.lineWidth = 1;
+        for (let k = 0; k < 4; k++) { const gy = y + 8 + k * 14 + Math.random() * 6; g.beginPath(); g.moveTo(x, gy); g.bezierCurveTo(x + len * 0.3, gy + 3, x + len * 0.6, gy - 3, x + len, gy); g.stroke(); }
+        g.fillStyle = 'rgba(90,60,35,0.22)'; g.fillRect(x + len - 1, y, 2, rowH);
+        x += len;
+      }
+      g.fillStyle = 'rgba(90,60,35,0.18)'; g.fillRect(0, y, w, 1.5);
+    }
+  }, true);
+  herring.repeat.set(3.2, 1.9);
+  const floorMat = new THREE.MeshStandardMaterial({ map: herring, roughness: 0.45 });
+  for (const [x0, x1, z0, z1] of [[HALL.x[0], HALL.x[1], HALL.z[0], HALL.z[1]], [MEET.x[0], MEET.x[1], HALL.z[1], CREW_Z[1]]]) {
+    const f = add(new THREE.PlaneGeometry(x1 - x0, z1 - z0), floorMat, (x0 + x1) / 2, 0.003, (z0 + z1) / 2); f.rotation.x = -Math.PI / 2;
+    if (z1 - z0 < 3) { f.material = floorMat.clone(); f.material.map = herring.clone(); f.material.map.repeat.set(1.3, 0.6); f.material.map.needsUpdate = true; }
   }
+  // fluted oak: one instanced slat repeated across the back wall above the skirting
+  const slatGeo = new THREE.BoxGeometry(0.06, 3.6, 0.035), slats = Math.floor((HALL.x[1] - HALL.x[0] - 0.1) / 0.085);
+  const flutes = new THREE.InstancedMesh(slatGeo, mat(0xb88a5c, 0.5), slats);
+  const dm = new THREE.Object3D();
+  for (let i = 0; i < slats; i++) { dm.position.set(HALL.x[0] + 0.08 + i * 0.085, 1.98, HALL.z[0] + 0.02); dm.updateMatrix(); flutes.setMatrixAt(i, dm.matrix); }
+  M.add(flutes);
+  const damask = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#e7ddd0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    for (const [cx0, cy0] of [[64, 64], [192, 192]]) {
+      g.beginPath();
+      for (let k = 0; k <= 48; k++) { const a = (k / 48) * Math.PI * 2, r = 34 + 12 * Math.cos(a * 4); g.lineTo(cx0 + Math.cos(a) * r * 0.7, cy0 + Math.sin(a) * r); }
+      g.fill();
+      g.fillStyle = 'rgba(201,164,92,0.18)'; g.beginPath(); g.arc(cx0, cy0, 8, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)';
+    }
+  }, true);
+  const skin = (x0, z0, x1, z1, nx, nz) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), t = damask.clone(); t.needsUpdate = true; t.repeat.set(len / 0.9, 3.1);
+    const p = add(new THREE.PlaneGeometry(len, 2.7), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), (x0 + x1) / 2 + nx * 0.012, 1.07 + 1.35, (z0 + z1) / 2 + nz * 0.012);
+    p.rotation.y = Math.atan2(nx, nz);
+  };
+  skin(HALL.x[1], HALL.z[0], HALL.x[1], HALL.z[1], -1, 0);
+  skin(MEET.x[1], HALL.z[1], HALL.x[1], HALL.z[1], 0, -1);
+  skin(MEET.x[1], HALL.z[1], MEET.x[1], CREW_Z[1], -1, 0);
+  skin(HALL.x[0], HALL.z[0], HALL.x[0], CREW_Z[1], 1, 0);
+  skin(MEET.x[0], CREW_Z[1], MEET.cx - 0.66, CREW_Z[1], 0, -1);
+  skin(MEET.cx + 0.66, CREW_Z[1], MEET.x[1], CREW_Z[1], 0, -1);
+  // two framed pictures on the front wall of the hall, each under a brass picture light
+  Promise.all(['crew-photo.jpg', 'p3-mansion.jpg'].map((f) => texLoader.loadAsync(`./assets/paintings/${f}`).catch(() => null))).then(([photo, house]) => {
+    [[HX + 1.0, photo], [HX + 3.9, house]].forEach(([x, tex]) => {
+      if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+      const art = add(new THREE.PlaneGeometry(1.1, 0.78), new THREE.MeshStandardMaterial({ map: tex || throwTex(KIRO_VIOLET), roughness: 0.6 }), x, 2.05, HALL.z[1] - 0.035);
+      art.rotation.y = Math.PI;
+      add(new THREE.BoxGeometry(1.2, 0.88, 0.03), brass, x, 2.05, HALL.z[1] - 0.02);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 12), brass, x, 2.58, HALL.z[1] - 0.1).rotation.z = Math.PI / 2;
+      add(new THREE.BoxGeometry(0.46, 0.012, 0.03), new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffe0b0, emissiveIntensity: 2 }), x, 2.56, HALL.z[1] - 0.1);
+    });
+  });
 
   // wall sconces: brass plate and arm, a frosted glass shade, a warm glow; on the back and front walls
   const glass = new THREE.MeshStandardMaterial({ color: 0xfff6e8, emissive: 0xffd9a0, emissiveIntensity: 1.1, roughness: 0.3, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
@@ -1839,82 +1948,143 @@ function meetingRoom(world, requirements, fx) {
     add(new THREE.SphereGeometry(0.03, 10, 8), glass, 0, 2.15, 0.17, S);
     if (lit) { const l = new THREE.PointLight(0xffd29a, 1.4, 4.5, 2); l.position.set(x + nx * 0.2, STORY + 2.1, z + nz * 0.2); world.add(l); }
   };
-  [HX - 3.6, HX + 3.6].forEach((x) => sconce(x, HALL.z[0], 0, 1, true));
+  [HX - 3.6, HX + 3.6].forEach((x) => sconce(x, HALL.z[0] + 0.04, 0, 1, true));
   [HX - 0.4, HX + 3.6].forEach((x) => sconce(x, HALL.z[1], 0, -1));
   sconce(HALL.x[0], HZ, 1, 0);
 
-  // two flower pendants over the table: a thin cord and a shade of layered pastel petals round a warm bulb
-  const petalCols = [0xf7c6d9, 0xd9c6f5, 0xfbeee2];
-  for (const dx of [-1.6, 1.6]) {
-    const P = new THREE.Group(); P.position.set(HX + dx, 3.0, HZ); M.add(P);
-    add(new THREE.CylinderGeometry(0.006, 0.006, 0.8, 6), mat(0x3a2c22, 0.5), 0, 0.4, 0, P);
-    add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), brass, 0, 0.79, 0, P);
-    add(new THREE.CylinderGeometry(0.025, 0.03, 0.06, 12), brass, 0, -0.01, 0, P);
-    [[0.11, -0.04, 8, 0.65], [0.17, -0.11, 10, 0.95], [0.22, -0.2, 12, 1.2]].forEach(([r, y, n, tilt], ring) => {
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + ring * 0.3;
-        const petal = add(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshStandardMaterial({ color: petalCols[ring], roughness: 0.6, side: THREE.DoubleSide, emissive: petalCols[ring], emissiveIntensity: 0.25 }), Math.cos(a) * r, y, Math.sin(a) * r, P);
-        petal.scale.set(0.06, 0.012, 0.11);
-        petal.rotation.set(0, -a + Math.PI / 2, 0); petal.rotateX(tilt);
-      }
+  // the ring chandelier from SAPi (Blender: an oak ring wound with greenery and trailing shoots, an
+  // opal LED band), stretched into an oval along the table; its cables reach the ceiling
+  const ring = new THREE.Group(); ring.position.set(HX, 3.8 - 1.62, HZ); ring.scale.set(1.9, 1, 0.85); M.add(ring);
+  propModel('ring-chandelier.glb').then((src) => {
+    const m = src.clone(true);
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      if (/Led/.test(o.material.name)) { o.scale.y *= 2; o.material.toneMapped = false; o.material.color.set('#fff6e5'); o.material.emissive.set('#fff1d6'); o.material.emissiveIntensity = 2.5; }
     });
-    add(new THREE.SphereGeometry(0.06, 14, 10), new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: 2.2 }), 0, -0.12, 0, P);
-    const l = new THREE.PointLight(0xffe0b8, 9, 14, 1.2); l.position.set(HX + dx, STORY + 2.85, HZ); world.add(l);   // as bright as the Crew rooms
-  }
+    ring.add(m);
+  }).catch(() => {});
+  for (const dx of [-1.6, 1.6]) { const l = new THREE.PointLight(0xffe0b8, 9, 14, 1.2); l.position.set(HX + dx, STORY + 2.0, HZ); world.add(l); }
 
   { const l = new THREE.PointLight(0xffe0b8, 7, 12, 1.2); l.position.set(HALL.x[1] - 1.6, STORY + 3.2, HZ); world.add(l); }
   { const l = new THREE.PointLight(0xffe0b8, 6, 10, 1.2); l.position.set(MEET.cx, STORY + 3.2, -12.8); world.add(l); }
 
   // straight LED lines where the walls meet the ceiling and the floor, round the hall and the entrance
-  const led = new THREE.MeshStandardMaterial({ color: 0xfff3e0, emissive: 0xffdcb0, emissiveIntensity: 1.6 });
-  const Tk = 0.018, IN = 0.03;
-  const run = (xa, za, xb, zb, y) => {
+  const led = new THREE.MeshStandardMaterial({ color: 0xfff3e0, emissive: 0xffdcb0, emissiveIntensity: 3, toneMapped: false });
+  const wash = new THREE.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,214,160,0.75)'); gr.addColorStop(0.35, 'rgba(255,214,160,0.25)'); gr.addColorStop(1, 'rgba(255,214,160,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const Tk = 0.03, IN = 0.03;
+  const run = (xa, za, xb, zb, y, n = null) => {
     const len = Math.hypot(xb - xa, zb - za);
     add(xa === xb ? new THREE.BoxGeometry(Tk, Tk, len) : new THREE.BoxGeometry(len, Tk, Tk), led, (xa + xb) / 2, y, (za + zb) / 2);
+    if (y > 1) {   // the cove light washes down the wall from the ceiling
+      const nx = n ? n[0] : xa === xb ? (xa < HX ? 1 : -1) : 0, nz = n ? n[1] : xa === xb ? 0 : (za < HZ ? 1 : -1);
+      const p = add(new THREE.PlaneGeometry(len, 0.9), wash, (xa + xb) / 2 + nx * 0.02, y - 0.45, (za + zb) / 2 + nz * 0.02);
+      p.rotation.y = Math.atan2(nx, nz);
+    }
   };
   const [ex0, ex1] = MEET.x, ez1 = CREW_Z[1], [hx0, hx1] = HALL.x, [hz0, hz1] = HALL.z;
   for (const y of [3.8 - 0.06, 0.13]) {
     run(hx0, hz0 + IN, hx1, hz0 + IN, y);                       // hall, back wall
     run(hx1 - IN, hz0, hx1 - IN, hz1, y);                       // hall, east wall
     run(ex1, hz1 - IN, hx1, hz1 - IN, y);                       // hall, front wall east of the entrance
-    run(ex1 - IN, hz1, ex1 - IN, ez1, y);                       // entrance, east wall
+    run(ex1 - IN, hz1, ex1 - IN, ez1, y, [-1, 0]);              // entrance, east wall (faces west)
     run(hx0 + IN, hz0, hx0 + IN, ez1, y);                       // west wall, hall and entrance
     if (y > 1) run(ex0, ez1 - IN, ex1, ez1 - IN, y);            // entrance front wall, ceiling line
     else { run(ex0, ez1 - IN, MEET.cx - 0.65, ez1 - IN, y); run(MEET.cx + 0.65, ez1 - IN, ex1, ez1 - IN, y); }
   }
 
-  // the café corner along the east wall: counter, espresso machine, grinder, syrups, mugs, a cake stand, the menu
-  const C = new THREE.Group(); C.position.set(hx1 - 0.32, 0, HZ); C.rotation.y = -Math.PI / 2; M.add(C);
-  const BW = 2.0;
-  add(rbox(BW, 0.88, 0.58, 0.03), soft(0x6fa38a, 0.35), 0, 0.44, 0, C);
-  add(rbox(BW + 0.04, 0.05, 0.62, 0.015), mat(0xf1ece4, 0.25), 0, 0.905, 0, C);
-  add(rbox(0.36, 0.34, 0.3, 0.04), new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.8, roughness: 0.3 }), -0.55, 1.1, -0.06, C);
-  add(new THREE.CylinderGeometry(0.035, 0.03, 0.06, 14), cream, -0.55, 0.96, 0.12, C);
-  add(new THREE.CylinderGeometry(0.06, 0.07, 0.22, 16), mat(0x2b2b2b, 0.5), -0.15, 1.04, -0.08, C);
-  add(new THREE.CylinderGeometry(0.08, 0.05, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, transparent: true, opacity: 0.85, roughness: 0.2 }), -0.15, 1.21, -0.08, C);
-  [0xc98a4b, 0xe2445c, 0x8fbf5a, 0xc9a8f0].forEach((col, i) => {
-    add(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 12), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.8, roughness: 0.15 }), 0.15 + i * 0.06, 1.03, -0.15, C);
-    add(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), mat(0x2b2b2b, 0.5), 0.15 + i * 0.06, 1.16, -0.15, C);
+  // the café corner along the east wall: green lacquer cabinets with brass pulls, a veined marble top
+  // and splashback, walnut open shelves on brass brackets, a twin-group espresso machine, a grinder,
+  // jars of beans, the bots' cups, syrups on a brass tray, a cake under a cloche, two opal globe pendants
+  const C = new THREE.Group(); C.position.set(HALL.x[1] - 0.33, 0, HZ); C.rotation.y = -Math.PI / 2; M.add(C);
+  const BW = 2.6;
+  const marble = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#f4f1ec'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 9; k++) {
+      g.strokeStyle = `rgba(120,120,130,${0.12 + Math.random() * 0.18})`; g.lineWidth = 0.6 + Math.random() * 1.8; g.beginPath();
+      let x = Math.random() * w, y = 0; g.moveTo(x, y);
+      while (y < h) { x += (Math.random() - 0.45) * 40; y += 12 + Math.random() * 20; g.lineTo(x, y); }
+      g.stroke();
+    }
   });
-  for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), soft(CREW[i % CREW.length].color, 0.2), 0.55, 0.98 + i * 0.1, 0.1, C);
-  add(new THREE.CylinderGeometry(0.15, 0.15, 0.01, 24), cream, 0.8, 0.94, 0.08, C);
-  const dome = add(new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.05, depthWrite: false }), 0.8, 0.945, 0.08, C);
-  void dome;
-  add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 20), mat(0xf7a8c4, 0.6), 0.8, 0.98, 0.08, C);
-  add(new THREE.PlaneGeometry(1.3, 0.76), new THREE.MeshStandardMaterial({ map: canvasTex(600, 350, (g, w, h) => {
-    g.fillStyle = '#2f3b36'; g.fillRect(0, 0, w, h);
+  const marbleMat = new THREE.MeshStandardMaterial({ map: marble, roughness: 0.12, metalness: 0.0 });
+  const lacquer = new THREE.MeshStandardMaterial({ color: 0x2f4a3e, roughness: 0.22, metalness: 0.05 });
+  add(rbox(BW, 0.84, 0.6, 0.02), lacquer, 0, 0.44, 0, C);
+  add(rbox(BW - 0.04, 0.08, 0.56, 0.01), mat(0x22362d, 0.4), 0, 0.04, 0.0, C);
+  for (let i = 0; i < 4; i++) {
+    const dx = -BW / 2 + BW / 8 + i * (BW / 4);
+    add(rbox(BW / 4 - 0.06, 0.62, 0.012, 0.01), mat(0x35554a, 0.25), dx, 0.47, 0.303, C);
+    add(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 10), brass, dx + (i % 2 ? -0.22 : 0.22), 0.55, 0.325, C);
+  }
+  add(rbox(BW + 0.06, 0.045, 0.66, 0.01), marbleMat, 0, 0.885, 0.01, C);
+  const splash = add(new THREE.PlaneGeometry(BW, 0.62), marbleMat, 0, 1.22, -0.295, C); void splash;
+  // walnut shelves on brass brackets
+  for (const y of [1.72, 2.12]) {
+    add(rbox(BW, 0.04, 0.26, 0.01), mat(0x6b4a33, 0.4), 0, y, -0.18, C);
+    for (const dx of [-BW / 2 + 0.2, 0, BW / 2 - 0.2]) add(new THREE.BoxGeometry(0.02, 0.12, 0.2), brass, dx, y - 0.08, -0.2, C);
+  }
+  CREW.forEach((b, i) => {
+    const x = -BW / 2 + 0.25 + i * 0.16;
+    add(new THREE.CylinderGeometry(0.045, 0.038, 0.09, 18), soft(b.key === 'warden' ? KIRO_VIOLET : b.color, 0.15), x, 1.785, -0.18, C);
+  });
+  for (let i = 0; i < 4; i++) {
+    const x = 0.35 + i * 0.22;
+    add(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 18), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0, transparent: true, opacity: 0.35, roughness: 0.05 }), x, 2.24, -0.18, C);
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.12 + (i % 2) * 0.04, 16), mat([0x4a2c1a, 0x6b3e22, 0x3a2416, 0x8a5a3a][i], 0.7), x, 2.2, -0.18, C);
+    add(new THREE.CylinderGeometry(0.062, 0.062, 0.025, 18), brass, x, 2.35, -0.18, C);
+  }
+  // the espresso machine: polished body, two group heads with walnut-handled portafilters, a gauge, a steam wand
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.95, roughness: 0.15 });
+  add(rbox(0.62, 0.42, 0.42, 0.04), chrome, -0.55, 1.12, -0.06, C);
+  add(rbox(0.6, 0.02, 0.4, 0.01), mat(0x2b2b2b, 0.4), -0.55, 1.34, -0.06, C);
+  for (const dx of [-0.15, 0.15]) {
+    add(new THREE.CylinderGeometry(0.045, 0.05, 0.06, 18), chrome, -0.55 + dx, 0.99, 0.12, C);
+    const pf = add(new THREE.CylinderGeometry(0.012, 0.014, 0.16, 10), mat(0x5c3d2a, 0.35), -0.55 + dx, 0.97, 0.22, C); pf.rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.035, 0.03, 0.07, 16), cream, -0.55 + dx, 0.945, 0.14, C);
+  }
+  const gauge = add(new THREE.CircleGeometry(0.04, 24), new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xfff1d6, emissiveIntensity: 0.3 }), -0.55, 1.22, 0.152, C); void gauge;
+  add(new THREE.TorusGeometry(0.042, 0.006, 6, 24), brass, -0.55, 1.22, 0.152, C);
+  add(new THREE.CylinderGeometry(0.006, 0.006, 0.22, 8), chrome, -0.22, 1.0, 0.1, C).rotation.z = 0.25;
+  // the grinder: black body, clear hopper of beans
+  add(rbox(0.16, 0.3, 0.18, 0.03), mat(0x1f1f22, 0.3), 0.0, 1.06, -0.08, C);
+  add(new THREE.CylinderGeometry(0.09, 0.05, 0.16, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.05 }), 0.0, 1.29, -0.08, C);
+  add(new THREE.CylinderGeometry(0.07, 0.045, 0.1, 16), mat(0x4a2c1a, 0.7), 0.0, 1.26, -0.08, C);
+  // syrups on a brass tray, the cake under a cloche
+  add(rbox(0.36, 0.015, 0.14, 0.005), brass, 0.42, 0.915, -0.14, C);
+  [0xc98a4b, 0xe2445c, 0x8fbf5a, 0xc9a8f0].forEach((col, i) => {
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 14), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.8, roughness: 0.1 }), 0.3 + i * 0.08, 1.02, -0.14, C);
+    add(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 8), brass, 0.3 + i * 0.08, 1.145, -0.14, C);
+  });
+  add(new THREE.CylinderGeometry(0.17, 0.17, 0.012, 32), brass, 0.95, 0.92, 0.08, C);
+  add(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 28), mat(0xf7c6d9, 0.6), 0.95, 0.966, 0.08, C);
+  add(new THREE.SphereGeometry(0.16, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.03, depthWrite: false }), 0.95, 0.926, 0.08, C);
+  // the menu, brass-framed
+  add(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: canvasTex(600, 350, (g, w, h) => {
+    g.fillStyle = '#26332d'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#f3efe6'; g.textAlign = 'center'; g.font = '700 46px "Cormorant Garamond", Georgia, serif'; g.fillText('Crew Café', w / 2, 66);
     g.font = '24px Inter, sans-serif';
     [['Spec-presso', '2.0'], ['Kiro latte', '3.5'], ['Steering tea', '2.5'], ['Hot chocolate (guarded)', '3.0']].forEach(([n, pr], i) => {
       g.textAlign = 'left'; g.fillText(n, 50, 130 + i * 50); g.textAlign = 'right'; g.fillText(pr, w - 50, 130 + i * 50);
     });
-  }), roughness: 0.9 }), 0, 1.8, -0.29, C);
-  // two high stools at the counter
-  for (const dx of [-0.5, 0.5]) {
-    add(new THREE.CylinderGeometry(0.2, 0.18, 0.06, 24), soft(0x6fa38a, 0.5), dx, 0.7, 0.62, C);
-    add(new THREE.CylinderGeometry(0.025, 0.03, 0.66, 10), brass, dx, 0.34, 0.62, C);
-    add(new THREE.TorusGeometry(0.15, 0.01, 6, 24), brass, dx, 0.28, 0.62, C).rotation.x = Math.PI / 2;
+  }), roughness: 0.9 }), -0.55, 2.55, -0.28, C);
+  add(new THREE.BoxGeometry(1.16, 0.7, 0.02), brass, -0.55, 2.55, -0.295, C);
+  // two opal globe pendants over the counter
+  for (const dx of [-0.6, 0.6]) {
+    add(new THREE.CylinderGeometry(0.004, 0.004, 1.1, 6), mat(0x2b2b2b, 0.5), dx, 3.25, 0.15, C);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 14), brass, dx, 2.7, 0.15, C);
+    add(new THREE.SphereGeometry(0.12, 24, 18), new THREE.MeshStandardMaterial({ color: 0xfff8ec, emissive: 0xffe6c0, emissiveIntensity: 1.4 }), dx, 2.56, 0.15, C);
   }
+  // two high stools with velvet seats
+  for (const dx of [-0.6, 0.6]) {
+    add(new THREE.CylinderGeometry(0.2, 0.18, 0.07, 28), new THREE.MeshPhysicalMaterial({ color: 0x35554a, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xffffff) }), dx, 0.72, 0.68, C);
+    add(new THREE.CylinderGeometry(0.025, 0.03, 0.68, 12), brass, dx, 0.35, 0.68, C);
+    add(new THREE.TorusGeometry(0.15, 0.01, 8, 28), brass, dx, 0.28, 0.68, C).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.18, 0.2, 0.02, 28), brass, dx, 0.01, 0.68, C);
+  }
+  { const l = new THREE.PointLight(0xffe2b8, 3, 5, 1.6); l.position.set(HALL.x[1] - 0.9, STORY + 2.4, HZ); world.add(l); }
 
   // plants in the corners and by the entrance
   floorPlant(M, hx0 + 0.4, hz0 + 0.4, 0xc9a8f0);
