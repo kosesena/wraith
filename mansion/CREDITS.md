@@ -5,10 +5,10 @@
 | Mansion exterior (`assets/mansion.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan): "Model created with Meshy" |
 | Mutant specter (`assets/specter.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Lantern ghost (`assets/ghost.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
-| Wraith Warden (`assets/bots/warden.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
-| Butler bot (`assets/bots/butler.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
-| Night Watchman bot (`assets/bots/watchman.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
-| Bug Hunter bot (`assets/bots/bughunter.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
+| Wraith Warden (`assets/bots/warden.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
+| Butler bot (`assets/bots/butler.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
+| Night Watchman bot (`assets/bots/watchman.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
+| Bug Hunter bot (`assets/bots/bughunter.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 | Seven oil paintings (`assets/paintings/`, incl. three ghost portraits) | Generated with Meshy text-to-image (nano-banana-pro) | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Marble fireplace (`assets/props/fireplace.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Arm Chair 01, Green Chair 01 | [Poly Haven](https://polyhaven.com/a/ArmChair_01) | Kirill Sannikov | CC0 |
@@ -55,5 +55,5 @@
 | Desert bone heap (`assets/props/boneheap.glb`) | tobiasfunke15 | https://www.meshy.ai/posts/019eb0c4-97fc-7a72-990c-fd8c8d63833c | CC0 |
 
 | Kiro ghost in a witch's hat, the player (`assets/kiro.glb`) | Generated with Meshy (smart topology t2.5 + n1), drawn from Kiro's own ghost icon (kiro.dev) | WRAITH | see Meshy plan licence; Kiro's ghost is Kiro's mark |
-| Scribe bot (`assets/bots/scribe.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
-| Gardener bot (`assets/bots/gardener.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
+| Scribe bot (`assets/bots/scribe.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
+| Gardener bot (`assets/bots/gardener.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
