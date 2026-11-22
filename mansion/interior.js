@@ -8,6 +8,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLightPool } from './lightpool.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
 const STORY = 4.0;
 const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -1473,11 +1474,63 @@ const BOT_EYES = {
   butler: [-0.1, 0.031, 0.79, 0.12], scribe: [-0.06, 0.085, 0.857, 0.095],
   warden: [-0.073, 0.048, 0.88, 0.129], bughunter: [0.017, 0.151, 0.798, 0.154],
 };
+// Closed eyes: over each painted eye a decal that hugs the face, a lid in the skin's own colour with
+// a lashed, downward-curving line drawn on it. The eye is found by casting a ray at it (BOT_EYES, bot
+// space); the skin colour is read from the texture just below it. Built on a copy of the model at
+// the origin, so the decals live in the bot's own space.
+function closedEyes(model, key) {
+  const e = BOT_EYES[key]; if (!e) return null;
+  const root = model.clone(true); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
+  let mesh = null; root.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh || !mesh.material.map || !mesh.material.map.image) return null;
+  const ray = new THREE.Raycaster();
+  const cast = (x, y, z) => {
+    ray.set(new THREE.Vector3(x, y, z + 0.4), new THREE.Vector3(0, 0, -1));
+    const side = mesh.material.side; mesh.material.side = THREE.DoubleSide;
+    const h = ray.intersectObject(mesh, false)[0]; mesh.material.side = side; return h;
+  };
+  // skin colour from the texture a little below the eyes, between them
+  const sk = cast((e[0] + e[1]) / 2, e[2] - 0.075, e[3]);
+  let skin = '#f1ede6';
+  if (sk && sk.uv) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d');
+    const im = mesh.material.map.image; g.drawImage(im, sk.uv.x * im.width, sk.uv.y * im.height, 1, 1, 0, 0, 1, 1);
+    const d = g.getImageData(0, 0, 1, 1).data; skin = `rgb(${d[0]},${d[1]},${d[2]})`;
+  }
+  const W = 128, H = 160, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const grad = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * 0.5);
+  grad.addColorStop(0, skin); grad.addColorStop(0.78, skin); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.save(); g.translate(W / 2, H / 2); g.scale(1, H / W); g.translate(-W / 2, -H / 2);
+  g.beginPath(); g.arc(W / 2, H / 2, W * 0.5, 0, Math.PI * 2); g.fill(); g.restore();
+  // the shut lid: a soft curve dipping in the middle, three lashes beneath it
+  g.strokeStyle = '#2b2430'; g.lineCap = 'round'; g.lineWidth = 9;
+  const arc = (t, r) => [W / 2 - Math.cos(t) * W * 0.3 * r, H * 0.5 + Math.sin(t) * H * 0.13 * r];
+  g.beginPath(); for (let i = 0; i <= 24; i++) { const [x, y] = arc(i / 24 * Math.PI, 1); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  g.lineWidth = 5;
+  for (const t of [0.28, 0.5, 0.72]) { const [x0, y0] = arc(t * Math.PI, 1), [x1, y1] = arc(t * Math.PI, 1.75); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const lidMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.9 });
+  const group = new THREE.Group(); const aim = new THREE.Object3D();
+  for (const ex of [e[0], e[1]]) {
+    const h = cast(ex, e[2], e[3]); if (!h) continue;
+    const n = h.face.normal.clone().transformDirection(mesh.matrixWorld);
+    if (n.z < 0) n.negate();
+    aim.position.copy(h.point); aim.lookAt(h.point.clone().add(n));
+    const geo = new DecalGeometry(mesh, h.point, aim.rotation.clone(), new THREE.Vector3(0.085, 0.115, 0.12));
+    group.add(new THREE.Mesh(geo, lidMat));
+  }
+  group.visible = false;
+  return group.children.length ? group : null;
+}
+
 // a sleep mask (Blender model: padded cups, piping, stitched closed eyes, elastic strap) in the bot's colour
 function sleepMask(key, color) {
   const e = BOT_EYES[key]; if (!e) return null;
   const [xl, xr, y, z] = e;
-  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + (key === 'scribe' ? 0.06 : 0.022));   // the scribe's mask goes over its spectacles g.scale.setScalar((xr - xl) * 2.45); g.visible = false;
+  // the scribe's mask goes over its spectacles
+  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + (key === 'scribe' ? 0.06 : 0.022));
+  g.scale.setScalar((xr - xl) * 2.45); g.visible = false;
   propModel('sleepmask.glb').then((src) => {
     const m = src.clone(true);
     m.traverse((o) => {
@@ -1830,7 +1883,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // room bots live a day: asleep in bed, at the desk while working, or idle in the middle
     // of the room. The state comes from Kiro Crew when connected (setBotState), otherwise from
     // a slow sample rhythm so the house never looks frozen.
-    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0, mask = null, blanketH = 0.5;
+    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0, eyes = null, blanketH = 0.5, fit = 1;
     const zzz = b.patrol ? null : sleepBubbles(bot);
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
@@ -1845,10 +1898,12 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         idle: P(...b.at, 0, b.rotY),
       };
       pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
-      mask = sleepMask(b.key, r.color); if (mask) bot.add(mask);
+      // eyes shut while asleep: swap in a copy of the texture with the eyes painted closed
+      eyes = closedEyes(g.scene, b.key); if (eyes) bot.add(eyes);
       // a knitted throw tucked round its lap (Blender: assets/props/lapblanket.glb, wraps a unit
       // radius from the front); it rises over the bot once it has settled
-      quilt = new THREE.Group(); quilt.scale.set(size.x * 0.5, 0.001, size.z * 0.5); quilt.position.y = 0.02; quilt.visible = false; bot.add(quilt);
+      // it hangs from the chest right down to the floor in front of the chair
+      quilt = new THREE.Group(); quilt.scale.set(size.x * 0.58, 0.001, size.z * 0.62); quilt.position.y = -0.4; quilt.visible = false; bot.add(quilt);
       propModel('lapblanket.glb').then((src) => {
         const m = src.clone(true);
         m.traverse((o) => {
@@ -1859,7 +1914,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         });
         quilt.add(m);
       }).catch(() => {});
-      blanketH = size.y * 0.42;
+      blanketH = size.y * 0.42 + 0.4;
+      fit = Math.min(1, 0.68 / size.x);   // the seat between the arms is ~0.71 m wide
     }
     const sampleState = (t) => {
       const u = (t + b.k * 17) % 96;
@@ -1888,11 +1944,12 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         bot.position.copy(pose.p);
         bot.quaternion.copy(pose.q);
         const asleep = state === 'sleep' && k >= 1;
+        const sit = 1 + (fit - 1) * (state === 'sleep' ? e : 1 - e) * (state === 'sleep' || from.p.distanceTo(b.poses.sleep.p) < 0.01 ? 1 : 0);
         if (asleep) {
           const breath = 1 + Math.sin(t * 1.4 + b.phase) * 0.025;   // slow breathing
-          bot.scale.set(1, breath, 1);
+          bot.scale.set(fit, fit * breath, fit);
         } else {
-          bot.scale.set(1, 1, 1);
+          bot.scale.setScalar(sit);
           bot.position.y += Math.sin(t * 1.3 + b.phase) * 0.06;
           tmpQ.setFromAxisAngle(Z_AXIS, Math.sin(t * 0.9 + b.phase) * 0.04); bot.quaternion.multiply(tmpQ);
         }
@@ -1900,7 +1957,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         cover += ((asleep ? 1 : 0) - cover) * 0.06;
         quilt.visible = cover > 0.02;
         quilt.scale.y = Math.max(0.001, cover * blanketH);
-        if (mask) mask.visible = cover > 0.5;
+        if (eyes) eyes.visible = cover > 0.5;
       }
       const dim = state === 'sleep' ? 0.25 : 1;
       glow.intensity = dim * (b.flicker
@@ -1985,7 +2042,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (b.key === 'warden') { petBed(W, b.x[0] + 1.3, CREW_Z[0] + 1.4, b.color, 0.42); dog(world, b.x[0] + 1.3, CREW_Z[0] + 1.4, 1.2, 0xe9e6ef, 0x8f8aa3, fx); }      // a sleepy grey pup at the sofa
       if (b.key === 'butler') { petBed(W, b.x[0] + 0.6, CREW_Z[0] + 2.55, b.color, 0.3); petCat(world, b.x[0] + 0.6, 0.05, CREW_Z[0] + 2.55, Math.PI / 2, 0x26222a, 'sit', fx); }   // a black cat on the sofa
       if (b.key === 'gardener') { petBed(W, cxr - 0.75, crewCZ + 2.35, b.color, 0.3); petCat(world, cxr - 0.75, 0.05, crewCZ + 2.35, 0.6, 0xf0a052, 'curl', fx); }       // a ginger cat asleep on the pouf
-      if (b.key === 'scribe') budgie(world, b.x[1] - 1.5, 1.25, crewCZ - 2.4, -0.6, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
+      if (b.key === 'scribe') budgie(world, b.x[1] - 0.55, 1.25, CREW_Z[1] - 0.7, -2.2, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
       if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.18, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
       place(W, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
       texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
