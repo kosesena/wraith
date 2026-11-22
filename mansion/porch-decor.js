@@ -127,16 +127,21 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
   const wax = mk(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 10), waxMat);
   const flame = mk(new THREE.SphereGeometry(0.028, 10, 8).scale(1, 1.9, 1), flameMat);
   [wax, flame].forEach((m) => { m.castShadow = false; });
-  const hats = spots.map(([x, z], i) => ({ x, z, y: 2.55 + (i % 3) * 0.22, phase: i * 1.37, spin: (i % 2 ? 1 : -1) * (0.18 + 0.05 * (i % 3)), tilt: 0.12 + 0.05 * (i % 2) }));
+  // each hat drifts on its own slow loop over the garden (a squashed figure-of-eight), well above head height
+  const hats = spots.map(([x, z], i) => ({ x, z, y: 3.4 + (i % 3) * 0.7, phase: i * 1.37, spin: (i % 2 ? 1 : -1) * (0.18 + 0.05 * (i % 3)), tilt: 0.14 + 0.05 * (i % 2),
+    cx: (i % 2 ? 1 : -1) * (5 + (i % 4) * 2.2), cz: z0 + 2 + (i % 4) * 2.6, rx: 4.5 + (i % 3) * 2, rz: 3 + (i % 2) * 2, sp: 0.07 + (i % 4) * 0.018 }));
   // two warm lights shared by all the candles: hats on the left and on the right
-  [-1.9, 1.9].forEach((x, k) => {
-    const l = new THREE.PointLight(0xffa24a, 2.2, 9, 1.6); l.position.set(x, 2.2, (z0 + z1) / 2 + k * 1.1); scene.add(l);
-    yardLamps.push({ l, phase: k * 2.3, base: 2.2, fast: true });
+  const hatLights = [0, 1].map((k) => {
+    const l = new THREE.PointLight(0xffa24a, 2.2, 9, 1.6); scene.add(l);
+    yardLamps.push({ l, phase: k * 2.3, base: 2.2, fast: true }); return l;
   });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), hatSize = new THREE.Vector3(0.72, 0.72, 0.72), v = new THREE.Vector3();
   yardTicks.push((t) => {
     hats.forEach((h, i) => {
-      const y = h.y + Math.sin(t * 0.9 + h.phase) * 0.12;
+      const a = t * h.sp + h.phase;
+      h.x = h.cx + Math.sin(a) * h.rx; h.z = h.cz + Math.sin(a * 2) * h.rz * 0.6;
+      const y = h.y + Math.sin(t * 0.9 + h.phase) * 0.25;
+      if (i < 2) hatLights[i].position.set(h.x, y - 0.6, h.z);
       e.set(Math.sin(t * 0.6 + h.phase) * h.tilt, t * h.spin + h.phase, Math.cos(t * 0.5 + h.phase) * h.tilt * 0.7);
       q.setFromEuler(e);
       m4.compose(v.set(h.x, y, h.z), q, hatSize);
@@ -236,4 +241,33 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
     doorHinge.add(holder);
     if (knob) knob.visible = false;
   }).catch(() => {});
+}
+
+// A shadow on the curtain, made from a real model: the figure is rendered white on clear into a small
+// target, read back, and turned into a soft black cut-out, cropped to its upper body the way a
+// figure standing behind a window would be seen. turn spins the model (0 front, PI/2 profile).
+export function modelShadow(renderer, model, { turn = 0, crop = 0.72, W = 256, H = 384 } = {}) {
+  const scene = new THREE.Scene();
+  const o = model.clone(true); o.rotation.y = turn; scene.add(o);
+  o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const top = box.max.y + size.y * 0.04, bottom = box.max.y - size.y * crop, h = top - bottom, w = h * (W / H);
+  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 100);
+  cam.position.set(c.x, (top + bottom) / 2, box.max.z + 10); cam.lookAt(c.x, (top + bottom) / 2, c.z);
+  scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const rt = new THREE.WebGLRenderTarget(W, H);
+  const prev = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+  const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+  renderer.setRenderTarget(prev); renderer.setClearColor(prevClear, prevAlpha); rt.dispose(); scene.overrideMaterial.dispose();
+  const raw = document.createElement('canvas'); raw.width = W; raw.height = H;
+  const rg = raw.getContext('2d'), img = rg.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const s = ((H - 1 - y) * W + x) * 4, d = (y * W + x) * 4;       // flip: GL rows start at the bottom
+    img.data[d] = 8; img.data[d + 1] = 4; img.data[d + 2] = 6; img.data[d + 3] = px[s] > 20 ? 235 : 0;
+  }
+  rg.putImageData(img, 0, 0);
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const og = out.getContext('2d'); og.filter = 'blur(2.5px)'; og.drawImage(raw, 0, 0);
+  const t = new THREE.CanvasTexture(out); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

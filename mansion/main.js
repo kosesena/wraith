@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { decoratePorch, windowSilhouette } from './porch-decor.js';
+import { decoratePorch, windowSilhouette, modelShadow } from './porch-decor.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -286,6 +286,7 @@ const ghostTex = (() => {
   return t;
 })();
 
+const windowCuts = [];   // the shadows behind the guarded panes; replaced by model shadows once the models load
 const rooms = [];        // { req, slot, center, glass, light, ghost }
 const pickables = [];
 
@@ -314,6 +315,7 @@ function buildRooms(slots, requirements) {
       const cut = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.92, s.h * 0.92), new THREE.MeshBasicMaterial({ map: windowSilhouette(i), transparent: true, depthWrite: false }));
       cut.position.copy(center); cut.position.z += 0.012;
       scene.add(cut);
+      windowCuts.push(cut);
     }
     let ghost = null;
     if (req.verdict === 'haunted') {
@@ -721,6 +723,11 @@ async function buildYard() {
       scene.add(l);
       yardLamps.push({ l, phase: x * 3.1, base: 3.5, fast: true });
     });
+  // shadows behind the guarded windows, rendered from the real figures in this garden
+  Promise.all(['witch', 'bat-skeleton'].map((n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null))).then(([witchM, skelM]) => {
+    const figures = [[reaper, 0], [witchM, Math.PI / 2], [villain, 0.25], [skelM, 0], [scarecrow, 0], [witchM, -0.4], [reaper, -0.6]].filter(([m]) => m);
+    windowCuts.forEach((cut, i) => { const [m, turn] = figures[i % figures.length]; cut.material.map = modelShadow(renderer, m, { turn }); cut.material.needsUpdate = true; });
+  });
   // floating witch hats, a jack-o'-lantern arch over the steps, lanterns and neon skeletons along
   // the path, and a skeleton hand on the front door (porch-decor.js)
   decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, yardZFront: YARD.zFront, yardTicks, yardLamps, obstacles });
