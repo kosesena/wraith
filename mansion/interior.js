@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLightPool } from './lightpool.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { premiumTable, PREMIUM_CHAIRS, PREMIUM_TOP } from './premium-table.js';
 
 const STORY = 4.0;
 const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -51,9 +52,12 @@ const CREW = [
 const MEET = { x: [3.2, 7.8], cx: 5.5 };                         // the entrance
 const HALL = { x: [3.2, 14.6], z: [-20.0, -13.7] };              // the hall
 const HX = (HALL.x[0] + HALL.x[1]) / 2, HZ = (HALL.z[0] + HALL.z[1]) / 2;
+// the bots sit at SAPi's premium team table (premium-table.js), centred in the hall along x: three
+// along the north side, three along the south, two chairs left free
+const seatAt = (i) => ({ x: HX + PREMIUM_CHAIRS[i].x, z: HZ + PREMIUM_CHAIRS[i].z, rotY: PREMIUM_CHAIRS[i].rotY });
 const MEET_SEATS = {
-  gardener: { x: HX - 1.45, z: HZ - 1.15, rotY: 0 }, warden: { x: HX, z: HZ - 1.15, rotY: 0 }, watchman: { x: HX + 1.45, z: HZ - 1.15, rotY: 0 },
-  butler: { x: HX - 1.45, z: HZ + 1.15, rotY: Math.PI }, bughunter: { x: HX, z: HZ + 1.15, rotY: Math.PI }, scribe: { x: HX + 1.45, z: HZ + 1.15, rotY: Math.PI },
+  gardener: seatAt(0), warden: seatAt(1), watchman: seatAt(2),
+  butler: seatAt(5), bughunter: seatAt(6), scribe: seatAt(7),
 };
 
 function buildPlan() {
@@ -1224,7 +1228,7 @@ function createCuller(plan, world, shell) {
   let filed = 0;
   world.traverse((o) => {
     if (!o.isMesh || shell.has(o.material)) return;
-    for (let a = o; a; a = a.parent) if (a.userData.roam) return;   // the bots walk between rooms
+    for (let a = o; a; a = a.parent) if (a.userData.roam || a.userData.noCull) return;   // the bots walk between rooms; floor-level rugs would file into the room below
     box.setFromObject(o); box.getCenter(c); box.getSize(sz);
     if (sz.x > 10 || sz.z > 10) return;          // spans several regions: always drawn
     const i = regionHolding(plan, c);
@@ -1738,74 +1742,56 @@ function sleepBubbles(bot, key) {
 // sconces, flower pendants, LED lines along the walls and a café corner. Built at floor level; placed at STORY.
 function meetingRoom(world, requirements, fx) {
   const M = new THREE.Group(); M.position.y = STORY; world.add(M);
-  const TOP = 0.82;   // SAPi's meeting table top
+  const TOP = PREMIUM_TOP;   // SAPi's premium team table top
   const wood = mat(0xc9a27a, 0.55), darkWood = mat(0x8a6446, 0.6), cream = mat(0xfbf6ee, 0.6), brass = new THREE.MeshStandardMaterial({ color: 0xd6b26a, metalness: 0.7, roughness: 0.35 });
   const add = (geo, m, x, y, z, parent = M) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
 
-  // the table group: built along local z, turned to run east-west in the hall
-  const T = new THREE.Group(); T.position.set(HX, 0, HZ); T.rotation.y = Math.PI / 2; M.add(T);
-  // the terracotta wool rug from SAPi's office: one plain colour, round, here stretched to follow the table
-  const rugTex = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#a5502f'; g.fillRect(0, 0, w, h);
-    const img = g.getImageData(0, 0, w, h), d = img.data;
-    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 12; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-    g.putImageData(img, 0, 0);
-  }, true);
-  rugTex.repeat.set(4, 4);
-  const rug = add(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.95 }), 0, 0.009, 0, T);
-  rug.rotation.x = -Math.PI / 2; rug.scale.set(2.0, 3.55, 1);
-  // SAPi's meeting table (Blender: oak top, dark steel legs), three of them end to end, a little wider
-  propModel('meeting-table.glb').then((src) => {
-    for (const dz of [-1.9, 0, 1.9]) { const t = src.clone(true); t.position.set(0, 0, dz); t.scale.set(1.6, 1, 1); T.add(t); }
-  }).catch(() => {});
-  // food down the middle: donuts, cupcakes, the cake with a little Kiro ghost, cookies, fruit, a teapot
-  const plate = (z) => add(new THREE.CylinderGeometry(0.19, 0.16, 0.015, 32), cream, 0, TOP + 0.033, z, T);
-  plate(-1.75);
-  [[-0.08, 0.04], [0.08, 0.04], [0, -0.08]].forEach(([dx, dz], i) => {
-    add(new THREE.TorusGeometry(0.05, 0.026, 10, 20), mat(0xd9a066, 0.7), dx, TOP + 0.06, -1.75 + dz, T).rotation.x = Math.PI / 2;
-    const icing = add(new THREE.TorusGeometry(0.05, 0.02, 8, 20), mat([0xf7a8c4, 0xc9a8f0, 0xfbf6ee][i], 0.5), dx, TOP + 0.075, -1.75 + dz, T); icing.rotation.x = Math.PI / 2; icing.scale.z = 0.6;
+  // SAPi's premium team table, as it is in the virtual office
+  const table = premiumTable(M, () => propModel('sapi-leather-chair.glb'));
+  table.group.position.set(HX, 0, HZ);
+  fx.premiumLid = table;
+  // food on the oval things-areas at the two ends of the top
+  const plate = (x, z) => add(new THREE.CylinderGeometry(0.17, 0.14, 0.015, 32), cream, x, TOP + 0.01, z);
+  const E = HX + 2.85, W = HX - 2.85;
+  add(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 32), cream, E, TOP + 0.012, HZ);
+  add(new THREE.CylinderGeometry(0.19, 0.19, 0.12, 32), mat(0xfbeee2, 0.7), E, TOP + 0.082, HZ);
+  add(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 32), soft(KIRO_VIOLET, 0.55), E, TOP + 0.192, HZ);
+  add(new THREE.TorusGeometry(0.19, 0.012, 6, 40), mat(0xf7a8c4, 0.5), E, TOP + 0.142, HZ).rotation.x = Math.PI / 2;
+  add(new THREE.CapsuleGeometry(0.035, 0.04, 4, 10), mat(0xffffff, 0.6), E, TOP + 0.287, HZ);
+  plate(E - 0.35, HZ + 0.55);
+  [[-0.07, 0.03], [0.07, 0.03], [0, -0.07]].forEach(([dx, dz], i) => {
+    add(new THREE.TorusGeometry(0.045, 0.024, 10, 20), mat(0xd9a066, 0.7), E - 0.35 + dx, TOP + 0.04, HZ + 0.55 + dz).rotation.x = Math.PI / 2;
+    const icing = add(new THREE.TorusGeometry(0.045, 0.018, 8, 20), mat([0xf7a8c4, 0xc9a8f0, 0xfbf6ee][i], 0.5), E - 0.35 + dx, TOP + 0.054, HZ + 0.55 + dz); icing.rotation.x = Math.PI / 2; icing.scale.z = 0.6;
   });
-  plate(-0.9);
-  CREW.slice(0, 4).forEach((b, i) => {
-    const dx = i % 2 ? 0.07 : -0.07, dz = i < 2 ? -0.07 : 0.07;
-    add(new THREE.CylinderGeometry(0.04, 0.03, 0.05, 14), soft(b.color, 0.4), dx, TOP + 0.065, -0.9 + dz, T);
-    add(new THREE.SphereGeometry(0.045, 14, 10), mat(0xfff3f6, 0.6), dx, TOP + 0.1, -0.9 + dz, T).scale.y = 0.8;
-    add(new THREE.SphereGeometry(0.012, 8, 6), mat(0xe2445c, 0.5), dx, TOP + 0.14, -0.9 + dz, T);
-  });
-  add(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 32), cream, 0, TOP + 0.035, 0, T);
-  add(new THREE.CylinderGeometry(0.19, 0.19, 0.12, 32), mat(0xfbeee2, 0.7), 0, TOP + 0.105, 0, T);
-  add(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 32), soft(KIRO_VIOLET, 0.55), 0, TOP + 0.215, 0, T);
-  add(new THREE.TorusGeometry(0.19, 0.012, 6, 40), mat(0xf7a8c4, 0.5), 0, TOP + 0.165, 0, T).rotation.x = Math.PI / 2;
-  add(new THREE.CapsuleGeometry(0.035, 0.04, 4, 10), mat(0xffffff, 0.6), 0, TOP + 0.31, 0, T);
-  plate(0.9);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    add(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 16), mat(0xc98a4b, 0.8), Math.cos(a) * 0.08, TOP + 0.05 + (i % 2) * 0.012, 0.9 + Math.sin(a) * 0.08, T);
-  }
-  const bowl = add(new THREE.SphereGeometry(0.16, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xfbf6ee, 0.4), 0, TOP + 0.16, 1.75, T);
+  const bowl = add(new THREE.SphereGeometry(0.15, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xfbf6ee, 0.4), E - 0.35, TOP + 0.15, HZ - 0.55);
   bowl.material.side = THREE.DoubleSide;
   [[0, 0, 0xe2445c], [0.07, 0.03, 0xffa040], [-0.06, 0.04, 0x8fbf5a], [0.02, -0.07, 0xffd27a], [-0.03, -0.03, 0xe2445c]].forEach(([dx, dz, col], i) =>
-    add(new THREE.SphereGeometry(0.045, 14, 10), mat(col, 0.5), dx, TOP + 0.1 + (i > 2 ? 0.04 : 0), 1.75 + dz, T));
-  const pot = add(new THREE.SphereGeometry(0.09, 20, 14), soft(KIRO_VIOLET, 0.6), 0.35, TOP + 0.11, 0.45, T); pot.scale.y = 0.85;
-  add(new THREE.CylinderGeometry(0.012, 0.02, 0.12, 8), soft(KIRO_VIOLET, 0.6), 0.45, TOP + 0.12, 0.45, T).rotation.z = -0.9;
+    add(new THREE.SphereGeometry(0.042, 14, 10), mat(col, 0.5), E - 0.35 + dx, TOP + 0.08 + (i > 2 ? 0.04 : 0), HZ - 0.55 + dz));
+  plate(W, HZ);
+  CREW.slice(0, 4).forEach((b, i) => {
+    const dx = i % 2 ? 0.065 : -0.065, dz = i < 2 ? -0.065 : 0.065;
+    add(new THREE.CylinderGeometry(0.038, 0.03, 0.05, 14), soft(b.color, 0.4), W + dx, TOP + 0.043, HZ + dz);
+    add(new THREE.SphereGeometry(0.043, 14, 10), mat(0xfff3f6, 0.6), W + dx, TOP + 0.078, HZ + dz).scale.y = 0.8;
+    add(new THREE.SphereGeometry(0.011, 8, 6), mat(0xe2445c, 0.5), W + dx, TOP + 0.116, HZ + dz);
+  });
+  plate(W + 0.35, HZ + 0.55);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; add(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 16), mat(0xc98a4b, 0.8), W + 0.35 + Math.cos(a) * 0.075, TOP + 0.026 + (i % 2) * 0.012, HZ + 0.55 + Math.sin(a) * 0.075); }
+  const pot = add(new THREE.SphereGeometry(0.09, 20, 14), soft(KIRO_VIOLET, 0.6), W + 0.35, TOP + 0.08, HZ - 0.55); pot.scale.y = 0.85;
+  add(new THREE.CylinderGeometry(0.012, 0.02, 0.12, 8), soft(KIRO_VIOLET, 0.6), W + 0.45, TOP + 0.09, HZ - 0.55).rotation.z = -0.9;
 
-  // a pouf, a mug, a notebook and a name card for each bot, in its own colour
+  // a mug, a notebook and a name card at each bot's place, in its own colour
   for (const b of CREW) {
     const st = MEET_SEATS[b.key]; if (!st) continue;
     const c = b.key === 'warden' ? KIRO_VIOLET : b.color, side = st.z < HZ ? 1 : -1;   // +1 sits on the north side
-    add(new THREE.CylinderGeometry(0.27, 0.29, 0.36, 36), new THREE.MeshPhysicalMaterial({ color: pastel(c, 0.4), roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.4 }), st.x, 0.18, st.z);
-    const cushion = add(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), soft(c, 0.2), st.x, 0.36, st.z); cushion.scale.y = 0.28;
-    add(new THREE.TorusGeometry(0.28, 0.012, 6, 40), cream, st.x, 0.36, st.z).rotation.x = Math.PI / 2;
-    add(new THREE.TorusGeometry(0.285, 0.014, 8, 48), brass, st.x, 0.02, st.z).rotation.x = Math.PI / 2;
-    const mz = HZ - side * 0.52, mx = st.x + 0.18;
-    add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 20), soft(c, 0.1), mx, TOP + 0.075, mz);
-    add(new THREE.CylinderGeometry(0.04, 0.04, 0.005, 20), mat(0x5a3a26, 0.3), mx, TOP + 0.12, mz);
-    add(new THREE.TorusGeometry(0.025, 0.007, 6, 16), soft(c, 0.1), mx + 0.05, TOP + 0.075, mz);
-    const book = add(rbox(0.22, 0.02, 0.16, 0.008), soft(c, 0.5), st.x - 0.16, TOP + 0.035, HZ - side * 0.5); book.rotation.y = 0.12 * side;
+    const mz = HZ - side * 0.62, mx = st.x + 0.22;
+    add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 20), soft(c, 0.1), mx, TOP + 0.05, mz);
+    add(new THREE.CylinderGeometry(0.04, 0.04, 0.005, 20), mat(0x5a3a26, 0.3), mx, TOP + 0.097, mz);
+    add(new THREE.TorusGeometry(0.025, 0.007, 6, 16), soft(c, 0.1), mx + 0.05, TOP + 0.05, mz);
+    const book = add(rbox(0.22, 0.02, 0.16, 0.008), soft(c, 0.5), st.x - 0.14, TOP + 0.01, HZ - side * 0.62); book.rotation.y = 0.12 * side;
     const card = add(new THREE.PlaneGeometry(0.2, 0.07), new THREE.MeshStandardMaterial({ map: canvasTex(256, 90, (g, w, h) => {
       g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, w, h); g.fillStyle = `#${new THREE.Color(c).getHexString()}`; g.fillRect(0, h - 10, w, 10);
       g.fillStyle = '#3a2c22'; g.font = '600 38px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.name, w / 2, h / 2 - 4);
-    }), roughness: 0.8 }), st.x, TOP + 0.06, HZ - side * 0.66);
+    }), roughness: 0.8 }), st.x, TOP + 0.04, HZ - side * 0.84);
     card.rotation.y = side > 0 ? 0 : Math.PI;
   }
 
@@ -2342,10 +2328,10 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const cxr = (b.room.x[0] + b.room.x[1]) / 2;
     const north = MEET_SEATS[b.key].z < HZ;
     const UP = [V(0, 0, -10.4), V(0, 0, -11.2), V(0, STORY, -20.1), V(2.3, STORY, -19.3), V(2.3, STORY, -11.9), V(2.3, STORY, -10.0), V(MEET.cx, STORY, -10.4), V(MEET.cx, STORY, -12.6),
-      V(5.0, STORY, HZ), V(5.6, STORY, north ? HZ - 1.75 : HZ + 1.75), V(MEET_SEATS[b.key].x, STORY, north ? HZ - 1.75 : HZ + 1.75)];
+      V(4.6, STORY, HZ), V(4.6, STORY, north ? HZ - 2.3 : HZ + 2.3), V(MEET_SEATS[b.key].x, STORY, north ? HZ - 2.3 : HZ + 2.3)];
     const OUT = b.patrol ? [] : [V(cxr, 0, -12.6), V(cxr, 0, -10.6)];
     const ms = MEET_SEATS[b.key];
-    const seatP = new THREE.Vector3(ms.x, STORY + 0.3, ms.z), seatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.05, ms.rotY, 0, 'YXZ'));
+    const seatP = new THREE.Vector3(ms.x, STORY + 0.5, ms.z), seatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.05, ms.rotY, 0, 'YXZ'));
     let route = [], meet = 'away', mlast = null, patrolShift = 0;
     const rp = new THREE.Vector3(), headAt = new THREE.Vector3(), faceQ = new THREE.Quaternion();
     // returns true while the meeting owns this bot this frame
