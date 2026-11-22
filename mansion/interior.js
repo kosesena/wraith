@@ -1298,6 +1298,55 @@ function place(group, props, name, x, y, z, rotY = 0, scale = 1) {
 }
 
 // a gilded frame around an oil painting, hung on a wall (rotY: 0 faces +z, PI/2 faces +x, -PI/2 faces -x)
+// Halloween on the main stair: a garland of warm and violet bulbs swagged along both walls at
+// handrail height, with little glowing ghosts and jack-o'-lanterns hanging from it
+function stairGarland(world) {
+  const c0 = COR_Z[0], run = 8, rise = STORY;
+  const yAt = (z) => THREE.MathUtils.clamp((c0 - z) / run, 0, 1) * rise;
+  const bulbs = [], charms = [];
+  [-1.3, 1.3].forEach((x, side) => {
+    for (let z = c0 - 0.3; z > c0 - run + 0.2; z -= 0.12) {
+      const seg = ((c0 - z) % 1.0) / 1.0;                       // a swag every metre
+      bulbs.push([x, yAt(z) + 1.05 - Math.sin(seg * Math.PI) * 0.18, z, bulbs.length % 3 === 2]);
+    }
+    for (let z = c0 - 0.8, k = 0; z > c0 - run + 0.4; z -= 1.0, k++) charms.push([x, yAt(z) + 0.82, z, (k + side) % 2 === 0]);
+  });
+  const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.6, 0.2).multiplyScalar(2.2), toneMapped: false });
+  const violet = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.65, 0.3, 1.0).multiplyScalar(2.2), toneMapped: false });
+  const bulbGeo = new THREE.SphereGeometry(0.022, 8, 6);
+  const m = new THREE.Matrix4();
+  [false, true].forEach((v) => {
+    const list = bulbs.filter((b) => b[3] === v);
+    const im = new THREE.InstancedMesh(bulbGeo, v ? violet : warm, list.length);
+    list.forEach(([x, y, z], i) => { m.makeTranslation(x, y, z); im.setMatrixAt(i, m); });
+    world.add(im);
+  });
+  // the wire between the bulbs
+  [-1.3, 1.3].forEach((x) => {
+    const pts = bulbs.filter((b) => b[0] === x).map(([bx, by, bz]) => new THREE.Vector3(bx, by + 0.02, bz));
+    world.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.004, 4), new THREE.MeshStandardMaterial({ color: 0x1a1612 })));
+  });
+  // charms: a glowing sheet ghost or a little jack-o'-lantern on a short string
+  const ghostMat = new THREE.MeshStandardMaterial({ color: 0xfff6e8, emissive: 0xfff1d8, emissiveIntensity: 0.9, roughness: 0.6 });
+  const pumpMat = new THREE.MeshStandardMaterial({ color: 0xe8761c, emissive: 0xff8a2a, emissiveIntensity: 1.1, roughness: 0.6 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x120c10 });
+  charms.forEach(([x, y, z, ghost]) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.16, 4), eyeMat); string.position.y = 0.1; g.add(string);
+    if (ghost) {
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), ghostMat); g.add(head);
+      const sheet = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.13, 14, 1, true), ghostMat); sheet.position.y = -0.07; g.add(sheet);
+      [-0.022, 0.022].forEach((ex) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), eyeMat); e.position.set(ex, 0.008, 0.055); g.add(e); });
+    } else {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), pumpMat); p.scale.y = 0.82; g.add(p);
+      [-0.022, 0.022].forEach((ex) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.02, 3), eyeMat); e.position.set(ex, 0.012, 0.053); e.rotation.x = Math.PI / 2; g.add(e); });
+    }
+    world.add(g);
+  });
+  // two warm lights keep the garland from being only dots
+  [c0 - 2.5, c0 - 6].forEach((z) => { const l = new THREE.PointLight(0xffa860, 1.6, 4.5, 1.8); l.position.set(0, yAt(z) + 1.4, z); world.add(l); });
+}
+
 function hang(group, tex, x, y, z, rotY, width = 0.9) {
   if (!tex) return;
   const aspect = tex.image.height / tex.image.width;
@@ -2516,6 +2565,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     }
     place(world, props, 'pumpkins', 2.2, 0, -7.6, -0.6, 0.7);
     const hp = new THREE.PointLight(0xff8a30, 2.5, 4, 1.8); hp.position.set(2.2, 0.5, -7.3); scene.add(hp);
+    stairGarland(world);
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
     // Crew wing: the dashboard on the back wall, a white bookcase of memories, an oak table with glowing memory jars

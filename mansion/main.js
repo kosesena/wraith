@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { decoratePorch, windowSilhouette } from './porch-decor.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -211,6 +212,13 @@ function buildRooms(slots, requirements) {
       light = new THREE.PointLight(style.light, style.lightI, 7, 1.6);
       light.position.copy(center).add(new THREE.Vector3(0, 0, 1.1));
       scene.add(light);
+    }
+    // guarded panes get a Halloween cut-out (a cat, a witch, a spider, bats); haunted panes already
+    // hold their ghost and untested panes are dark
+    if (req.verdict === 'guarded') {
+      const cut = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.92, s.h * 0.92), new THREE.MeshBasicMaterial({ map: windowSilhouette(i), transparent: true, depthWrite: false }));
+      cut.position.copy(center); cut.position.z += 0.012;
+      scene.add(cut);
     }
     let ghost = null;
     if (req.verdict === 'haunted') {
@@ -618,6 +626,9 @@ async function buildYard() {
       scene.add(l);
       yardLamps.push({ l, phase: x * 3.1, base: 3.5, fast: true });
     });
+  // floating witch hats, a jack-o'-lantern arch over the steps, lanterns and neon skeletons along
+  // the path, and a skeleton hand on the front door (porch-decor.js)
+  decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, yardZFront: YARD.zFront, yardTicks, yardLamps, obstacles });
   // figures: a skeleton rocking on the porch with a pumpkin in its lap, a skull and a lantern by the door,
   // a raven watching the gate and a witch's cauldron bubbling among the graves
   const sk = put(skeleton, 3.5, doorZ + 4.9, -0.7, 1.15, 0.7);
