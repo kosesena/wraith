@@ -20,7 +20,7 @@ function clothify(mesh, uniforms, hold = null) {
         uniform vec3 uHold;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float h = clamp((uTop - transformed.y) / (uTop - uBottom), 0.0, 1.0);
-        float w = smoothstep(0.22, 1.0, h) * smoothstep(uHoldR * 0.7, uHoldR * 1.4, distance(transformed, uHold));
+        float w = smoothstep(0.22, 1.0, h) * smoothstep(uHoldR * 0.6, uHoldR * 2.6, distance(transformed, uHold));   // a wide, soft hand-off: a narrow one tore the cloth by the lantern
         float w2 = w * w;
         float A = uHeight;
         float phase = uTime * (2.4 + uSpeed * 3.5) - h * 7.0;
@@ -31,6 +31,13 @@ function clothify(mesh, uniforms, hold = null) {
                               - uSpeed * 0.34 * w2);
         transformed.y += A * (uSpeed * 0.10 * w2 + sin(phase * 1.3) * 0.015 * w);
       `);
+    // the inside of the shell, seen where the hem lifts, is plain cloth: the outer texture stretched
+    // across it read as stripes
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.80, 0.78, 0.82);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.05);`);
   };
   mesh.material.needsUpdate = true;
 }
@@ -132,7 +139,13 @@ export class Walker {
     this.speed = 0;
     this.turn = 0;
     this.ray = new THREE.Raycaster();
+    this.seat = null;      // { x, z, y, facing } while sitting
   }
+
+  // sit on a chair: the ghost settles onto the seat facing the table; any move key stands it up
+  // again where it stood before
+  sit(seat) { this.seat = seat; this.standAt = this.pos.clone(); this.speed = 0; }
+  stand() { if (!this.seat) return; this.pos.copy(this.standAt); this.seat = null; }
 
   place(x, z, floor, yaw) {
     this.pos.set(x, 0, z);
@@ -158,8 +171,16 @@ export class Walker {
     this.yaw -= lx * 0.005;
     this.pitch = THREE.MathUtils.clamp(this.pitch + ly * 0.004, -0.35, 0.9);
 
-    const f = (inp.has('w', 'arrowup') ? 1 : 0) - (inp.has('s', 'arrowdown') ? 1 : 0);
-    const s = (inp.has('d', 'arrowright') ? 1 : 0) - (inp.has('a', 'arrowleft') ? 1 : 0);
+    let f = (inp.has('w', 'arrowup') ? 1 : 0) - (inp.has('s', 'arrowdown') ? 1 : 0);
+    let s = (inp.has('d', 'arrowright') ? 1 : 0) - (inp.has('a', 'arrowleft') ? 1 : 0);
+    if (this.seat) {
+      if (f || s) { this.stand(); f = s = 0; }
+      else {
+        this.pos.x = this.seat.x; this.pos.z = this.seat.z;
+        const dA = Math.atan2(Math.sin(this.seat.facing - this.facing), Math.cos(this.seat.facing - this.facing));
+        this.facing += dA * Math.min(1, dt * 8);
+      }
+    }
     if (f || s) {
       const step = (inp.has('shift') ? 5.5 : 2.8) * dt;
       const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -187,7 +208,9 @@ export class Walker {
     if (fy != null) this.floor += (fy - this.floor) * Math.min(1, dt * 12);
 
     const g = this.ghost;
-    g.group.position.set(this.pos.x, this.floor + this.hover + Math.sin(t * 2.2) * 0.06, this.pos.z);
+    this.lift = this.lift ?? this.hover;
+    this.lift += ((this.seat ? this.seat.y : this.hover) - this.lift) * Math.min(1, dt * 8);   // ease down onto the seat
+    g.group.position.set(this.pos.x, this.floor + this.lift + Math.sin(t * 2.2) * (this.seat ? 0.015 : 0.06), this.pos.z);
     g.group.rotation.y = this.facing + Math.PI;
     g.update(t, this.speed, this.turn);
 

@@ -74,6 +74,8 @@
   body.inside #leaveBtn, body.yard #leaveBtn { display: block; top: 150px; bottom: auto; left: 28px; transform: none; padding: 8px 16px; font-size: 13px; }
   body.inside #hint, body.yard #hint { display: block; left: 50%; transform: translateX(-50%); bottom: 24px; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; pointer-events: none; }
   #hint .doorhint { display: none; color: #ffd2a6; }
+  #hint .sithint, #hint .standhint { display: none; color: #ffd2a6; }
+  body.inside #hint.sit:not(.seated) .sithint, body.inside #hint.seated .standhint { display: inline; }
   body.yard #hint.door .yardonly, body.inside #hint.door .insideonly { display: inline; }
   body.inside #detail { bottom: 72px; }
   #walkIn { all: unset; margin-top: 14px; cursor: pointer; font-size: 13px; color: #ffd2a6; border: 1px solid rgba(255,162,74,0.4); border-radius: 8px; padding: 7px 12px; display: inline-block; }
@@ -117,7 +119,7 @@
   </section>
   <button id="enterBtn" class="hud action" type="button">Enter the mansion</button>
   <button id="leaveBtn" class="hud action" type="button">Leave the mansion</button>
-  <div id="hint" class="hud">Drag to look · WASD or arrows to float · Shift to hurry<span class="doorhint yardonly"> · E to open the door</span><span class="doorhint insideonly"> · E to step outside</span></div>
+  <div id="hint" class="hud">Drag to look · WASD or arrows to float · Shift to hurry<span class="doorhint yardonly"> · E to open the door</span><span class="doorhint insideonly"> · E to step outside</span><span class="sithint"> · E to sit</span><span class="standhint"> · move to stand up</span></div>
   <div id="fade"></div>
   <div id="credit" class="hud">Mansion model created with Meshy · CC BY 4.0</div>
   <div id="loading" class="hud">SUMMONING…</div>

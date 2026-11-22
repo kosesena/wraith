@@ -2299,6 +2299,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   }).catch(() => {});
   // the Kiro Crew bots live in their rooms as ghosts, facing the door, each with its own light;
   // the Night Watchman is out on his rounds in the corridor
+  const seatTakers = [];   // the bots' groups: a chair with a bot on it is taken
   const BOTS = CREW.filter((b) => b.model).map((b, k) => {
     const cx = (b.x[0] + b.x[1]) / 2;
     // soft glows: the rooms are bright now, so a strong coloured light would tint the white bodies
@@ -2321,6 +2322,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     glow.position.set(...lp);
     bot.add(glow);
     bot.userData.roam = true;   // walks between rooms: never culled with one of them
+    seatTakers.push(bot);
     world.add(bot);
     // the way to the Crew room: out of its own room, along the ground corridor, up the stairs, along
     // the gallery and the first-floor corridor, in at the Crew room door, to its pouf
@@ -2677,10 +2679,29 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   }
 
   const atFrontDoor = () => walker.floor < 0.1 && Math.abs(walker.pos.x) < 1.3 && walker.pos.z > -1.3;
+  // Kiro can take any free chair at the meeting table: walk up to it and press E; walk to stand up
+  const TABLE_SEATS = PREMIUM_CHAIRS.map((c) => ({ x: HX + c.x, z: HZ + c.z, y: 0.42, facing: c.rotY + Math.PI }));
+  const freeSeatNear = () => {
+    if (walker.seat || Math.abs(walker.floor - STORY) > 0.1) return null;
+    let best = null, bd = 1.1;
+    for (const st of TABLE_SEATS) {
+      const d = Math.hypot(walker.pos.x - st.x, walker.pos.z - st.z);
+      if (d >= bd) continue;
+      if (seatTakers.some((b) => Math.hypot(b.position.x - st.x, b.position.z - st.z) < 0.45)) continue;
+      best = st; bd = d;
+    }
+    return best;
+  };
+  const toggleSit = () => {
+    if (walker.seat) { walker.stand(); return true; }
+    const st = freeSeatNear();
+    if (st) { walker.sit(st); return true; }
+    return false;
+  };
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, resize, atFrontDoor, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; } };
+  return { scene, camera, update, placeAt, resize, atFrontDoor, toggleSit, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; } };
 }
 
 function makeGhostTex() {

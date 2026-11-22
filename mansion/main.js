@@ -475,7 +475,7 @@ addEventListener('keydown', (e) => {
   if (mode === 'overview' && k === 'escape') home();
   if (mode === 'yard' && k === 'escape') toOverview();
   if (mode === 'yard' && k === 'e' && nearDoor()) openDoorAndEnter();
-  if (mode === 'inside' && k === 'e' && interior.atFrontDoor()) stepOutside();
+  if (mode === 'inside' && k === 'e') { if (interior.atFrontDoor()) stepOutside(); else interior.toggleSit(); }
 });
 $('enterBtn').addEventListener('click', () => toYard());
 $('leaveBtn').addEventListener('click', () => (mode === 'inside' ? stepOutside() : toOverview()));
@@ -830,6 +830,8 @@ renderer.setAnimationLoop(() => {
     const w = interior.walker;
     if (!passing && w.floor < 0.1 && Math.abs(w.pos.x) < 1.2 && w.pos.z > -0.45) walkOutside();
     hint.classList.toggle('door', interior.atFrontDoor());
+    hint.classList.toggle('sit', interior.canSit());
+    hint.classList.toggle('seated', !!interior.walker.seat);
     innerComposer.render();
     return;
   }
