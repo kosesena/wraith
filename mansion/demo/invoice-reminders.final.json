@@ -1,0 +1,452 @@
+{
+  "spec": "invoice-reminders",
+  "generatedAt": "2026-11-22T18:23:08.150Z",
+  "requirements": [
+    {
+      "id": "1.1",
+      "title": "WHEN an open invoice is exactly 7 days overdue on a weekday, THE SYSTEM SHALL include it in a first-reminder (friendly) email to the client.",
+      "verdict": "guarded",
+      "tests": [
+        "Boundaries and calendar rollover leap day: Thu 2024-03-07 with due 2024-02-29 is 7 days overdue [R1.1]",
+        "Boundaries and calendar rollover year rollover: Tue 2025-01-07 with due 2024-12-31 is 7 days overdue [R1.1]",
+        "Hunted survivors a lone 7-day invoice yields stage \"first\" exactly [R1.1]",
+        "Properties P1: a lone open invoice on Tue-Fri is planned exactly at 7/21/45 days with the matching kind [R1.1, R2.1, R3.1]",
+        "Requirement 1: first reminder 7 days overdue on Friday 2025-03-07 (due 2025-02-28) is a first-stage email [R1.1]",
+        "Requirement 1: first reminder 7 days overdue on a Tuesday gives a first-stage email with no cc [R1.1, R1.3]"
+      ],
+      "mutants": {
+        "total": 90,
+        "killed": 90
+      },
+      "survivors": []
+    },
+    {
+      "id": "1.2",
+      "title": "WHEN an open invoice is 6 or fewer days overdue, or not yet due, THE SYSTEM SHALL NOT include it in any email or call.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P2: a lone open invoice on Tue-Fri outside {7, 21, 45} days gives an empty plan [R1.2, R2.3]",
+        "Requirement 1: first reminder 6 days overdue (due 2025-03-05) yields nothing [R1.2]",
+        "Requirement 1: first reminder 8 days overdue (due 2025-03-03) yields nothing on a Tuesday [R1.2, R2.3]",
+        "Requirement 1: first reminder due today (0 days) and due tomorrow (not yet due) yield nothing [R1.2]"
+      ],
+      "mutants": {
+        "total": 64,
+        "killed": 64
+      },
+      "survivors": []
+    },
+    {
+      "id": "1.3",
+      "title": "THE SYSTEM SHALL NOT copy the account manager on an email that contains only first-reminder invoices.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P3: cc is empty iff stage is first, otherwise holds the manager of a second-stage invoice [R1.3, R2.2]",
+        "Requirement 1: first reminder 7 days overdue on a Tuesday gives a first-stage email with no cc [R1.1, R1.3]",
+        "Requirement 1: first reminder a first-stage email never copies the account manager, even with several invoices [R1.3]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "2.1",
+      "title": "WHEN an open invoice is exactly 21 days overdue on a weekday, THE SYSTEM SHALL include it in a second-reminder (firm) email to the client.",
+      "verdict": "guarded",
+      "tests": [
+        "Boundaries and calendar rollover non-leap February: Tue 2025-03-11 with due 2025-02-18 is 21 days overdue [R2.1]",
+        "Boundaries and calendar rollover year rollover: Tue 2025-01-07 with due 2024-12-17 is 21 days overdue [R2.1]",
+        "Properties P1: a lone open invoice on Tue-Fri is planned exactly at 7/21/45 days with the matching kind [R1.1, R2.1, R3.1]",
+        "Requirement 2: second reminder 21 days overdue on a Tuesday gives a second-stage email [R2.1]"
+      ],
+      "mutants": {
+        "total": 89,
+        "killed": 89
+      },
+      "survivors": []
+    },
+    {
+      "id": "2.2",
+      "title": "WHEN an email contains a second-reminder invoice, THE SYSTEM SHALL copy the account manager of that invoice on the email.",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors cc addresses are ascending for every input order [R2.2, R7.4]",
+        "Properties P3: cc is empty iff stage is first, otherwise holds the manager of a second-stage invoice [R1.3, R2.2]",
+        "Requirement 2: second reminder second-stage email copies the account manager of that invoice [R2.2]",
+        "Requirement 5: one email per client cc holds only managers of second-stage invoices, de-duplicated and sorted [R5.3, R2.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "2.3",
+      "title": "WHEN an open invoice is 8 to 20 days or 22 to 44 days overdue on a weekday and is not within a catch-up (Requirement 6), THE SYSTEM SHALL NOT include it in any email or call.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P2: a lone open invoice on Tue-Fri outside {7, 21, 45} days gives an empty plan [R1.2, R2.3]",
+        "Requirement 1: first reminder 8 days overdue (due 2025-03-03) yields nothing on a Tuesday [R1.2, R2.3]",
+        "Requirement 2: second reminder 20 and 22 days overdue yield nothing on a Tuesday [R2.3]",
+        "Requirement 2: second reminder 8, 14, 30 and 44 days overdue yield nothing on a Tuesday [R2.3]"
+      ],
+      "mutants": {
+        "total": 64,
+        "killed": 64
+      },
+      "survivors": []
+    },
+    {
+      "id": "3.1",
+      "title": "WHEN an open invoice is exactly 45 days overdue on a weekday, THE SYSTEM SHALL add a call flag for that invoice.",
+      "verdict": "guarded",
+      "tests": [
+        "Boundaries and calendar rollover leap day: Thu 2024-03-07 with due 2024-01-22 is 45 days overdue across Feb 29 [R3.1]",
+        "Boundaries and calendar rollover year rollover: Tue 2025-01-07 with due 2024-11-23 is 45 days overdue [R3.1]",
+        "Properties P1: a lone open invoice on Tue-Fri is planned exactly at 7/21/45 days with the matching kind [R1.1, R2.1, R3.1]",
+        "Requirement 3: phone call at 45 days 44 days overdue (due 2025-01-26) yields nothing [R3.1, R3.3]",
+        "Requirement 3: phone call at 45 days 45 days overdue on a Tuesday gives a call and no email [R3.1, R3.2]",
+        "Requirement 5: one email per client a client with a 45-day and a 7-day invoice gets a call for the first and an email for the second [R5.4, R3.1]",
+        "Requirement 6: weekends Monday catch-up: call reached Saturday (47) and Sunday (46) is flagged with real days overdue [R6.2, R3.1]"
+      ],
+      "mutants": {
+        "total": 91,
+        "killed": 91
+      },
+      "survivors": []
+    },
+    {
+      "id": "3.2",
+      "title": "WHEN an open invoice is 45 or more days overdue, THE SYSTEM SHALL NOT include it in any email.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P4: no invoice aged 45+ is in an email; calls only for 45 (Monday catch-up 46, 47) [R3.2, R3.3]",
+        "Requirement 3: phone call at 45 days 45 days overdue on a Tuesday gives a call and no email [R3.1, R3.2]",
+        "Requirement 3: phone call at 45 days 46 days overdue (due 2025-01-24) yields no call and no email [R3.2, R3.3]",
+        "Requirement 3: phone call at 45 days a 45-day invoice is not in the email of a client whose other invoice is 21 days late [R3.2]",
+        "Requirement 3: phone call at 45 days invoices 60, 90 and 365 days overdue never appear anywhere [R3.2, R3.3]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "3.3",
+      "title": "WHEN an open invoice is 45 or more days overdue and is not at its 45-day trigger, THE SYSTEM SHALL NOT add a call flag for it (the call is flagged once).",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P4: no invoice aged 45+ is in an email; calls only for 45 (Monday catch-up 46, 47) [R3.2, R3.3]",
+        "Requirement 3: phone call at 45 days 44 days overdue (due 2025-01-26) yields nothing [R3.1, R3.3]",
+        "Requirement 3: phone call at 45 days 46 days overdue (due 2025-01-24) yields no call and no email [R3.2, R3.3]",
+        "Requirement 3: phone call at 45 days invoices 60, 90 and 365 days overdue never appear anywhere [R3.2, R3.3]",
+        "Requirement 3: phone call at 45 days on the next Monday a 45-day Tuesday call is not flagged again [R3.3, R6.4]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "4.1",
+      "title": "IF an invoice has status `paid`, THEN THE SYSTEM SHALL NOT include it in any email or call, at any days overdue.",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors a status that is neither paid nor disputed nor open is not reminded [R4.1, R4.2]",
+        "Properties P5: setting any invoice to paid or disputed removes it and leaves the rest unchanged [R4.1, R4.2, R4.3]",
+        "Requirement 4: paid and disputed paid and disputed invoices on a Monday catch-up are ignored [R4.1, R4.2, R6.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "4.2",
+      "title": "IF an invoice has status `disputed`, THEN THE SYSTEM SHALL NOT include it in any email or call, at any days overdue.",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors a status that is neither paid nor disputed nor open is not reminded [R4.1, R4.2]",
+        "Properties P5: setting any invoice to paid or disputed removes it and leaves the rest unchanged [R4.1, R4.2, R4.3]",
+        "Requirement 4: paid and disputed paid and disputed invoices on a Monday catch-up are ignored [R4.1, R4.2, R6.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "4.3",
+      "title": "WHEN a client has both a disputed or paid invoice and an eligible open invoice, THE SYSTEM SHALL still remind about the eligible one and SHALL NOT mention the other.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P5: setting any invoice to paid or disputed removes it and leaves the rest unchanged [R4.1, R4.2, R4.3]",
+        "Requirement 4: paid and disputed a disputed invoice next to an eligible one is not mentioned; the eligible one is [R4.3]",
+        "Requirement 4: paid and disputed a disputed second-stage invoice does not make the email second-stage or add cc [R4.3, R5.3]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "5.1",
+      "title": "THE SYSTEM SHALL produce at most one email per client per run.",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors the recipient comes from the lowest invoice id regardless of input order [R5.1]",
+        "Properties P6: at most one email per client, and email invoice ids equal the reference eligible set [R5.1, R5.2, R5.3]",
+        "Requirement 5: one email per client 7-day and 21-day invoices of one client give one second-stage email with the manager copied [R5.1, R5.3]",
+        "Requirement 5: one email per client different clients get separate emails ordered by client id [R5.1, R7.4]",
+        "Requirement 5: one email per client two invoices of one client at 7 days produce one email listing both [R5.1, R5.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "5.2",
+      "title": "WHEN a client has several invoices due a reminder on the same run, THE SYSTEM SHALL combine them in one email listing every such invoice.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P6: at most one email per client, and email invoice ids equal the reference eligible set [R5.1, R5.2, R5.3]",
+        "Requirement 5: one email per client differing clientEmail values use the email of the lowest invoice id [R5.2]",
+        "Requirement 5: one email per client two invoices of one client at 7 days produce one email listing both [R5.1, R5.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "5.3",
+      "title": "WHEN the combined invoices are at different stages, THE SYSTEM SHALL use the firmest stage for the email and SHALL copy the account manager if any invoice is second-stage.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P6: at most one email per client, and email invoice ids equal the reference eligible set [R5.1, R5.2, R5.3]",
+        "Requirement 4: paid and disputed a disputed second-stage invoice does not make the email second-stage or add cc [R4.3, R5.3]",
+        "Requirement 5: one email per client 7-day and 21-day invoices of one client give one second-stage email with the manager copied [R5.1, R5.3]",
+        "Requirement 5: one email per client cc holds only managers of second-stage invoices, de-duplicated and sorted [R5.3, R2.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "5.4",
+      "title": "WHEN a client has an invoice due a call flag and another due an email, THE SYSTEM SHALL emit the email for the one and the call flag for the other.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P7: a client with an eligible call invoice and an eligible email invoice gets both [R5.4]",
+        "Requirement 5: one email per client a client with a 45-day and a 7-day invoice gets a call for the first and an email for the second [R5.4, R3.1]"
+      ],
+      "mutants": {
+        "total": 90,
+        "killed": 90
+      },
+      "survivors": []
+    },
+    {
+      "id": "6.1",
+      "title": "WHEN today is a Saturday or Sunday, THE SYSTEM SHALL return no emails and no calls.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P8: any invoices on a Saturday or Sunday give an empty plan [R6.1]",
+        "Requirement 6: weekends Saturday 2025-03-08 returns an empty plan even with invoices at 7, 21, 45 days [R6.1]",
+        "Requirement 6: weekends Sunday 2025-03-09 returns an empty plan even with invoices at 7, 21, 45 days [R6.1]"
+      ],
+      "mutants": {
+        "total": 36,
+        "killed": 36
+      },
+      "survivors": []
+    },
+    {
+      "id": "6.2",
+      "title": "WHEN today is a Monday and an open invoice reached a threshold (7, 21 or 45 days) on the preceding Saturday or Sunday, THE SYSTEM SHALL treat that invoice as due its stage on that Monday.",
+      "verdict": "guarded",
+      "tests": [
+        "Boundaries and calendar rollover Monday after month end: Mon 2025-03-03 catches up due 2025-02-22 (9 days, Sat trigger) [R6.2]",
+        "Boundaries and calendar rollover Monday after year end: Mon 2025-01-06 catches up Sunday trigger due 2024-12-15 (22 days second) [R6.2]",
+        "Properties P10: over seven consecutive run days from the trigger date, each threshold fires exactly once [R6.2, R6.4]",
+        "Properties P9: Monday due iff age in {T, T+1, T+2}; Tue-Fri due iff age = T [R6.2, R6.3, R6.4]",
+        "Requirement 4: paid and disputed paid and disputed invoices on a Monday catch-up are ignored [R4.1, R4.2, R6.2]",
+        "Requirement 6: weekends Monday catch-up: call reached Saturday (47) and Sunday (46) is flagged with real days overdue [R6.2, R3.1]",
+        "Requirement 6: weekends Monday catch-up: first stage reached Saturday (9 days overdue) is due [R6.2]",
+        "Requirement 6: weekends Monday catch-up: first stage reached Sunday (8 days overdue) is due [R6.2]",
+        "Requirement 6: weekends Monday catch-up: second stage reached Saturday and Sunday (23, 22 days) is due [R6.2]",
+        "Requirement 6: weekends Monday: threshold reached on Monday itself (7 days) is due exactly once [R6.2, R6.4]",
+        "Requirement 6: weekends on Tuesday the Saturday and Sunday triggers are not caught up [R6.2, R6.4]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "6.3",
+      "title": "WHEN today is a Monday, THE SYSTEM SHALL treat an invoice that reached a threshold on the preceding Friday or earlier as not due (it was handled on its own day).",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P9: Monday due iff age in {T, T+1, T+2}; Tue-Fri due iff age = T [R6.2, R6.3, R6.4]",
+        "Requirement 6: weekends Monday: threshold reached on Friday (10, 24, 48 days overdue) is not due [R6.3]",
+        "Requirement 6: weekends Monday: threshold reached on an earlier weekday (Thursday, 11 days) is not due [R6.3]",
+        "Requirement 6: weekends a Friday trigger is due on Friday and not on the following Monday [R6.4, R6.3]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "6.4",
+      "title": "WHEN an invoice reaches a threshold on a weekday, THE SYSTEM SHALL treat it as due only on that day and not on the following Monday.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P10: over seven consecutive run days from the trigger date, each threshold fires exactly once [R6.2, R6.4]",
+        "Properties P9: Monday due iff age in {T, T+1, T+2}; Tue-Fri due iff age = T [R6.2, R6.3, R6.4]",
+        "Requirement 3: phone call at 45 days on the next Monday a 45-day Tuesday call is not flagged again [R3.3, R6.4]",
+        "Requirement 6: weekends Monday: threshold reached on Monday itself (7 days) is due exactly once [R6.2, R6.4]",
+        "Requirement 6: weekends a Friday trigger is due on Friday and not on the following Monday [R6.4, R6.3]",
+        "Requirement 6: weekends a Wednesday trigger is not repeated the next Monday [R6.4]",
+        "Requirement 6: weekends on Tuesday the Saturday and Sunday triggers are not caught up [R6.2, R6.4]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "7.1",
+      "title": "THE SYSTEM SHALL return a result with an `emails` list and a `calls` list, both empty when nothing is due.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P11: shape and ordering hold, and output equals the reference and is invariant under shuffling [R7.1, R7.2, R7.3, R7.4]",
+        "Requirement 7: output an invoice list with nothing due gives empty lists, not undefined [R7.1]",
+        "Requirement 7: output no invoices gives empty emails and calls lists [R7.1]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "7.2",
+      "title": "THE SYSTEM SHALL give each email: client id, recipient address, stage, cc list, and the ids of its invoices.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P11: shape and ordering hold, and output equals the reference and is invariant under shuffling [R7.1, R7.2, R7.3, R7.4]",
+        "Requirement 7: output an email carries clientId, to, stage, cc and invoiceIds with exactly these keys [R7.2]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "7.3",
+      "title": "THE SYSTEM SHALL give each call: invoice id, client id and days overdue.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P11: shape and ordering hold, and output equals the reference and is invariant under shuffling [R7.1, R7.2, R7.3, R7.4]",
+        "Requirement 7: output a call carries invoiceId, clientId and daysOverdue with exactly these keys [R7.3]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "7.4",
+      "title": "THE SYSTEM SHALL order emails by client id and calls by invoice id, and invoice ids inside an email in ascending order, so identical input gives identical output.",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors 120 clients given in a scrambled order come out sorted by client id, and 120 calls by invoice id [R7.4]",
+        "Hunted survivors calls are ordered by invoice id ascending for every input order [R7.4]",
+        "Hunted survivors cc addresses are ascending for every input order [R2.2, R7.4]",
+        "Hunted survivors emails are ordered by client id ascending for every input order [R7.4]",
+        "Hunted survivors invoice ids inside one email are ascending for every input order [R7.4]",
+        "Properties P11: shape and ordering hold, and output equals the reference and is invariant under shuffling [R7.1, R7.2, R7.3, R7.4]",
+        "Requirement 5: one email per client different clients get separate emails ordered by client id [R5.1, R7.4]",
+        "Requirement 7: output emails are ordered by client id, calls by invoice id, invoice ids ascending [R7.4]",
+        "Requirement 7: output identical input in a different order gives an identical plan [R7.4]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "7.5",
+      "title": "THE SYSTEM SHALL NOT modify its input.",
+      "verdict": "guarded",
+      "tests": [
+        "Properties P12: the input deep-equals a copy taken before the call [R7.5]",
+        "Requirement 7: output a returned plan does not share mutable state with the input [R7.5]",
+        "Requirement 7: output the input array and its invoices are not modified [R7.5]"
+      ],
+      "mutants": {
+        "total": 94,
+        "killed": 94
+      },
+      "survivors": []
+    },
+    {
+      "id": "8.1",
+      "title": "IF an invoice has a due date or today that is not a valid `YYYY-MM-DD` calendar date, THEN THE SYSTEM SHALL throw an error naming the invoice id (or \"today\").",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors a due date with a prefix before a valid date is invalid (regex anchored at the start) [R8.1]",
+        "Hunted survivors a due date with a suffix after a valid date is invalid (regex anchored at the end) [R8.1]",
+        "Hunted survivors a non-string due date is invalid even if it stringifies to a valid date [R8.1]",
+        "Hunted survivors a non-string today is invalid even if it stringifies to a valid date [R8.1]",
+        "Hunted survivors invalid due date message is exactly \"Invalid due date for invoice X: <value>\" [R8.1]",
+        "Hunted survivors invalid today message is exactly \"Invalid date for today: <value>\" [R8.1]",
+        "Properties P13: invalid dates throw naming the id (or today); duplicate ids throw naming the id [R8.1, R8.2]",
+        "Requirement 8: invalid input an invalid due date throws even for a paid invoice [R8.1]",
+        "Requirement 8: invalid input leap day 2024-02-29 is accepted as a due date and today [R8.1]"
+      ],
+      "mutants": {
+        "total": 89,
+        "killed": 89
+      },
+      "survivors": []
+    },
+    {
+      "id": "8.2",
+      "title": "IF two invoices share an id, THEN THE SYSTEM SHALL throw an error naming the id.",
+      "verdict": "guarded",
+      "tests": [
+        "Hunted survivors duplicate id message is exactly \"Duplicate invoice id: <id>\" [R8.2]",
+        "Properties P13: invalid dates throw naming the id (or today); duplicate ids throw naming the id [R8.1, R8.2]",
+        "Requirement 8: invalid input duplicate ids throw even when statuses differ and nothing is due [R8.2]",
+        "Requirement 8: invalid input duplicate invoice ids throw an error naming the id [R8.2]"
+      ],
+      "mutants": {
+        "total": 24,
+        "killed": 24
+      },
+      "survivors": []
+    }
+  ]
+}

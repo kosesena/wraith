@@ -89,11 +89,39 @@ inside a monorepo, `--report <path>` to skip running Stryker. Exit codes: 0 ok, 
 
 ### Judged by itself
 
-wraith-core's 91 tests each cite the requirement they protect, use hand-written expected values, and
+wraith-core's 110 tests each cite the requirement they protect, use hand-written expected values, and
 include property tests checked against an independent oracle. Running WRAITH on its own spec found
 what plain coverage hides: Stryker scored the code 80%, yet 130 planted bugs slipped past every test,
 leaving 62 of 72 requirements Haunted. The Kiro agent is now working through that list, requirement by
 requirement, until `wraith gate` passes on WRAITH's own spec.
+
+## Demo: a customer request, built by Kiro, proven by WRAITH
+
+`apps/invoice-reminders` started as a copy of `skeleton/` and a customer's request in plain words
+(`REQUEST.md`: friendly reminder at 7 days, firmer at 21 with the account manager copied, a phone call
+at 45, never about paid or disputed invoices, one email per client per day, nothing at weekends). The
+Kiro agent did the rest, driven through Kiro Crew (`scripts/kiro-drive.py`; the prompts are kept in
+`apps/invoice-reminders/.kiro/prompt-*.txt`):
+
+| Step | Who | Result |
+|---|---|---|
+| Spec | Kiro agent as the Scribe | 8 requirements, 26 EARS acceptance criteria (27 with the one added later), a design with 13 correctness properties, a task plan; three assumptions flagged for the customer |
+| Code and tests | Kiro agent as the Builder | `planReminders`, 98 tests, every one citing its criterion, 13 fast-check properties against an independent oracle. All green; Stryker score 90.7% |
+| `wraith scan` | WRAITH | **27 of 27 criteria Haunted**: 21 planted bugs slipped past every test. A test said it checked that the error names the invoice; emptying the message did not fail it |
+| Bug hunt, round 1 | Kiro agent as the Bug Hunter | exact messages, anchored date parsing, an unknown status, every ordering permutation: 9 survivors gone. It also found two gaps in WRAITH (below) |
+| Round 2 | Bug Hunter | one round-trip date check instead of three overlapping ones, an unread field removed: 10 criteria Guarded |
+| Round 3 | Bug Hunter | string keys sorted with plain `.sort()`, so the comparator and its equivalent mutants are gone, with no Stryker disable comment anywhere |
+| `wraith gate` | WRAITH | **27 of 27 Guarded, 113 tests, gate passed**: 2,329 mutant/criterion pairs, every one caught by a spec-backed test |
+
+Along the way the run found four real gaps in WRAITH itself, each fixed with a new acceptance criterion
+in its own spec and the tests to prove it: `npx wraith` was silent when started through npm's bin
+symlink; criteria written as `1.1. WHEN ...` with no Acceptance Criteria heading were not read (1.8);
+kills by `test.each` cases were not credited to their templated title (4.12); and Stryker reported only
+the first test that killed a mutant, so `wraith scan` now runs it with `--disableBail` (7.9).
+
+The mansion shows the run: open `http://localhost:4410/?verdicts=./demo/invoice-reminders.round2.json`
+(mid-hunt) and `.../invoice-reminders.final.json` (gate passed). A spec with more criteria than the
+house has windows gets one room per requirement.
 
 ## The haunted mansion
 
@@ -125,7 +153,8 @@ the armchair, footstool, lap throw and pillow were modelled in Blender for this 
 | Self-verification | in progress: the Kiro agent is killing the 130 survivors |
 | Mansion viewer and Crew wing | working on sample data; live verdicts via `?verdicts=` |
 | Kiro Crew bots and Crew app | Crew installed; the Warden's nightly scan and the live bot states are next |
-| Skeleton template and two demo apps | next |
+| Skeleton template | done: `skeleton/` |
+| Demo app built from it | done: `apps/invoice-reminders`, gate passed |
 
 ## Layout
 
@@ -134,7 +163,8 @@ the armchair, footstool, lap throw and pillow were modelled in Blender for this 
 packages/wraith-core/  the engine and the wraith CLI
 mansion/               the haunted-mansion results viewer
 skeleton/              the WRAITH kit: a Kiro project template with steering, hooks and MCP pre-wired
-apps/                  applications built from the skeleton
+apps/                  applications built from the skeleton (invoice-reminders)
+scripts/kiro-drive.py  drives the Kiro agent inside Kiro Crew through a terminal, one prompt per run
 ```
 
 ## License
