@@ -1738,64 +1738,26 @@ function sleepBubbles(bot, key) {
 // sconces, flower pendants, LED lines along the walls and a café corner. Built at floor level; placed at STORY.
 function meetingRoom(world, requirements, fx) {
   const M = new THREE.Group(); M.position.y = STORY; world.add(M);
-  const TOP = 0.76;
+  const TOP = 0.82;   // SAPi's meeting table top
   const wood = mat(0xc9a27a, 0.55), darkWood = mat(0x8a6446, 0.6), cream = mat(0xfbf6ee, 0.6), brass = new THREE.MeshStandardMaterial({ color: 0xd6b26a, metalness: 0.7, roughness: 0.35 });
   const add = (geo, m, x, y, z, parent = M) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
 
   // the table group: built along local z, turned to run east-west in the hall
   const T = new THREE.Group(); T.position.set(HX, 0, HZ); T.rotation.y = Math.PI / 2; M.add(T);
-  // a fine wool rug: cream field, layered plum and gold borders, a central medallion, corner motifs, fringe
-  const RW = 3.6, RL = 6.6;
-  const rugTex = canvasTex(720, 1320, (g, w, h) => {
-    const plum = '#5b3a6e', gold = '#c9a45c', rose = '#c98aa0', cream = '#f4ecdf', sage = '#8fa58a';
-    g.fillStyle = plum; g.fillRect(0, 0, w, h);
-    const band = (m, col) => { g.fillStyle = col; g.fillRect(m, m, w - 2 * m, h - 2 * m); };
-    band(18, gold); band(26, plum); band(58, cream); band(64, rose); band(70, cream);
-    // a running vine in the border
-    g.strokeStyle = gold; g.lineWidth = 3;
-    for (const [x0, y0, x1, y1] of [[42, 42, w - 42, 42], [42, h - 42, w - 42, h - 42], [42, 42, 42, h - 42], [w - 42, 42, w - 42, h - 42]]) {
-      g.beginPath(); const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 30);
-      for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, o = Math.sin(t * n * Math.PI) * 7; i ? g.lineTo(x + (y0 === y1 ? 0 : o), y + (y0 === y1 ? o : 0)) : g.moveTo(x, y); }
-      g.stroke();
-    }
-    // the field: a soft lattice of tiny diamonds
-    g.fillStyle = 'rgba(201,164,92,0.25)';
-    for (let y = 100; y < h - 100; y += 40) for (let x = 100 + ((y / 40) % 2) * 20; x < w - 100; x += 40) { g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.fill(); }
-    // the medallion: concentric lobed rings
-    const cx = w / 2, cy = h / 2;
-    [[210, plum], [190, gold], [176, cream], [150, rose], [126, plum], [104, gold], [88, cream], [52, sage], [30, plum]].forEach(([r, col]) => {
-      g.fillStyle = col; g.beginPath();
-      for (let k = 0; k <= 64; k++) { const a = (k / 64) * Math.PI * 2, rr = r * (1 + 0.08 * Math.cos(a * 8)); g.lineTo(cx + Math.cos(a) * rr * 0.85, cy + Math.sin(a) * rr * 1.25); }
-      g.fill();
-    });
-    // pendants above and below the medallion, and the corner motifs
-    for (const dy of [-1, 1]) { g.fillStyle = plum; g.beginPath(); g.moveTo(cx, cy + dy * 360); g.lineTo(cx + 40, cy + dy * 280); g.lineTo(cx - 40, cy + dy * 280); g.fill(); g.fillStyle = gold; g.beginPath(); g.arc(cx, cy + dy * 300, 12, 0, Math.PI * 2); g.fill(); }
-    for (const [x, y, sx, sy] of [[70, 70, 1, 1], [w - 70, 70, -1, 1], [70, h - 70, 1, -1], [w - 70, h - 70, -1, -1]]) {
-      g.fillStyle = plum; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sx * 150, y); g.quadraticCurveTo(x + sx * 40, y + sy * 40, x, y + sy * 150); g.fill();
-      g.fillStyle = gold; g.beginPath(); g.arc(x + sx * 40, y + sy * 40, 10, 0, Math.PI * 2); g.fill();
-    }
-    // wool: a fine grain over everything
+  // the terracotta wool rug from SAPi's office: one plain colour, round, here stretched to follow the table
+  const rugTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#a5502f'; g.fillRect(0, 0, w, h);
     const img = g.getImageData(0, 0, w, h), d = img.data;
-    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 12; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
     g.putImageData(img, 0, 0);
-  });
-  const rug = add(rbox(RW, 0.018, RL, 0.009), [mat(0x5b3a6e, 1), mat(0x5b3a6e, 1), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1 }), mat(0x5b3a6e, 1), mat(0x5b3a6e, 1), mat(0x5b3a6e, 1)], 0, 0.009, 0, T);
-  void rug;
-  // fringe along the two short ends
-  const fringe = mat(0xf1e6d2, 1);
-  for (const ez of [-1, 1]) for (let i = 0; i < 44; i++) {
-    const f = add(new THREE.BoxGeometry(0.012, 0.004, 0.09), fringe, -RW / 2 + 0.06 + i * ((RW - 0.12) / 43), 0.004, ez * (RL / 2 + 0.04), T);
-    f.rotation.y = (Math.random() - 0.5) * 0.3;
-  }
-  const walnut = mat(0x5c3d2a, 0.35);
-  const top = add(new THREE.CylinderGeometry(1, 1, 0.05, 96), walnut, 0, TOP, 0, T); top.scale.set(0.82, 1, 2.6);
-  const edge = add(new THREE.CylinderGeometry(1, 1, 0.012, 96), brass, 0, TOP - 0.03, 0, T); edge.scale.set(0.83, 1, 2.61);
-  const apron = add(new THREE.CylinderGeometry(1, 1, 0.04, 96), mat(0x4a3022, 0.5), 0, TOP - 0.055, 0, T); apron.scale.set(0.8, 1, 2.58);
-  for (const dz of [-1.4, 1.4]) {
-    add(new THREE.CylinderGeometry(0.07, 0.1, TOP - 0.05, 24), walnut, 0, (TOP - 0.05) / 2, dz, T);
-    add(new THREE.CylinderGeometry(0.105, 0.105, 0.03, 24), brass, 0, TOP - 0.1, dz, T);
-    const foot = add(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 32), walnut, 0, 0.025, dz, T); foot.scale.set(1, 1, 0.7);
-  }
+  }, true);
+  rugTex.repeat.set(4, 4);
+  const rug = add(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.95 }), 0, 0.009, 0, T);
+  rug.rotation.x = -Math.PI / 2; rug.scale.set(2.0, 3.55, 1);
+  // SAPi's meeting table (Blender: oak top, dark steel legs), three of them end to end, a little wider
+  propModel('meeting-table.glb').then((src) => {
+    for (const dz of [-1.9, 0, 1.9]) { const t = src.clone(true); t.position.set(0, 0, dz); t.scale.set(1.6, 1, 1); T.add(t); }
+  }).catch(() => {});
   // food down the middle: donuts, cupcakes, the cake with a little Kiro ghost, cookies, fruit, a teapot
   const plate = (z) => add(new THREE.CylinderGeometry(0.19, 0.16, 0.015, 32), cream, 0, TOP + 0.033, z, T);
   plate(-1.75);
@@ -1874,23 +1836,21 @@ function meetingRoom(world, requirements, fx) {
   // greige damask above the panelling elsewhere, and framed pictures with brass picture lights
   // wide oak planks with staggered joints (a seamless tile: every row wraps round the edge)
   const herring = canvasTex(1024, 1024, (g, w, h) => {
-    const tones = ['#d2ab7e', '#c9a174', '#d8b488', '#c69d70', '#cfa77a', '#d5b085'];
-    g.fillStyle = '#cda57a'; g.fillRect(0, 0, w, h);
-    const rowH = 64;
+    const tones = ['#d6b58c', '#d3b288', '#d9b990', '#d4b38a'];   // one calm oak, barely varied
+    g.fillStyle = '#d5b48b'; g.fillRect(0, 0, w, h);
+    const rowH = 80;
     for (let y = 0; y < h; y += rowH) {
       let x = -Math.floor(Math.random() * 300);
       while (x < w) {
-        const len = 220 + Math.floor(Math.random() * 260);
+        const len = 420 + Math.floor(Math.random() * 300);
         g.fillStyle = tones[Math.floor(Math.random() * tones.length)];
         g.fillRect(x, y, len, rowH);
         if (x + len > w) { g.fillRect(x - w, y, len, rowH); }   // wrap so the tile repeats seamlessly
         // a little grain along the plank
-        g.strokeStyle = 'rgba(120,80,45,0.08)'; g.lineWidth = 1;
-        for (let k = 0; k < 4; k++) { const gy = y + 8 + k * 14 + Math.random() * 6; g.beginPath(); g.moveTo(x, gy); g.bezierCurveTo(x + len * 0.3, gy + 3, x + len * 0.6, gy - 3, x + len, gy); g.stroke(); }
-        g.fillStyle = 'rgba(90,60,35,0.22)'; g.fillRect(x + len - 1, y, 2, rowH);
+        g.fillStyle = 'rgba(110,75,45,0.1)'; g.fillRect(x + len - 1, y, 1, rowH);
         x += len;
       }
-      g.fillStyle = 'rgba(90,60,35,0.18)'; g.fillRect(0, y, w, 1.5);
+      g.fillStyle = 'rgba(110,75,45,0.08)'; g.fillRect(0, y, w, 1);
     }
   }, true);
   herring.repeat.set(3.2, 1.9);
