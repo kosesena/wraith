@@ -254,6 +254,33 @@ function box(group, mat, w, h, d, x, y, z) {
   return m;
 }
 
+// each Crew room gets its own wallpaper: warm white with stripes in a whisper of the bot's colour
+const COSY_WALLS = {};
+function cosyWallFor(key) {
+  if (COSY_WALLS[key]) return COSY_WALLS[key];
+  const bot = CREW.find((b) => b.key === key);
+  const stripe = `#${pastel(bot ? bot.color : 0xf0d8c0, 0.84).getHexString()}`;
+  const star = `#${pastel(bot ? bot.color : 0xb896e6, 0.45).getHexString()}`;
+  const pattern = ['stripes', 'dots', 'stripes', 'diamonds', 'dots', 'stripes'][Math.max(0, CREW.indexOf(bot)) % 6];
+  COSY_WALLS[key] = new THREE.MeshStandardMaterial({
+    roughness: 0.95,
+    map: canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#fbf5ee'; g.fillRect(0, 0, w, h);
+      g.fillStyle = stripe;
+      if (pattern === 'stripes') for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 24, h);
+      if (pattern === 'dots') for (let y = 16; y < h; y += 32) for (let x = (y / 32) % 2 ? 32 : 16; x < w; x += 32) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
+      if (pattern === 'diamonds') { g.strokeStyle = stripe; g.lineWidth = 3; for (let k = -w; k < w * 2; k += 48) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h, h); g.stroke(); g.beginPath(); g.moveTo(k + h, 0); g.lineTo(k, h); g.stroke(); } }
+      g.fillStyle = star;
+      for (const [sx, sy] of [[44, 40], [172, 72], [108, 168], [236, 200]]) {
+        g.beginPath();
+        for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 7, a = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+        g.fill();
+      }
+    }, true),
+  });
+  return COSY_WALLS[key];
+}
+
 function wallStrip(group, colliders, p0, p1, normal, y0, y1, cosy = false) {
   // p0/p1: endpoints (x,z) of the wall line; normal points into the room
   const len = Math.hypot(p1.x - p0.x, p1.z - p0.z);
@@ -264,7 +291,7 @@ function wallStrip(group, colliders, p0, p1, normal, y0, y1, cosy = false) {
   const pan = atFloor ? Math.min(1.0, y1 - y0) : 0;
   if (pan > 0) colliders.push(quad(group, cosy ? MAT.cosyPanel : MAT.panel, mid.clone().setY(y0 + pan / 2), n, len, pan, TILE.planks));
   const top = y0 + pan;
-  if (y1 > top) colliders.push(quad(group, cosy ? MAT.cosyWall : MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, cosy ? 1.2 : TILE.wallpaper));
+  if (y1 > top) colliders.push(quad(group, cosy ? cosyWallFor(cosy) : MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, cosy ? 1.2 : TILE.wallpaper));
   // mouldings: skirting board, dado rail on top of the panelling, crown under the ceiling
   const strip = (h, d, y) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), cosy ? MAT.cosyTrim : MAT.trim);
@@ -472,10 +499,23 @@ const PAINT = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.55 
 const OAK = new THREE.MeshStandardMaterial({ color: 0xe3c79f, roughness: 0.6 });
 const BOOK_COLS = [0xf2b8a2, 0xb9d7c3, 0xc9b8e8, 0xf5d79a, 0xa9c9e8, 0xe8a9c0, 0xd9c2a5];
 
+// book titles for the spines: Kiro's world, written plainly (no logos)
+const BOOK_TITLES = ['KIRO', 'AWS', 'Amazon', 'Specs', 'Steering', 'Hooks', 'MCP', 'Kiro Crew', 'EARS', 'Agents'];
+function spineTex(title, col) {
+  return canvasTex(64, 340, (g, w, h) => {
+    g.fillStyle = `#${new THREE.Color(col).getHexString()}`; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 18, w, 4); g.fillRect(0, h - 22, w, 4);
+    g.save(); g.translate(w / 2 + 9, h / 2); g.rotate(-Math.PI / 2);
+    g.fillStyle = '#3a2c22'; g.font = '700 28px Inter, sans-serif'; g.textAlign = 'center';
+    g.fillText(title, 0, 0); g.restore();
+  });
+}
+
 // a white painted bookcase full of pastel books, a little plant and a jar in the bot's colour;
 // built facing +z, then turned to face into the room
 function brightBookcase(group, x, z, rotY, color) {
   const g = new THREE.Group();
+  let titleIx = Math.floor(Math.random() * BOOK_TITLES.length);
   const W = 1.6, H = 2.1, D = 0.38, t = 0.04;
   const slab = (w, h, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), PAINT); m.position.set(px, py, pz); g.add(m); };
   slab(t, H, D, -W / 2 + t / 2, H / 2, 0); slab(t, H, D, W / 2 - t / 2, H / 2, 0);
@@ -489,12 +529,17 @@ function brightBookcase(group, x, z, rotY, color) {
     while (bx < end - 0.04) {
       const bw = 0.035 + Math.random() * 0.035, bh = 0.25 + Math.random() * 0.13;
       if (bx + bw > end) break;
-      const book = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.22 + Math.random() * 0.06),
-        new THREE.MeshStandardMaterial({ color: BOOK_COLS[Math.floor(Math.random() * BOOK_COLS.length)], roughness: 0.8 }));
-      book.position.set(bx + bw / 2, y + t / 2 + bh / 2, 0.02);
-      if (Math.random() < 0.08) { book.rotation.z = 0.18; book.position.x += 0.03; }
+      const col = BOOK_COLS[Math.floor(Math.random() * BOOK_COLS.length)];
+      const plain = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 });
+      // every few books, a wider one with a title on its spine
+      const titled = Math.random() < 0.3 && bx + 0.07 < end;
+      const bwT = titled ? 0.065 : bw, bhT = titled ? 0.34 : bh;
+      const book = new THREE.Mesh(new THREE.BoxGeometry(bwT, bhT, 0.24),
+        titled ? [plain, plain, plain, plain, new THREE.MeshStandardMaterial({ map: spineTex(BOOK_TITLES[(titleIx++) % BOOK_TITLES.length], col), roughness: 0.7 }), plain] : plain);
+      book.position.set(bx + bwT / 2, y + t / 2 + bhT / 2, 0.02);
+      if (!titled && Math.random() < 0.08) { book.rotation.z = 0.18; book.position.x += 0.03; }
       g.add(book);
-      bx += bw + 0.004;
+      bx += bwT + 0.004;
     }
   });
   // a potted plant on the second shelf and a glowing jar on the top shelf
@@ -526,6 +571,9 @@ function roundTable(group, x, z) {
   g.position.set(x, 0, z);
   group.add(g);
 }
+
+// the crew photo every desk carries
+const CREW_PHOTO = (() => { const t = new THREE.TextureLoader().load('./assets/paintings/crew-photo-framed.jpg'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
 
 // the lines a bot's monitor types out, built from the verdicts (no invented numbers)
 function screenLines(b, reqs) {
@@ -596,6 +644,16 @@ function workDesk(group, x, z, rotY, b, reqs, fx) {
     const step = Math.min(n, lines.length - 1) * 2 + (Math.floor(t * 2) % 2);
     if (step !== shown) { shown = step; draw(Math.min(n, lines.length - 1)); }
   });
+  // a little framed photo of the whole crew with Kiro, standing by the monitor
+  if (CREW_PHOTO) {
+    const fr = new THREE.Group();
+    // the picture already carries its carved wooden frame
+    const ph = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.21), new THREE.MeshStandardMaterial({ map: CREW_PHOTO, roughness: 0.5 }));
+    ph.position.z = 0.011; fr.add(ph);
+    fr.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.21, 0.02), new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.6 })));
+    fr.position.set(0.5, 0.9, -0.12); fr.rotation.set(-0.15, -0.35, 0);
+    g.add(fr);
+  }
   // keyboard, mouse, mug
   add(new THREE.BoxGeometry(0.44, 0.02, 0.14), PAINT, -0.05, 0.785, 0.12);
   add(new THREE.BoxGeometry(0.06, 0.02, 0.09), PAINT, 0.28, 0.785, 0.13);
@@ -679,6 +737,261 @@ function pouf(group, x, z, color) {
   m.position.set(x, 0.18, z); group.add(m);
   const top = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), soft(KIRO_VIOLET, 0.55));
   top.scale.y = 0.25; top.position.set(x, 0.36, z); group.add(top);
+}
+
+// ---------- flowers and pets for the Crew wing, drawn in code ----------
+const FLOWER_COLS = [0xf7a8c4, 0xffffff, 0xc9a8f0, 0xffd27a, 0xff9aa2, 0xb48cff];
+const mat = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+
+// a little bunch of flowers: stems, leaves and five-petal blooms in a vase
+function flowerVase(group, x, y, z, color, n = 7, h = 0.32) {
+  const g = new THREE.Group();
+  const vase = new THREE.Mesh(new THREE.LatheGeometry([[0.0, 0], [0.06, 0], [0.075, 0.05], [0.06, 0.13], [0.04, 0.17], [0.05, 0.19]].map(([r, yy]) => new THREE.Vector2(r, yy)), 20), mat(pastel(color, 0.35), 0.35));
+  g.add(vase);
+  const stem = mat(0x7fae6a);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, lean = 0.12 + Math.random() * 0.15, len = h * (0.8 + Math.random() * 0.35);
+    const tip = new THREE.Vector3(Math.cos(a) * lean * len, 0.17 + len, Math.sin(a) * lean * len);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, len, 5), stem);
+    st.position.set(tip.x / 2, 0.17 + len / 2, tip.z / 2); st.lookAt(tip.x, tip.y + 1, tip.z); st.rotateX(Math.PI / 2);
+    g.add(st);
+    const petal = mat(FLOWER_COLS[(i + Math.floor(Math.random() * 6)) % FLOWER_COLS.length], 0.7);
+    for (let k = 0; k < 5; k++) {
+      const pa = (k / 5) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), petal);
+      p.scale.set(1, 0.4, 0.7); p.position.set(tip.x + Math.cos(pa) * 0.022, tip.y, tip.z + Math.sin(pa) * 0.022); g.add(p);
+    }
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), mat(0xffc94d)); heart.position.copy(tip).setY(tip.y + 0.008); g.add(heart);
+  }
+  g.position.set(x, y, z);
+  group.add(g);
+  return g;
+}
+
+// a tall potted plant with a few flowers, for a corner of the floor
+function floorPlant(group, x, z, color) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.38, 20), mat(pastel(color, 0.4), 0.6));
+  pot.position.set(x, 0.19, z); group.add(pot);
+  const leaf = mat(0x86b874, 0.7);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, r = 0.08 + Math.random() * 0.1;
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), leaf);
+    l.scale.set(0.6, 1.8, 0.35); l.position.set(x + Math.cos(a) * r, 0.55 + Math.random() * 0.35, z + Math.sin(a) * r);
+    l.rotation.set(Math.sin(a) * 0.5, a, Math.cos(a) * 0.5); group.add(l);
+  }
+  flowerVase(group, x, 0.38, z, color, 5, 0.55).children[0].visible = false;   // blooms rising out of the leaves
+}
+
+// a round little dog, lying down with its head up; the tail wags. Built facing +z.
+function dog(group, x, z, rotY, fur, patch, fx) {
+  const g = new THREE.Group();
+  const F = mat(fur, 0.95), P = mat(patch, 0.95), dark = mat(0x2a201a, 0.4);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), F); body.scale.set(0.85, 0.62, 1.35); body.position.set(0, 0.14, 0); g.add(body);
+  const spot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), P); spot.scale.set(1, 0.5, 1.2); spot.position.set(0.06, 0.24, -0.05); g.add(spot);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 16), F); head.position.set(0, 0.3, 0.28); g.add(head);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10), mat(0xf6efe6, 0.9)); snout.scale.set(1, 0.8, 1.1); snout.position.set(0, 0.26, 0.39); g.add(snout);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), dark); nose.position.set(0, 0.285, 0.455); g.add(nose);
+  [-0.05, 0.05].forEach((ex) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), dark); e.position.set(ex, 0.335, 0.385); g.add(e); });
+  [-1, 1].forEach((sd) => { const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), P); ear.scale.set(0.45, 1.2, 0.8); ear.position.set(sd * 0.12, 0.27, 0.26); ear.rotation.z = sd * 0.3; g.add(ear); });
+  [[-0.09, 0.27], [0.09, 0.27], [-0.11, -0.2], [0.11, -0.2]].forEach(([px, pz]) => { const paw = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), F); paw.scale.set(1, 0.6, 1.5); paw.position.set(px, 0.03, pz); g.add(paw); });
+  const tail = new THREE.Group(); tail.position.set(0, 0.2, -0.26); g.add(tail);
+  const tm = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.14, 4, 8), F); tm.position.y = 0.08; tm.rotation.x = -0.5; tail.add(tm);
+  fx.ticks.push((t) => { tail.rotation.z = Math.sin(t * 9) * 0.5; body.scale.y = 0.62 + Math.sin(t * 2) * 0.01; });
+  g.position.set(x, 0, z); g.rotation.y = rotY; group.add(g);
+}
+
+// a cat: 'sit' upright, or 'curl' asleep in a ball; it breathes. Built facing +z.
+function petCat(group, x, y, z, rotY, fur, pose, fx) {
+  const g = new THREE.Group();
+  const F = mat(fur, 0.95), eye = mat(0xb7e36a, 0.3), pink = mat(0xf4a7b0, 0.6);
+  const ears = (hx, hy, hz) => [-1, 1].forEach((sd) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 8), F); e.position.set(hx + sd * 0.055, hy + 0.08, hz); e.rotation.z = -sd * 0.25; g.add(e); });
+  let body;
+  if (pose === 'curl') {
+    body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), F); body.scale.set(1.15, 0.55, 1); body.position.y = 0.08; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), F); head.position.set(0.09, 0.1, 0.1); g.add(head);
+    ears(0.09, 0.1, 0.1);
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 8, 24, Math.PI * 1.2), F); tail.rotation.x = Math.PI / 2; tail.position.y = 0.05; g.add(tail);
+  } else {
+    body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), F); body.scale.set(0.9, 1.25, 0.95); body.position.y = 0.13; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 18, 14), F); head.position.set(0, 0.3, 0.03); g.add(head);
+    ears(0, 0.3, 0.03);
+    [-0.03, 0.03].forEach((ex) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), eye); e.position.set(ex, 0.31, 0.1); g.add(e); });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), pink); nose.position.set(0, 0.29, 0.11); g.add(nose);
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 8, 20, Math.PI), F); tail.position.set(0.06, 0.02, -0.02); tail.rotation.set(Math.PI / 2, 0, 0.3); g.add(tail);
+  }
+  fx.ticks.push((t) => { body.scale.x = (pose === 'curl' ? 1.15 : 0.9) * (1 + Math.sin(t * 1.6) * 0.02); });
+  g.position.set(x, y, z); g.rotation.y = rotY; group.add(g);
+}
+
+// a budgie that bobs its head; optionally in a white cage on a stand. Built facing +z.
+function budgie(group, x, y, z, rotY, belly, back, caged, fx) {
+  const g = new THREE.Group();
+  const bird = new THREE.Group(); g.add(bird);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 12), mat(belly, 0.7)); body.scale.set(0.9, 1.2, 1); body.position.y = 0.06; bird.add(body);
+  const wing = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), mat(back, 0.7)); wing.scale.set(1.05, 1, 1.1); wing.position.set(0, 0.07, -0.012); bird.add(wing);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), mat(0xfff3b0, 0.7)); head.position.set(0, 0.125, 0.01); bird.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.02, 8), mat(0xf2b45a, 0.5)); beak.rotation.x = Math.PI / 2 + 0.6; beak.position.set(0, 0.118, 0.04); bird.add(beak);
+  [-0.018, 0.018].forEach((ex) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), mat(0x1a1410, 0.3)); e.position.set(ex, 0.13, 0.03); bird.add(e); });
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.09, 6), mat(back, 0.7)); tail.position.set(0, 0.025, -0.05); tail.rotation.x = -1.1; bird.add(tail);
+  if (caged) {
+    const white = mat(0xf7f2ea, 0.4);
+    const ring = (yy, r) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 6, 32), white); m.rotation.x = Math.PI / 2; m.position.y = yy; g.add(m); };
+    ring(-0.02, 0.16); ring(0.3, 0.16);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.32, 4), white); bar.position.set(Math.cos(a) * 0.16, 0.14, Math.sin(a) * 0.16); g.add(bar); }
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf7f2ea, wireframe: true })); dome.position.y = 0.3; g.add(dome);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 24), white); base.position.y = -0.035; g.add(base);
+    const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.26, 6), mat(0xc9a27a)); perch.rotation.z = Math.PI / 2; perch.position.y = 0.0; g.add(perch);
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, y, 8), white); stand.position.y = -y / 2 - 0.05; g.add(stand);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.03, 20), white); foot.position.y = -y - 0.035; g.add(foot);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 12), white); hook.position.y = 0.48; g.add(hook);
+  }
+  fx.ticks.push((t) => { const k = Math.sin(t * 3.1 + x); head.position.z = 0.01 + Math.max(0, k) * 0.015; bird.rotation.y = Math.sin(t * 0.7 + z) * 0.6; });
+  g.position.set(x, y, z); g.rotation.y = rotY; group.add(g);
+}
+
+// ---------- each bot's own things, so no two rooms are alike ----------
+const SILVER = new THREE.MeshStandardMaterial({ color: 0xdedbe4, metalness: 0.7, roughness: 0.25 });
+const GLASS = (c) => new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.35, roughness: 0.05 });
+const lathe = (pts, m, seg = 20) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), m);
+
+function teaCart(g) {           // Butler: a two-tier cart with a silver teapot and cups
+  [0.25, 0.7].forEach((y) => { const t = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.03, 0.45), PAINT); t.position.y = y; g.add(t); });
+  [[-0.33, -0.2], [0.33, -0.2], [-0.33, 0.2], [0.33, 0.2]].forEach(([x, z]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.72, 8), SILVER); l.position.set(x, 0.36, z); g.add(l); });
+  const pot = lathe([[0, 0], [0.07, 0], [0.09, 0.06], [0.08, 0.12], [0.03, 0.15], [0.02, 0.18]], SILVER); pot.position.set(-0.15, 0.715, 0); g.add(pot);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.1, 8), SILVER); spout.position.set(-0.04, 0.79, 0); spout.rotation.z = -0.9; g.add(spout);
+  [[0.08, -0.08], [0.22, 0.06], [0.1, 0.12]].forEach(([x, z]) => { const c = lathe([[0, 0], [0.025, 0], [0.035, 0.045]], new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.3 }), 14); c.position.set(x, 0.715, z); g.add(c); });
+  const cake = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 20), mat(0xf7c6d0, 0.7)); cake.position.set(0, 0.3, 0); g.add(cake);
+}
+
+function keyBoard(g, color) {    // Night Watchman: a board of hooks and old keys
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.03), OAK); g.add(board);
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 0.8, roughness: 0.35 });
+  for (let i = 0; i < 6; i++) {
+    const x = -0.27 + i * 0.108, y = 0.1 - (i % 2) * 0.16;
+    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 6), brass); hook.rotation.x = Math.PI / 2; hook.position.set(x, y, 0.03); g.add(hook);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14), brass); ring.position.set(x, y - 0.025, 0.04); g.add(ring);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.08, 0.006), brass); shaft.position.set(x, y - 0.08, 0.04); g.add(shaft);
+    const bit = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.006), brass); bit.position.set(x + 0.01, y - 0.11, 0.04); g.add(bit);
+  }
+  const tag = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.01), mat(pastel(color, 0.4))); tag.position.set(0, 0.19, 0.02); g.add(tag);
+}
+
+function lanternRow(g, fx) {     // Night Watchman: spare lanterns lined up on the floor, glowing green
+  for (let i = 0; i < 3; i++) {
+    const L = new THREE.Group(); L.position.x = (i - 1) * 0.3;
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0xbfffb0, emissive: 0x7dff6a, emissiveIntensity: 0.9, transparent: true, opacity: 0.8 }));
+    glass.position.y = 0.12; L.add(glass);
+    [0.035, 0.215].forEach((y) => { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 12), mat(0x6c6a72, 0.5)); cap.position.y = y; L.add(cap); });
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.005, 6, 12, Math.PI), mat(0x6c6a72, 0.5)); handle.position.y = 0.23; L.add(handle);
+    g.add(L);
+  }
+  const glow = new THREE.PointLight(0x8dff7a, 0.8, 2.2, 1.8); glow.position.y = 0.3; g.add(glow);
+  fx.ticks.push((t) => { glow.intensity = 0.7 + 0.2 * Math.sin(t * 2.3); });
+}
+
+function specimenTex(color, seed) {
+  return canvasTex(160, 200, (g, w, h) => {
+    g.fillStyle = '#fbf6ec'; g.fillRect(0, 0, w, h);
+    g.save(); g.translate(w / 2, h / 2 - 6); g.rotate((seed - 1) * 0.3);
+    g.strokeStyle = '#3a2c22'; g.lineWidth = 3;
+    for (let k = -1; k <= 1; k++) [-1, 1].forEach((sd) => { g.beginPath(); g.moveTo(0, k * 16); g.lineTo(sd * 34, k * 22 - 10); g.lineTo(sd * 40, k * 26); g.stroke(); });
+    g.fillStyle = ['#3f7fcf', '#5aa86a', '#9046ff'][seed % 3]; g.beginPath(); g.ellipse(0, 6, 20, 32, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-6, -2, 5, 14, 0.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3a2c22'; g.beginPath(); g.arc(0, -30, 11, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.fillStyle = '#7a6a5a'; g.font = 'italic 13px serif'; g.textAlign = 'center'; g.fillText(['Mutans fugax', 'Spectra viridis', 'Kiro beetle'][seed % 3], w / 2, h - 14);
+  });
+}
+function specimenWall(g, color) {   // Bug Hunter: three framed beetles
+  [-0.36, 0, 0.36].forEach((x, i) => {
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.37, 0.025), OAK); fr.position.set(x, (i % 2) * 0.08, 0); g.add(fr);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.31), new THREE.MeshStandardMaterial({ map: specimenTex(color, i), roughness: 0.6 })); pic.position.set(x, (i % 2) * 0.08, 0.014); g.add(pic);
+  });
+}
+function bugJars(g, fx) {           // Bug Hunter: a low shelf of jars, each with a little beetle crawling inside
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.3), PAINT); shelf.position.y = 0.45; g.add(shelf);
+  [[-0.4, 0.22], [0.4, 0.22]].forEach(([x]) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.45, 0.28), PAINT); leg.position.set(x, 0.225, 0); g.add(leg); });
+  [-0.3, -0.05, 0.2].forEach((x, i) => {
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16), GLASS(0xe8fff0)); jar.position.set(x, 0.57, 0); g.add(jar);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.025, 16), mat(0xc9b8e8, 0.5)); lid.position.set(x, 0.68, 0); g.add(lid);
+    const bug = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mat([0x3f7fcf, 0x5aa86a, 0x9046ff][i], 0.3)); bug.scale.set(1, 0.5, 1.4); g.add(bug);
+    fx.ticks.push((t) => { const a = t * (0.8 + i * 0.3) + i; bug.position.set(x + Math.cos(a) * 0.035, 0.48 + 0.005, Math.sin(a) * 0.035); bug.rotation.y = -a; });
+  });
+  const lens = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 20), mat(0xc9a25a, 0.3)); lens.position.set(0.38, 0.5, 0.04); lens.rotation.x = -1.2; g.add(lens);
+}
+
+function lectern(g) {             // Scribe: a slanted writing desk with an open book and a quill
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.0, 12), OAK); post.position.y = 0.5; g.add(post);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.04, 20), OAK); foot.position.y = 0.02; g.add(foot);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.38), OAK); top.position.y = 1.05; top.rotation.x = 0.35; g.add(top);
+  const book = new THREE.Group(); book.position.set(0, 1.08, 0.01); book.rotation.x = 0.35; g.add(book);
+  [-1, 1].forEach((sd) => { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.025, 0.28), mat(0xfbf3e2, 0.9)); pg.position.x = sd * 0.1; pg.rotation.z = sd * -0.08; book.add(pg); });
+  const quill = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.28, 6), mat(0x2b2b33, 0.6)); quill.scale.set(1, 1, 0.25); quill.position.set(0.18, 0.12, 0.02); quill.rotation.z = -0.6; book.add(quill);
+}
+function scrollBasket(g) {        // Scribe: a basket of rolled-up scrolls
+  const basket = lathe([[0, 0], [0.16, 0], [0.19, 0.25], [0.2, 0.27]], new THREE.MeshStandardMaterial({ color: 0xd9b98a, side: THREE.DoubleSide, roughness: 0.9 }), 24); g.add(basket);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.42, 12), mat(0xf3e6c8, 0.9));
+    sc.position.set(Math.cos(a) * 0.08, 0.3, Math.sin(a) * 0.08); sc.rotation.set(Math.sin(a) * 0.25, 0, Math.cos(a) * 0.25); g.add(sc);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 12), mat(i % 2 ? 0x9046ff : 0xc94a4a, 0.6)); tie.rotation.x = Math.PI / 2; tie.position.copy(sc.position); g.add(tie);
+  }
+}
+
+function plantShelf(g, color) {   // Gardener: a three-tier shelf crowded with little pots
+  [0.3, 0.75, 1.2].forEach((y, ti) => {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.3), OAK); t.position.y = y; g.add(t);
+    for (let i = 0; i < 4; i++) {
+      const x = -0.32 + i * 0.21;
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.09, 14), mat([0xd98c6a, pastel(color, 0.4), 0xc9b8e8, 0xf3e6d2][(i + ti) % 4], 0.7)); pot.position.set(x, y + 0.06, 0); g.add(pot);
+      const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), mat([0x86b874, 0x6fa35f, 0x9cc98a][(i + ti) % 3], 0.8)); leaves.scale.y = 1.2 + ((i * 7 + ti) % 3) * 0.3; leaves.position.set(x, y + 0.16, 0); g.add(leaves);
+      if ((i + ti) % 3 === 0) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), mat(FLOWER_COLS[(i * 3 + ti) % FLOWER_COLS.length])); fl.position.set(x + 0.03, y + 0.24, 0.03); g.add(fl); }
+    }
+  });
+  [-0.44, 0.44].forEach((x) => { const side = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.25, 0.3), OAK); side.position.set(x, 0.625, 0); g.add(side); });
+}
+function wateringCan(g, color) {  // Gardener: a pastel watering can
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 20), mat(pastel(color, 0.3), 0.4)); can.position.y = 0.11; g.add(can);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.3, 8), mat(pastel(color, 0.3), 0.4)); spout.position.set(0.18, 0.2, 0); spout.rotation.z = -0.9; g.add(spout);
+  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.015, 0.03, 12), mat(pastel(color, 0.3), 0.4)); rose.position.set(0.29, 0.29, 0); rose.rotation.z = -0.9; g.add(rose);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 8, 16, Math.PI), mat(pastel(color, 0.3), 0.4)); handle.position.y = 0.22; g.add(handle);
+}
+
+function bigHourglass(g, fx) {    // Wraith Warden: a tall hourglass whose violet sand runs and turns over
+  const wood = OAK;
+  [0.02, 0.92].forEach((y) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 24), wood); p.position.y = y; g.add(p); });
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const r = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 8), wood); r.position.set(Math.cos(a) * 0.2, 0.47, Math.sin(a) * 0.2); g.add(r); }
+  const glass = lathe([[0.01, 0.05], [0.16, 0.12], [0.17, 0.3], [0.03, 0.47], [0.17, 0.64], [0.16, 0.82], [0.01, 0.89]], GLASS(0xf2ecff), 24); g.add(glass);
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xb48cff, emissive: 0x9046ff, emissiveIntensity: 0.25, roughness: 0.9 });
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.16, 20), sandMat); top.rotation.x = Math.PI; g.add(top);
+  const bottom = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.16, 20), sandMat); g.add(bottom);
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 6), sandMat); stream.position.y = 0.36; g.add(stream);
+  fx.ticks.push((t) => {
+    const k = (t % 30) / 30;                      // thirty seconds to run through
+    top.scale.setScalar(Math.max(0.05, 1 - k)); top.position.y = 0.6 + 0.08 * (1 - k);
+    bottom.scale.setScalar(Math.max(0.05, k)); bottom.position.y = 0.06 + 0.08 * k;
+  });
+}
+function lockedChest(g) {         // Wraith Warden: a chest with a brass lock, where proofs are kept
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.36, 0.42), mat(pastel(KIRO_VIOLET, 0.55), 0.6)); body.position.y = 0.18; g.add(body);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.7, 20, 1, false, 0, Math.PI), mat(pastel(KIRO_VIOLET, 0.45), 0.6)); lid.rotation.z = Math.PI / 2; lid.position.y = 0.36; g.add(lid);
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 0.8, roughness: 0.3 });
+  [-0.28, 0.28].forEach((x) => { const band = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 0.44), brass); band.position.set(x, 0.19, 0); g.add(band); });
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), brass); lock.position.set(0, 0.33, 0.22); g.add(lock);
+}
+
+// place each bot's things in its room: spot A by the back wall, spot B in the corner by the door,
+// and wall decor on the east wall near the door
+function characterProps(world, b, fx) {
+  const cx = (b.x[0] + b.x[1]) / 2;
+  const at = (fn, x, y, z, rotY = 0) => { const g = new THREE.Group(); fn(g); g.position.set(x, y, z); g.rotation.y = rotY; world.add(g); return g; };
+  const A = [cx - 1.15, CREW_Z[0] + 0.4], B = [b.x[1] - 0.4, CREW_Z[1] - 0.6], wallE = [b.x[1] - 0.02, CREW_Z[1] - 1.0];
+  if (b.key === 'butler') at(teaCart, B[0], 0, B[1], -Math.PI / 2);
+  if (b.key === 'watchman') { at((g) => keyBoard(g, b.color), wallE[0], 1.55, wallE[1], -Math.PI / 2); at((g) => lanternRow(g, fx), A[0], 0, A[1]); }
+  if (b.key === 'bughunter') { at((g) => specimenWall(g, b.color), wallE[0], 1.75, wallE[1], -Math.PI / 2); at((g) => bugJars(g, fx), A[0], 0, A[1]); }
+  if (b.key === 'scribe') { at(lectern, A[0], 0, A[1] + 0.2, 0.3); at(scrollBasket, B[0], 0, B[1]); }
+  if (b.key === 'gardener') { at((g) => plantShelf(g, b.color), A[0], 0, A[1]); at((g) => wateringCan(g, b.color), B[0], 0, B[1], -0.8); }
+  if (b.key === 'warden') { at((g) => bigHourglass(g, fx), A[0], 0, A[1] + 0.1); at(lockedChest, B[0], 0, B[1] - 0.1, -Math.PI / 2); }
 }
 
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
@@ -1025,7 +1338,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         let j = i;
         const key = segs[i].span ? segs[i].span.join() : '-';
         while (j + 1 < segs.length && (segs[j + 1].span ? segs[j + 1].span.join() : '-') === key) j++;
-        if (segs[i].span) wallStrip(world, colliders, e.p(segs[i].s), e.p(segs[j].s1), e.n, segs[i].span[0], segs[i].span[1], r.type === 'crew');
+        if (segs[i].span) wallStrip(world, colliders, e.p(segs[i].s), e.p(segs[j].s1), e.n, segs[i].span[0], segs[i].span[1], r.type === 'crew' ? r.bot : false);
         i = j + 1;
       }
     }
@@ -1286,15 +1599,31 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
     // Crew wing: the dashboard on the back wall, a white bookcase of memories, an oak table with glowing memory jars
-    crewDash.forEach(({ b, cx, dash }) => {
+    crewDash.forEach(({ b, cx, dash }) => { try {
       const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
       if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.2; }
       brightBookcase(world, b.x[0] + 0.22, crewCZ, Math.PI / 2, b.color);
       // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
       // somewhere soft to sit: a pastel sofa in the back corner, a violet armchair by the door, a pouf by the rug
       cosySofa(world, b.x[0] + 0.45, CREW_Z[0] + 1.3, Math.PI / 2, b.color);
+      // and a big copy of the crew photo hanging above the sofa
+      const big = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.98), new THREE.MeshStandardMaterial({ map: CREW_PHOTO, roughness: 0.5 }));
+      big.position.set(b.x[0] + 0.03, 1.75, CREW_Z[0] + 1.3); big.rotation.y = Math.PI / 2; world.add(big);
       cosyArmchair(world, b.x[0] + 1.2, CREW_Z[1] - 1.3, 2.3, b.color);
       pouf(world, (b.x[0] + b.x[1]) / 2 - 1.5, crewCZ + 2.0, b.color);
+      // flowers: a vase on the round table and a flowering plant in the back corner
+      flowerVase(world, b.x[1] - 0.6, 0.755, crewCZ + 0.62, b.color);
+      floorPlant(world, (b.x[0] + b.x[1]) / 2 + 1.75, CREW_Z[0] + 0.45, b.color);
+      // the bot's own things
+      characterProps(world, b, fx);
+      // pets, scattered so that no two rooms are alike
+      const cxr = (b.x[0] + b.x[1]) / 2;
+      if (b.key === 'watchman') dog(world, cxr + 1.2, crewCZ + 2.4, -2.2, 0xf3e6d2, 0xc98a4b, fx);           // the night watchman's beagle
+      if (b.key === 'warden') dog(world, b.x[0] + 1.25, CREW_Z[0] + 1.4, 1.2, 0xe9e6ef, 0x8f8aa3, fx);      // a sleepy grey pup at the sofa
+      if (b.key === 'butler') petCat(world, b.x[0] + 0.5, 0.52, CREW_Z[0] + 1.62, Math.PI / 2, 0x26222a, 'sit', fx);   // a black cat on the sofa
+      if (b.key === 'gardener') petCat(world, cxr - 1.5, 0.39, crewCZ + 2.0, 0.6, 0xf0a052, 'curl', fx);       // a ginger cat asleep on the pouf
+      if (b.key === 'scribe') budgie(world, b.x[1] - 1.5, 1.25, crewCZ - 2.4, -0.6, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
+      if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.18, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
       place(world, props, 'pumpkins', b.x[1] - 0.7, 0, CREW_Z[0] + 0.7, -0.5, 0.55);
       texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
         pt.colorSpace = THREE.SRGBColorSpace;
@@ -1312,7 +1641,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 14), MAT.brass);
         lid.position.set(tx + dx, 0.75 + hgt + 0.012, tz + dz); world.add(lid);
       });
-    });
+    } catch (e) { console.error(`Crew room ${b.key} could not be furnished:`, e); } });   // one broken room must not empty the others
     // corridors: a portrait between the doors on every floor, a chair under some
     [0, STORY, 2 * STORY].forEach((y, lv) => {
       const xs = lv === 2 ? [-12, -4, 6] : lv === 0 ? [-14.6, -8.0, 8.0, 14.6] : [-17, -8, 6, 18];
