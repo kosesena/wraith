@@ -1487,7 +1487,7 @@ const MIST_TEX = canvasTex(64, 64, (g, w, h) => {
 // ---------- the ghost we play ----------
 // what each Crew bot is doing: 'sleep' | 'work' | 'idle'; empty means use the sample rhythm
 const botStates = {};
-const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 
 // three soft "z"s drifting up from a sleeping bot's head, in the bot's own space
 let zTex = null;
@@ -1784,7 +1784,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // room bots live a day: asleep in bed, at the desk while working, or idle in the middle
     // of the room. The state comes from Kiro Crew when connected (setBotState), otherwise from
     // a slow sample rhythm so the house never looks frozen.
-    let pose = null, from = null, to = null, moveT0 = 0, state = null;
+    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0;
     const zzz = b.patrol ? null : sleepBubbles(bot);
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
@@ -1792,12 +1792,20 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7;
       const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
       b.poses = {
-        // lying on its back, head on the pillow by the headboard, feet toward the room
-        sleep: P(bedX, 0.5 + size.z * 0.35, bedZ + size.y * 0.42, -Math.PI / 2, 0),
+        // curled on its side, head on the pillow by the headboard, face toward the room
+        sleep: { p: new THREE.Vector3(bedX + 0.05, 0.47 + size.x * 0.42, bedZ + size.y * 0.42),
+          q: new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, -Math.PI / 2)) },
         work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
         idle: P(...b.at, 0, b.rotY),
       };
       pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
+      // the quilt tucked over a sleeping bot, up to its chin; it grows in once the bot lies down
+      const qr = Math.max(size.x, size.z) * 0.5;
+      quilt = new THREE.Mesh(new THREE.CapsuleGeometry(qr, size.y * 0.42, 6, 20),
+        new THREE.MeshStandardMaterial({ map: quiltTex(r.color, 'stars'), roughness: 1 }));
+      quilt.rotation.x = Math.PI / 2; quilt.scale.set(1, 1, 0.62);
+      quilt.position.set(bedX + 0.04, 0.5 + size.x * 0.24, bedZ + size.y * 0.36);
+      quilt.visible = false; world.add(quilt);
     }
     const sampleState = (t) => {
       const u = (t + b.k * 17) % 96;
@@ -1835,6 +1843,9 @@ export function createInterior({ requirements, loader, input, onRoom }) {
           tmpQ.setFromAxisAngle(Z_AXIS, Math.sin(t * 0.9 + b.phase) * 0.04); bot.quaternion.multiply(tmpQ);
         }
         zzz.update(t, asleep);
+        cover += ((asleep ? 1 : 0) - cover) * 0.06;
+        quilt.visible = cover > 0.02;
+        quilt.scale.set(cover, 1, 0.62 * cover);
       }
       const dim = state === 'sleep' ? 0.25 : 1;
       glow.intensity = dim * (b.flicker
