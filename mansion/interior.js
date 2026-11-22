@@ -2569,10 +2569,12 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     try { meetingRoom(world, requirements, fx); } catch (e) { console.error('Crew room could not be furnished:', e); }
     // corridors: a portrait between the doors on every floor, a chair under some
     [0, STORY, 2 * STORY].forEach((y, lv) => {
-      const xs = lv === 2 ? [-12, -4, 6] : lv === 0 ? [-14.6, -8.0, 8.0, 14.6] : [-17, -8, 6, 18];
+      // first floor: the Crew room's door opens at x 4.85..6.15 and the attic stair from x 8, so that
+      // portrait hangs on the wall between them, with no chair in front of the doorway
+      const xs = lv === 2 ? [-12, -4, 6] : lv === 0 ? [-14.6, -8.0, 8.0, 14.6] : [-17, -8, 7.05, 18];
       xs.forEach((x, k) => {
         hang(world, paintings[(k + lv) % 4], x, y + 1.85, COR_Z[0] + 0.05, 0, 0.8);
-        if (k % 2 === 0) place(world, props, 'greenchair', x, y, COR_Z[0] + 0.45, 0, 0.95);
+        if (k % 2 === 0 && !(lv === 1 && k === 2)) place(world, props, 'greenchair', x, y, COR_Z[0] + 0.45, 0, 0.95);
       });
     });
     // fold the still architecture and code-drawn furniture into a few draw calls
