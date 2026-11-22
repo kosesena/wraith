@@ -5,6 +5,7 @@ import { createGhost, Walker } from './ghost.js';
 import { cornerWeb, candleCluster } from './halloween.js';
 import { createCat } from './companion.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const STORY = 4.0;
 const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -617,6 +618,69 @@ function workDesk(group, x, z, rotY, b, reqs, fx) {
   group.add(g);
 }
 
+// ---------- soft seats for the Crew wing: plump, rounded, pastel, with Kiro-violet cushions ----------
+const KIRO_VIOLET = 0x9046ff;
+const soft = (color, k) => new THREE.MeshStandardMaterial({ color: pastel(color, k), roughness: 0.95 });
+const rbox = (w, h, d, r = 0.06) => new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2, h / 2, d / 2));
+
+// a little pillow, slightly squashed and tilted
+function pillow(g, color, k, x, y, z, tilt) {
+  const m = new THREE.Mesh(rbox(0.36, 0.32, 0.12, 0.06), soft(color, k));
+  m.scale.set(1, 1, 0.9); m.position.set(x, y, z); m.rotation.set(-0.25, 0, tilt);
+  g.add(m);
+}
+
+// a knitted throw with violet polka dots, draped over an arm
+function throwTex(color) {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = `#${pastel(color, 0.65).getHexString()}`; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(144,70,255,0.55)';
+    for (let y = 8; y < h; y += 24) for (let x = (y / 24) % 2 ? 20 : 8; x < w; x += 24) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
+  }, true);
+}
+
+// a two-seat sofa, built facing +z
+function cosySofa(group, x, z, rotY, color) {
+  const g = new THREE.Group();
+  const body = soft(color, 0.45);
+  const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
+  add(rbox(1.5, 0.22, 0.75, 0.08), body, 0, 0.27, 0);                       // base
+  [-0.36, 0.36].forEach((sx) => add(rbox(0.7, 0.14, 0.62, 0.07), soft(color, 0.55), sx, 0.45, 0.04));   // seat cushions
+  add(rbox(1.5, 0.5, 0.2, 0.09), body, 0, 0.6, -0.3);                       // back
+  [-0.7, 0.7].forEach((sx) => add(rbox(0.16, 0.42, 0.75, 0.08), body, sx, 0.4, 0));   // arms
+  [[-0.65, -0.3], [0.65, -0.3], [-0.65, 0.3], [0.65, 0.3]].forEach(([lx, lz]) => add(new THREE.CylinderGeometry(0.03, 0.022, 0.16, 10), OAK, lx, 0.08, lz));
+  pillow(g, color, 0.25, -0.42, 0.66, -0.12, 0.25);
+  pillow(g, KIRO_VIOLET, 0.35, 0.42, 0.66, -0.12, -0.2);
+  pillow(g, KIRO_VIOLET, 0.55, 0.05, 0.62, -0.1, 0.05);
+  const thr = add(rbox(0.5, 0.02, 0.8, 0.01), new THREE.MeshStandardMaterial({ map: throwTex(color), roughness: 1 }), 0.62, 0.62, 0.02);
+  thr.rotation.z = -0.35;
+  g.position.set(x, 0, z); g.rotation.y = rotY;
+  group.add(g);
+}
+
+// a plump armchair, built facing +z
+function cosyArmchair(group, x, z, rotY, color) {
+  const g = new THREE.Group();
+  const body = soft(KIRO_VIOLET, 0.6);
+  const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
+  add(rbox(0.8, 0.22, 0.75, 0.09), body, 0, 0.27, 0);
+  add(rbox(0.6, 0.14, 0.6, 0.07), soft(KIRO_VIOLET, 0.7), 0, 0.45, 0.05);
+  add(rbox(0.8, 0.55, 0.2, 0.1), body, 0, 0.62, -0.3);
+  [-0.36, 0.36].forEach((sx) => add(rbox(0.14, 0.4, 0.72, 0.07), body, sx, 0.4, 0));
+  [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.3], [0.32, 0.3]].forEach(([lx, lz]) => add(new THREE.CylinderGeometry(0.03, 0.022, 0.16, 10), OAK, lx, 0.08, lz));
+  pillow(g, color, 0.3, 0, 0.68, -0.13, 0.12);
+  g.position.set(x, 0, z); g.rotation.y = rotY;
+  group.add(g);
+}
+
+// a round knitted pouf
+function pouf(group, x, z, color) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.36, 28), new THREE.MeshStandardMaterial({ map: throwTex(color), roughness: 1 }));
+  m.position.set(x, 0.18, z); group.add(m);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), soft(KIRO_VIOLET, 0.55));
+  top.scale.y = 0.25; top.position.set(x, 0.36, z); group.add(top);
+}
+
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
 const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins', 'bonehand', 'grimtome'];
 const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
@@ -1227,7 +1291,10 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.2; }
       brightBookcase(world, b.x[0] + 0.22, crewCZ, Math.PI / 2, b.color);
       // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
-      place(world, props, 'armchair', b.x[0] + 1.3, 0, CREW_Z[1] - 1.6, 2.4, 0.95);
+      // somewhere soft to sit: a pastel sofa in the back corner, a violet armchair by the door, a pouf by the rug
+      cosySofa(world, b.x[0] + 0.45, CREW_Z[0] + 1.3, Math.PI / 2, b.color);
+      cosyArmchair(world, b.x[0] + 1.2, CREW_Z[1] - 1.3, 2.3, b.color);
+      pouf(world, (b.x[0] + b.x[1]) / 2 - 1.5, crewCZ + 2.0, b.color);
       place(world, props, 'pumpkins', b.x[1] - 0.7, 0, CREW_Z[0] + 0.7, -0.5, 0.55);
       texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
         pt.colorSpace = THREE.SRGBColorSpace;
