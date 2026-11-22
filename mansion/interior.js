@@ -1013,44 +1013,34 @@ function mattressWithQuilt(g, color, kind, w = 1.0, l = 1.9, y = 0.35) {
   plumpPillow(g, -w * 0.22, y + 0.1, -l / 2 + 0.27, 0xffffff, 0.04);
   plumpPillow(g, w * 0.22, y + 0.1, -l / 2 + 0.27, KIRO_VIOLET, -0.05);
 }
-function bedFor(g, b, fx) {
-  const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); return o; };
-  const c = b.color;
-  if (b.key === 'butler') {             // tidy and proper: white frame, rounded headboard, plaid quilt
-    add(rbox(1.08, 0.25, 2.0, 0.04), PAINT, 0, 0.17, 0);
-    add(rbox(1.1, 0.9, 0.08, 0.04), PAINT, 0, 0.6, -0.98);
-    const arch = add(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 32, 1, false, -Math.PI / 2, Math.PI), PAINT, 0, 1.05, -0.98); arch.rotation.x = Math.PI / 2; arch.rotation.z = Math.PI / 2;
-    mattressWithQuilt(g, c, 'plaid');
-  } else if (b.key === 'watchman') {    // sleeps by day: a cosy oak bed under a starry quilt
-    add(rbox(1.08, 0.25, 2.0, 0.04), OAK, 0, 0.17, 0);
-    add(rbox(1.1, 0.75, 0.08, 0.04), OAK, 0, 0.52, -0.98);
-    add(rbox(1.1, 0.4, 0.08, 0.04), OAK, 0, 0.33, 0.98);
-    mattressWithQuilt(g, c, 'stars');
-  } else if (b.key === 'bughunter') {   // a folding camp cot: canvas frame on crossed legs
-    const frame = mat(pastel(c, 0.15), 0.8);
-    [-0.5, 0.5].forEach((x) => add(new THREE.CylinderGeometry(0.025, 0.025, 1.95, 10), frame, x, 0.27, 0).rotation.x = Math.PI / 2);
-    [-0.7, 0, 0.7].forEach((z) => [-1, 1].forEach((d) => { const leg = add(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 8), frame, 0, 0.14, z); leg.rotation.z = d * 0.62; }));
-    mattressWithQuilt(g, c, 'patch', 0.95, 1.85, 0.3);
-  } else if (b.key === 'scribe') {      // a low daybed buried in books
-    add(rbox(1.0, 0.2, 1.95, 0.05), OAK, 0, 0.1, 0);
-    mattressWithQuilt(g, c, 'stars', 0.95, 1.85, 0.28);
-    for (let i = 0; i < 4; i++) { const stack = new THREE.Group(); stack.position.set(-0.72 - (i % 2) * 0.28, 0, 0.1 + Math.floor(i / 2) * 0.5); g.add(stack);
-      for (let k = 0; k < 3 + i % 2; k++) { const bk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.16), mat(BOOK_COLS[(i * 3 + k) % BOOK_COLS.length])); bk.position.y = k * 0.045; bk.rotation.y = (k - 1) * 0.2; stack.add(bk); } }
-    for (let k = 0; k < 6; k++) { const bk = add(new THREE.BoxGeometry(0.24, 0.05, 0.17), mat(BOOK_COLS[k % BOOK_COLS.length]), 0.7, 0.025 + k * 0.05, -0.6); bk.rotation.y = k * 0.15; }
-  } else if (b.key === 'gardener') {    // a bed with a headboard of leaves and blooms
-    add(rbox(1.08, 0.25, 2.0, 0.04), OAK, 0, 0.17, 0);
-    mattressWithQuilt(g, c, 'leaves');
-    for (let i = 0; i < 22; i++) { const a = Math.PI * (i / 21); const r = 0.55;
-      const lf = add(new THREE.SphereGeometry(0.09, 10, 8), mat([0x86b874, 0x6fa35f, 0x9cc98a][i % 3], 0.8), Math.cos(a) * r, 0.55 + Math.sin(a) * r, -1.0); lf.scale.set(1, 1.3, 0.5);
-      if (i % 3 === 0) add(new THREE.SphereGeometry(0.045, 8, 6), mat(FLOWER_COLS[i % FLOWER_COLS.length]), Math.cos(a) * r, 0.55 + Math.sin(a) * r, -0.94); }
-  } else {                              // Warden: a four-poster with violet drapes
-    add(rbox(1.15, 0.25, 2.05, 0.04), OAK, 0, 0.17, 0);
-    mattressWithQuilt(g, KIRO_VIOLET, 'stars');
-    [[-0.55, -0.98], [0.55, -0.98], [-0.55, 0.98], [0.55, 0.98]].forEach(([x, z]) => add(new THREE.CylinderGeometry(0.035, 0.035, 2.1, 10), OAK, x, 1.05, z));
-    add(new THREE.BoxGeometry(1.2, 0.05, 2.06), mat(pastel(KIRO_VIOLET, 0.5), 0.9), 0, 2.1, 0);
-    const drape = new THREE.MeshStandardMaterial({ color: pastel(KIRO_VIOLET, 0.45), transparent: true, opacity: 0.8, side: THREE.DoubleSide, roughness: 1 });
-    [[-0.57, -0.75], [0.57, -0.75], [-0.57, 0.75], [0.57, 0.75]].forEach(([x, z]) => { const d = add(new THREE.PlaneGeometry(0.45, 1.6), drape, x, 1.3, z); d.rotation.y = Math.PI / 2; });
-  }
+// Each bot sleeps in a modern upholstered platform bed modelled in Blender (assets/props/bed-<key>.glb):
+// a floating frame, a deep mattress with a topper (top at 0.60 m), and a headboard in the bot's own
+// style. The made-up quilt and plump pillows sit on top; the model is coloured per bot here.
+const BED_QUILT = { butler: 'plaid', watchman: 'stars', bughunter: 'patch', scribe: 'stars', gardener: 'leaves', warden: 'stars' };
+function bedFor(g, b) {
+  const c = b.key === 'warden' ? KIRO_VIOLET : b.color, top = 0.6;
+  const holder = new THREE.Group(); holder.position.z = -0.06; g.add(holder);   // headboard flush with the wall
+  propModel(`bed-${b.key}.glb`).then((src) => {
+    const m = src.clone(true);
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      const n = (o.material && o.material.name) || '';
+      o.material = n === 'frame' ? soft(c, 0.72)
+        : n === 'upholstery' ? soft(c, 0.42)
+        : n === 'mattress' ? mat(0xfbf8f3, 0.95)
+        : n === 'light' ? new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc870, emissiveIntensity: 1.6 })
+        : /^book/.test(n) ? mat(BOOK_COLS[Number(n.slice(4)) % BOOK_COLS.length], 0.8)
+        : mat(0xc9a27a, 0.6);   // accent: light oak
+    });
+    holder.add(m);
+  }).catch(() => {});
+  // made up: the quilt folded down from the pillows, two plump pillows at the head
+  const quilt = new THREE.Mesh(rbox(1.04, 0.05, 1.3, 0.025), new THREE.MeshStandardMaterial({ map: quiltTex(c, BED_QUILT[b.key] || 'stars'), roughness: 1 }));
+  quilt.position.set(0, top + 0.015, 0.28); g.add(quilt);
+  const fold = new THREE.Mesh(rbox(1.04, 0.06, 0.16, 0.03), mat(0xfbf7f0, 0.9)); fold.position.set(0, top + 0.03, -0.38); g.add(fold);
+  // one big plump pillow, propped against the headboard by day; at night it lies down under the
+  // bot's head and sinks where the head rests
+  b.headPillow = plumpPillow(g, 0, top, -0.8, 0xffffff, 0, 1.0, true, [0.9, 0.95, 0.62]);
 }
 
 // place each bot's things in its room: spot A by the back wall, spot B in the corner by the door,
@@ -1490,7 +1480,7 @@ const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 // where each bot's painted eyes sit, in the bot's own space (found by rendering each model
 // head-on and locating its two dark eye ovals): [left x, right x, y, front z]
 // mattress top height where it differs from the usual 0.45 m
-const MATTRESS_TOP = { scribe: 0.38, bughunter: 0.4 };
+const MATTRESS_TOP = {};
 const BOT_EYES = {
   gardener: [-0.109, 0.016, 0.927, 0.068], watchman: [-0.084, 0.055, 0.846, 0.118],
   butler: [-0.1, 0.031, 0.79, 0.12], scribe: [-0.06, 0.085, 0.857, 0.095],
@@ -1521,12 +1511,38 @@ const modelCache = {};
 const propModel = (file) => modelCache[file] || (modelCache[file] = LOADER.loadAsync(`./assets/props/${file}`).then((g) => g.scene));
 const quiltModel = () => propModel('quilt.glb');
 // a plump pillow with a sewn seam, ~0.46 x 0.15 x 0.3 m, its underside resting at y
-function plumpPillow(g, x, y, z, color, rotY = 0) {
-  const holder = new THREE.Group(); holder.position.set(x, y + 0.07, z); holder.rotation.y = rotY; holder.scale.set(0.46, 0.46, 0.48); g.add(holder);
+// tilt > 0 stands it up, leaning back against the headboard (toward -z). A dentable pillow gets its
+// own copy of the geometry and a dent(k) that sinks its top where a head rests (k: 0 plump, 1 slept on).
+function plumpPillow(g, x, y, z, color, rotY = 0, tilt = 0, dentable = false, scale = [0.48, 0.74, 0.5]) {
+  const holder = new THREE.Group(); holder.scale.set(...scale); g.add(holder);
+  holder.userData.place = (px, pz, prY, pTilt) => {
+    holder.position.set(px, y + 0.1 + Math.sin(pTilt) * 0.12, pz); holder.rotation.set(-pTilt, prY, 0, 'YXZ');
+  };
+  holder.userData.place(x, z, rotY, tilt);
+  holder.userData.dent = () => {};
   if (!LOADER) return holder;
   propModel('pillow.glb').then((src) => {
     const m = src.clone(true);
-    m.traverse((o) => { if (o.isMesh) o.material = /seam/i.test(o.name + (o.material && o.material.name)) ? mat(0xf3ece2, 0.8) : soft(color, 0.15); });
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      const seam = /seam/i.test(o.name + (o.material && o.material.name));
+      o.material = seam ? mat(0xf3ece2, 0.8) : soft(color, 0.15);
+      if (dentable && !seam) {
+        o.geometry = o.geometry.clone();
+        const pos = o.geometry.attributes.position, base = pos.array.slice();
+        let last = -1;
+        holder.userData.dent = (k) => {
+          if (Math.abs(k - last) < 0.01) return;
+          last = k;
+          for (let i = 0; i < pos.count; i++) {
+            const bx = base[i * 3], by = base[i * 3 + 1], bz = base[i * 3 + 2];
+            const f = by > 0 ? Math.exp(-(bx * bx / 0.035 + bz * bz / 0.05)) : 0;
+            pos.array[i * 3 + 1] = by - k * 0.17 * f;
+          }
+          pos.needsUpdate = true; o.geometry.computeVertexNormals();
+        };
+      }
+    });
     holder.add(m);
   }).catch(() => {});
   return holder;
@@ -1833,16 +1849,21 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
       const r = b.room, bedX = r.x[1] - 0.68, bedZ = CREW_Z[0] + 1.08;
-      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7, top = MATTRESS_TOP[b.key] ?? 0.45;
+      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7, top = MATTRESS_TOP[b.key] ?? 0.6;
       const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
       b.poses = {
         // curled on its side, head on the pillow by the headboard, face toward the room
-        sleep: { p: new THREE.Vector3(bedX, top + size.x * 0.5, bedZ - 0.2 + size.y * 0.5),
+        sleep: { p: new THREE.Vector3(bedX, top + 0.07 + size.x * 0.5, bedZ - 0.08 + size.y * 0.5),
           q: new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, -Math.PI / 2)) },
         work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
         idle: P(...b.at, 0, b.rotY),
       };
       pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
+      { // where this bot's head ends up when it lies down, relative to its bed
+        const e = BOT_EYES[b.key], sl = b.poses.sleep;
+        const head = e ? new THREE.Vector3((e[0] + e[1]) / 2, e[2] - 0.05, -0.05).applyMatrix4(new THREE.Matrix4().compose(sl.p, sl.q, new THREE.Vector3(1, 1, 1))) : null;
+        r.headZ = head ? head.z - bedZ : -0.4;
+      }
       mask = sleepMask(b.key, r.color); if (mask) bot.add(mask);
       // the quilt tucked over a sleeping bot, up to its chin (modelled in Blender: assets/props/quilt.glb,
       // origin on the mattress top, head end toward -z); it rises over the bot once it has lain down
@@ -1901,6 +1922,12 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         cover += ((asleep ? 1 : 0) - cover) * 0.06;
         quilt.visible = cover > 0.02;
         if (mask) mask.visible = cover > 0.5;
+        const hp = b.room.headPillow;
+        if (hp) {
+          const k = Math.min(1, cover * 1.4);
+          hp.userData.place(0, -0.8 + (b.room.headZ + 0.8) * k, 0, 1.0 * (1 - k));
+          hp.userData.dent(Math.max(0, cover * 1.6 - 0.6));
+        }
         quilt.scale.set(1, Math.max(0.001, cover), 1);
       }
       const dim = state === 'sleep' ? 0.25 : 1;
@@ -1977,7 +2004,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       flowerVase(W, b.x[1] - 0.6, 0.755, crewCZ + 0.62, b.color);
       floorPlant(W, (b.x[0] + b.x[1]) / 2 + 1.15, CREW_Z[0] + 0.4, b.color);
       // the bot's bed in the back-right corner, head against the back wall
-      { const bed = new THREE.Group(); bedFor(bed, b, fx); bed.position.set(b.x[1] - 0.68, 0, CREW_Z[0] + 1.08); W.add(bed); }
+      { const bed = new THREE.Group(); bedFor(bed, b); bed.position.set(b.x[1] - 0.68, 0, CREW_Z[0] + 1.08); W.add(bed); }
       // the bot's own things
       characterProps(W, b, fx);
       // pets, scattered so that no two rooms are alike
