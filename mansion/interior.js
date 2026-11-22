@@ -185,23 +185,53 @@ const MAT = {
   sheet: new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 1 }),
   night: new THREE.MeshBasicMaterial({ map: TEX.night }),
   flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.7, 0.3).multiplyScalar(3), toneMapped: false }),
-  // the Crew wing is the one cosy corner of the house: fresh fabric walls, honey-coloured panelling
+  // the Crew wing is the one bright, cosy corner of the house: warm white walls, painted
+  // wainscoting, pale oak boards and a white ceiling
   cosyWall: new THREE.MeshStandardMaterial({
-    roughness: 0.9,
+    roughness: 0.95,
     map: canvasTex(256, 256, (g, w, h) => {
-      // cream wallpaper with soft apricot stripes and little stars between them
-      g.fillStyle = '#f2dfc8'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ecceae';
-      for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 22, h);
-      g.fillStyle = 'rgba(176,120,200,0.55)';
-      for (const [sx, sy] of [[43, 40], [107, 168], [171, 72], [235, 200]]) {
+      // warm white paper with faint blush stripes and a few lavender stars
+      g.fillStyle = '#fbf4ec'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#f5e7da';
+      for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 24, h);
+      g.fillStyle = 'rgba(184,150,230,0.45)';
+      for (const [sx, sy] of [[44, 40], [108, 168], [172, 72], [236, 200]]) {
         g.beginPath();
-        for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 8, a = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+        for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 7, a = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
         g.fill();
       }
     }, true),
   }),
-  cosyPanel: pbr('dark_wooden_planks', { tint: 0xd49a68, normalScale: 0.6 }),
+  cosyPanel: new THREE.MeshStandardMaterial({
+    roughness: 0.7,
+    map: canvasTex(256, 128, (g, w, h) => {
+      // painted cream wainscoting with raised panels
+      g.fillStyle = '#eee2d0'; g.fillRect(0, 0, w, h);
+      for (let x = 8; x < w; x += 64) {
+        g.fillStyle = '#f6ecdf'; g.fillRect(x, 16, 48, h - 32);
+        g.strokeStyle = 'rgba(150,120,90,0.25)'; g.lineWidth = 2; g.strokeRect(x, 16, 48, h - 32);
+      }
+    }, true),
+  }),
+  cosyFloor: new THREE.MeshStandardMaterial({
+    roughness: 0.65,
+    map: canvasTex(512, 512, (g, w, h) => {
+      // pale oak boards, each a slightly different shade, with soft grain
+      for (let y = 0; y < h; y += 32) {
+        const off = ((y / 32) % 3) * 170;
+        for (let x = -off; x < w; x += 512) {
+          const l = 74 + Math.random() * 8;
+          g.fillStyle = `hsl(33, 42%, ${l}%)`; g.fillRect(x, y, 512, 32);
+        }
+        g.fillStyle = 'rgba(120,85,50,0.25)'; g.fillRect(0, y, w, 1.5);
+        g.fillRect(((y / 32) * 173) % w, y, 1.5, 32);
+        g.strokeStyle = 'rgba(140,100,60,0.08)';
+        for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(0, y + 6 + k * 6); g.bezierCurveTo(160, y + 3 + k * 7, 320, y + 10 + k * 5, w, y + 6 + k * 6); g.stroke(); }
+      }
+    }, true),
+  }),
+  cosyTrim: new THREE.MeshStandardMaterial({ color: 0xf3ebe0, roughness: 0.5 }),
+  cosyCeiling: new THREE.MeshStandardMaterial({ color: 0xf8f2ea, roughness: 1 }),
 };
 
 // ---------- geometry helpers ----------
@@ -236,7 +266,7 @@ function wallStrip(group, colliders, p0, p1, normal, y0, y1, cosy = false) {
   if (y1 > top) colliders.push(quad(group, cosy ? MAT.cosyWall : MAT.wall, mid.clone().setY((top + y1) / 2), n, len, y1 - top, cosy ? 1.2 : TILE.wallpaper));
   // mouldings: skirting board, dado rail on top of the panelling, crown under the ceiling
   const strip = (h, d, y) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), MAT.trim);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), cosy ? MAT.cosyTrim : MAT.trim);
     m.position.copy(mid).setY(y).addScaledVector(n, d / 2);
     m.rotation.y = Math.atan2(n.x, n.z);
     group.add(m);
@@ -263,15 +293,20 @@ function plaqueTex(req) {
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
-// a round woven rug in the bot's colour, with a cream border and a ring of little stars
+// a soft pastel of a bot's colour, for the bright rooms
+const pastel = (c, k = 0.55) => new THREE.Color(c).lerp(new THREE.Color(0xfff6ec), k);
+// a darker shade of a bot's colour, readable on cream paper
+const ink = (c) => `#${new THREE.Color(c).lerp(new THREE.Color(0x3a2a20), 0.35).getHexString()}`;
+
+// a round woven rug in a pastel of the bot's colour, with a cream border and a ring of little stars
 function rugTex(color) {
   return canvasTex(512, 512, (g, w, h) => {
-    const c = hex(color);
+    const c = `#${pastel(color).getHexString()}`;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = '#efe0c8'; g.beginPath(); g.arc(w / 2, h / 2, 250, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fbf3e8'; g.beginPath(); g.arc(w / 2, h / 2, 250, 0, Math.PI * 2); g.fill();
     g.fillStyle = c; g.beginPath(); g.arc(w / 2, h / 2, 226, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(w / 2, h / 2, 150, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(40,20,10,0.25)'; g.lineWidth = 2;
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.arc(w / 2, h / 2, 150, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(80,50,30,0.12)'; g.lineWidth = 2;
     for (let r = 20; r < 226; r += 9) { g.beginPath(); g.arc(w / 2, h / 2, r, 0, Math.PI * 2); g.stroke(); }
     g.fillStyle = '#efe0c8';
     for (let i = 0; i < 16; i++) {
@@ -308,11 +343,12 @@ function dashTex(b, reqs) {
   const killed = all.reduce((s, r) => s + (r.mutants?.killed || 0), 0);
   const survivors = all.flatMap((r) => (r.survivors || []).map((s) => ({ ...s, id: r.id })));
   return canvasTex(1024, 640, (g, w, h) => {
-    g.fillStyle = '#0d0a10'; g.fillRect(0, 0, w, h);
-    const c = hex(b.color);
+    g.fillStyle = '#fbf5ec'; g.fillRect(0, 0, w, h);   // cream paper, to suit the bright room
+    const c = ink(b.color);
+    const VC = { guarded: '#c9741f', haunted: '#1d9a5a', untested: '#7a819a' };
     g.fillStyle = c; g.font = '600 20px Inter, sans-serif'; g.textAlign = 'left';
     g.fillText(`KIRO CREW · ${b.role.toUpperCase()}`, 48, 62);
-    g.fillStyle = '#efe6d2'; g.font = '600 64px "Cormorant Garamond", serif';
+    g.fillStyle = '#3a2c22'; g.font = '600 64px "Cormorant Garamond", serif';
     g.fillText(b.name, 48, 128);
     // heartbeat trace
     g.strokeStyle = c; g.lineWidth = 3; g.beginPath();
@@ -324,13 +360,13 @@ function dashTex(b, reqs) {
       g.lineTo(x, y);
     }
     g.stroke();
-    g.fillStyle = 'rgba(239,230,210,0.55)'; g.font = '18px Inter, sans-serif'; g.textAlign = 'right';
+    g.fillStyle = 'rgba(58,44,34,0.55)'; g.font = '18px Inter, sans-serif'; g.textAlign = 'right';
     g.fillText('heartbeat', w - 48, y0 - 14);
     g.textAlign = 'left';
     const rows = [];
     if (b.key === 'warden') {
-      all.forEach((r) => rows.push([`R${r.id}`, r.verdict.toUpperCase(), r.title, VERDICT_COLOR[r.verdict]]));
-      rows.push(['', '', `${n('guarded')} guarded · ${n('haunted')} haunted · ${n('untested')} untested`, '#efe6d2']);
+      all.forEach((r) => rows.push([`R${r.id}`, r.verdict.toUpperCase(), r.title, VC[r.verdict]]));
+      rows.push(['', '', `${n('guarded')} guarded · ${n('haunted')} haunted · ${n('untested')} untested`, '#3a2c22']);
     } else if (b.key === 'butler') {
       rows.push(['worker 1', 'DONE', `mutate the code: ${mutants} mutants planted`, c]);
       rows.push(['worker 2', 'DONE', `trace tests to requirements: ${all.filter((r) => (r.tests || []).length).length} of ${all.length} cited`, c]);
@@ -339,27 +375,27 @@ function dashTex(b, reqs) {
       rows.push(['run', 'GREEN', 'every test passes on the real code', c]);
       rows.push(['mutants', `${killed}/${mutants}`, `caught by the tests (${mutants ? Math.round(100 * killed / mutants) : 0}%)`, c]);
       rows.push(['doors', `${n('guarded')}`, 'rooms locked and guarded tonight', c]);
-      rows.push(['alarms', `${n('haunted')}`, 'rooms where a mutant got through', VERDICT_COLOR.haunted]);
+      rows.push(['alarms', `${n('haunted')}`, 'rooms where a mutant got through', VC.haunted]);
     } else if (b.key === 'scribe') {
       // the spec, requirement by requirement, and whether any test cites it
-      all.forEach((r) => rows.push([`R${r.id}`, (r.tests || []).length ? `${r.tests.length} cited` : 'uncited', r.title, (r.tests || []).length ? c : VERDICT_COLOR.untested]));
+      all.forEach((r) => rows.push([`R${r.id}`, (r.tests || []).length ? `${r.tests.length} cited` : 'uncited', r.title, (r.tests || []).length ? c : VC.untested]));
     } else if (b.key === 'gardener') {
       // the steering rules every change has to grow along
       rows.push(['rule 1', 'STEER', 'every test names the requirement it proves, e.g. [R1.2]', c]);
       rows.push(['rule 2', 'STEER', 'no test that passes whatever the code does', c]);
       rows.push(['rule 3', 'STEER', 'no requirement is done until a mutant has been caught', c]);
-      rows.push(['weeds', `${n('untested')}`, 'requirements no test has reached yet', VERDICT_COLOR.untested]);
+      rows.push(['weeds', `${n('untested')}`, 'requirements no test has reached yet', VC.untested]);
     } else if (b.key === 'bughunter') {
-      survivors.slice(0, 9).forEach((s) => rows.push([`R${s.id}`, `${s.file.split('/').pop()}:${s.line}`, `${s.original}  →  ${s.mutated || '(removed)'}`, VERDICT_COLOR.haunted]));
-      rows.push(['', '', `${survivors.length} bugs still loose`, '#efe6d2']);
+      survivors.slice(0, 9).forEach((s) => rows.push([`R${s.id}`, `${s.file.split('/').pop()}:${s.line}`, `${s.original}  →  ${s.mutated || '(removed)'}`, VC.haunted]));
+      rows.push(['', '', `${survivors.length} bugs still loose`, '#3a2c22']);
     }
     const lh = rows.length > 8 ? 30 : 44;
     rows.forEach(([a, bb, t, col], i) => {
       const y = 228 + i * lh;
       g.font = `600 ${lh > 40 ? 22 : 18}px "JetBrains Mono", monospace`;
-      g.fillStyle = 'rgba(239,230,210,0.8)'; g.fillText(a, 48, y);
+      g.fillStyle = 'rgba(58,44,34,0.85)'; g.fillText(a, 48, y);
       g.fillStyle = col; g.fillText(bb, 170, y);
-      g.fillStyle = 'rgba(239,230,210,0.75)'; g.font = `${lh > 40 ? 22 : 18}px Inter, sans-serif`;
+      g.fillStyle = 'rgba(58,44,34,0.8)'; g.font = `${lh > 40 ? 22 : 18}px Inter, sans-serif`;
       // one line each, cut with an ellipsis
       const tx = b.key === 'bughunter' ? 400 : 330, maxW = w - tx - 48;
       let s = String(t);
@@ -739,10 +775,10 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         else box(world, MAT.boards, len, h - y0, d, mid, y0, cz);
       }
     } else {
-      const fm = r.type === 'room' || r.type === 'hall' || r.type === 'crew' ? MAT.floor : MAT.boards;
-      quad(world, fm, new THREE.Vector3(cx, r.y, cz), new THREE.Vector3(0, 1, 0), w, d, fm === MAT.floor ? TILE.parquet : TILE.planks);
+      const fm = r.type === 'crew' ? MAT.cosyFloor : r.type === 'room' || r.type === 'hall' ? MAT.floor : MAT.boards;
+      quad(world, fm, new THREE.Vector3(cx, r.y, cz), new THREE.Vector3(0, 1, 0), w, d, fm === MAT.cosyFloor ? 2.4 : fm === MAT.floor ? TILE.parquet : TILE.planks);
     }
-    quad(world, MAT.ceiling, new THREE.Vector3(cx, ceilAt(r), cz), new THREE.Vector3(0, -1, 0), w, d, TILE.plaster);
+    quad(world, r.type === 'crew' ? MAT.cosyCeiling : MAT.ceiling, new THREE.Vector3(cx, ceilAt(r), cz), new THREE.Vector3(0, -1, 0), w, d, TILE.plaster);
 
     // walls: walk each edge, keep segments where the neighbour is not walkable at this height
     const edges = [
@@ -907,9 +943,12 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const l = new THREE.PointLight(b.color, 3, 10, 1.6);
     l.position.set(cx, 2.8, crewCZ);
     scene.add(l);
-    const warm = new THREE.PointLight(0xffc080, 7, 13, 1.5);
-    warm.position.set(cx, 2.8, crewCZ + 1.5);
-    scene.add(warm);
+    // bright, warm lamps front and back, so the room reads light and cosy
+    [[crewCZ + 2.2, 9], [crewCZ - 2.0, 7]].forEach(([lz, p]) => {
+      const warm = new THREE.PointLight(0xffe0b8, p, 14, 1.2);
+      warm.position.set(cx, 3.3, lz);
+      scene.add(warm);
+    });
     // cosy touches: a round rug, fairy lights sagging along both side walls, bunting over the dashboard
     const rug = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshStandardMaterial({ map: rugTex(b.color), transparent: true, roughness: 1 }));
     rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0.012, crewCZ + 0.8); world.add(rug);
@@ -924,7 +963,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         bulb.position.set(wx, 3.45 - sag, z); world.add(bulb);
       }
     });
-    const flagCols = [b.color, 0xefe0c8, 0xff9a3c];
+    const flagCols = [pastel(b.color, 0.3), new THREE.Color(0xfbf3e8), pastel(0xffb070, 0.3)];
     for (let i = 0; i < 13; i++) {
       const fx0 = cx - 1.8 + i * 0.3, sag = Math.sin((i / 12) * Math.PI) * 0.18;
       const flag = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 3), new THREE.MeshStandardMaterial({ color: flagCols[i % 3], roughness: 0.9 }));
@@ -934,7 +973,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     fx.ticks.push((t) => {
       const p = (t + off) % 4;
       const bump = (c) => Math.exp(-(((p - c) / 0.09) ** 2));
-      l.intensity = 2 + 6 * bump(0.2) + 4 * bump(0.5);
+      l.intensity = 0.6 + 3 * bump(0.2) + 2 * bump(0.5);
     });
   });
 
@@ -947,7 +986,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   // the Night Watchman is out on his rounds in the corridor
   const BOTS = CREW.filter((b) => b.model).map((b, k) => {
     const cx = (b.x[0] + b.x[1]) / 2;
-    const power = b.key === 'butler' ? 0.8 : b.key === 'watchman' ? 1.6 : 1.3;
+    // soft glows: the rooms are bright now, so a strong coloured light would tint the white bodies
+    const power = b.key === 'butler' ? 0.5 : b.key === 'watchman' ? 1.6 : 0.6;
     return {
       name: b.model, phase: k * 1.7, flicker: b.flicker, patrol: b.patrol,
       at: b.patrol ? [(b.patrol[0] + b.patrol[1]) / 2, 0.3, COR_Z[0] + 0.9] : [cx, 0.3, crewCZ + 1.2],
@@ -1033,7 +1073,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // Crew wing: the dashboard on the back wall, a bookcase of memories, a table with glowing memory jars
     crewDash.forEach(({ b, cx, dash }) => {
       const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
-      if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.55; }
+      if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.2; }
       place(world, props, 'bookcase', b.x[0] + 0.32, 0, crewCZ, Math.PI / 2);
       // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
       place(world, props, 'armchair', b.x[0] + 1.3, 0, CREW_Z[1] - 1.6, 2.4, 0.95);
