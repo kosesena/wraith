@@ -97,14 +97,80 @@ function radialTexture(stops, size = 256) {
   return t;
 }
 
-// moon disc
-const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-  map: radialTexture([[0, 'rgba(235,240,255,1)'], [0.32, 'rgba(220,228,255,0.95)'], [0.36, 'rgba(160,180,255,0.25)'], [1, 'rgba(120,140,255,0)']]),
-  fog: false, depthWrite: false, transparent: true,
-}));
-moonSprite.position.set(-48, 46, -90);
-moonSprite.scale.setScalar(22);
+// a big orange harvest moon, mottled with maria and craters, with a warm halo; now and then a
+// witch on her broom crosses it, a few bats wheel about it
+const moonTex = (() => {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), R = S * 0.3, cx = S / 2, cy = S / 2;
+  const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, S / 2);
+  halo.addColorStop(0, 'rgba(255,150,60,0.55)'); halo.addColorStop(0.4, 'rgba(255,120,40,0.18)'); halo.addColorStop(1, 'rgba(255,100,30,0)');
+  g.fillStyle = halo; g.fillRect(0, 0, S, S);
+  const disc = g.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.1, cx, cy, R);
+  disc.addColorStop(0, '#ffd48a'); disc.addColorStop(0.65, '#f7a640'); disc.addColorStop(1, '#d9741c');
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = disc; g.fillRect(0, 0, S, S);
+  // maria: soft darker seas; craters: small rings
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 9; i++) {
+    const x = cx + (rnd() - 0.5) * R * 1.4, y = cy + (rnd() - 0.5) * R * 1.4, r = R * (0.12 + rnd() * 0.22);
+    const m = g.createRadialGradient(x, y, 0, x, y, r); m.addColorStop(0, 'rgba(150,70,20,0.35)'); m.addColorStop(1, 'rgba(150,70,20,0)');
+    g.fillStyle = m; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = cx + (rnd() - 0.5) * R * 1.8, y = cy + (rnd() - 0.5) * R * 1.8, r = 2 + rnd() * 9;
+    g.strokeStyle = 'rgba(140,60,15,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(255,220,160,0.15)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.6, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true }));
+moonSprite.position.set(-36, 33, -90);
+moonSprite.scale.setScalar(36);
 scene.add(moonSprite);
+const silhouette = (draw, w = 256, h = 128) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = '#0b0608'; g.strokeStyle = '#0b0608'; g.lineCap = 'round'; draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+// witch on a broom, flying left to right, cloak streaming behind
+const witchTex = silhouette((g, w, h) => {
+  g.lineWidth = 5; g.beginPath(); g.moveTo(w * 0.06, h * 0.64); g.lineTo(w * 0.86, h * 0.56); g.stroke();
+  g.beginPath(); g.moveTo(w * 0.06, h * 0.64); g.lineTo(w * -0.02, h * 0.52); g.lineTo(w * 0.0, h * 0.78); g.fill();       // bristles
+  g.beginPath(); g.moveTo(w * 0.44, h * 0.6); g.quadraticCurveTo(w * 0.5, h * 0.36, w * 0.58, h * 0.34); g.lineTo(w * 0.62, h * 0.58); g.fill();   // body
+  g.beginPath(); g.moveTo(w * 0.5, h * 0.4); g.quadraticCurveTo(w * 0.3, h * 0.36, w * 0.18, h * 0.5); g.quadraticCurveTo(w * 0.34, h * 0.48, w * 0.46, h * 0.56); g.fill();   // cloak
+  g.beginPath(); g.arc(w * 0.6, h * 0.28, h * 0.07, 0, Math.PI * 2); g.fill();                                               // head
+  g.beginPath(); g.moveTo(w * 0.53, h * 0.24); g.lineTo(w * 0.69, h * 0.22); g.lineTo(w * 0.56, h * 0.02); g.fill();      // hat
+  g.beginPath(); g.moveTo(w * 0.66, h * 0.29); g.lineTo(w * 0.71, h * 0.32); g.lineTo(w * 0.65, h * 0.33); g.fill();      // nose
+  g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.57, h * 0.44); g.lineTo(w * 0.7, h * 0.55); g.stroke();                   // arm to broom
+  g.beginPath(); g.moveTo(w * 0.52, h * 0.58); g.lineTo(w * 0.5, h * 0.78); g.stroke();                                     // leg
+});
+const flyer = new THREE.Sprite(new THREE.SpriteMaterial({ map: witchTex, fog: false, depthWrite: false, transparent: true }));
+flyer.scale.set(9, 4.5, 1); flyer.visible = false; scene.add(flyer);
+const batTex = silhouette((g, w, h) => {
+  const x = w / 2, y = h / 2, s = h / 40;
+  g.beginPath(); g.moveTo(x, y);
+  g.quadraticCurveTo(x - 20 * s, y - 18 * s, x - 46 * s, y - 6 * s); g.quadraticCurveTo(x - 34 * s, y + 2 * s, x - 30 * s, y + 12 * s);
+  g.quadraticCurveTo(x - 18 * s, y + 4 * s, x, y + 12 * s);
+  g.quadraticCurveTo(x + 18 * s, y + 4 * s, x + 30 * s, y + 12 * s); g.quadraticCurveTo(x + 34 * s, y + 2 * s, x + 46 * s, y - 6 * s);
+  g.quadraticCurveTo(x + 20 * s, y - 18 * s, x, y); g.fill();
+}, 128, 64);
+const moonBats = Array.from({ length: 5 }, (_, i) => {
+  const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: batTex, fog: false, depthWrite: false, transparent: true }));
+  b.userData = { r: 14 + i * 3.5, sp: 0.18 + i * 0.05, ph: i * 1.7, s: 1.6 + (i % 3) * 0.5 }; scene.add(b); return b;
+});
+function moonTick(t) {
+  const m = moonSprite.position;
+  // the witch crosses every 26 s, rising slightly, bobbing on her broom
+  const k = (t % 26) / 9;
+  flyer.visible = k < 1;
+  if (flyer.visible) flyer.position.set(m.x - 34 + k * 68, m.y - 6 + k * 8 + Math.sin(t * 3) * 0.6, m.z + 2);
+  moonBats.forEach((b) => {
+    const { r, sp, ph, s } = b.userData, a = t * sp + ph;
+    b.position.set(m.x + Math.cos(a) * r, m.y + Math.sin(a * 1.3) * r * 0.5, m.z + 3);
+    b.scale.set(s * (0.55 + 0.45 * Math.abs(Math.sin(t * 9 + ph))), s * 0.5, 1);   // wings beat
+  });
+}
 
 // stars
 {
@@ -946,6 +1012,7 @@ renderer.setAnimationLoop(() => {
   const lt = t - lightning.t;
   const flash = lt >= 0 && lt < 0.6 ? Math.max(0, 1 - lt / 0.12) + (lt > 0.22 ? Math.max(0, 0.7 - (lt - 0.22) / 0.2) : 0) : 0;
   moon.intensity = 1.6 + flash * 9;
+  moonTick(t);
   scene.background.copy(NIGHT).lerp(new THREE.Color(0x6a7aa8), Math.min(1, flash * 0.6));
   scene.fog.color.copy(scene.background);
   mists.forEach((m) => {
