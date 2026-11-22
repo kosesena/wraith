@@ -161,3 +161,17 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 2. THE SYSTEM SHALL provide a Stryker config with `coverageAnalysis: "perTest"` and the `json` reporter.
 3. WHEN `wraith gate` is run on wraith-core's own spec and report, THE SYSTEM SHALL exit 0 for every requirement that has a task.
 4. THE SYSTEM SHALL include fixtures: a small spec, tests, and a hand-written Stryker report, with one Guarded, one Haunted and one Untested requirement, and the expected `verdicts.json` written by hand.
+
+### Requirement 11: Proof page
+
+**User Story:** As a team delivering a product built from a Kiro spec, I want to hand the customer one page that shows, requirement by requirement, the evidence that its tests guard it, so that "done" is something they can check.
+
+#### Acceptance Criteria
+
+1. WHEN `wraith proof` is run, THE SYSTEM SHALL read `.wraith/verdicts.json` under the project root and write one self-contained HTML file to `--out <path>`, default `.wraith/proof.html`, with no external resources.
+2. THE SYSTEM SHALL state on the page the spec name, the time of the scan (`generatedAt`) and the number of Guarded, Haunted and Untested requirements.
+3. THE SYSTEM SHALL list every requirement in the order of the verdicts file, with its ID, its text, its verdict, the mutants caught out of those covered, and the tests that cite it.
+4. WHEN every requirement is Guarded, THE SYSTEM SHALL headline the page `N of N requirements guarded`; OTHERWISE it SHALL headline it `Not proven: K of N requirements guarded` and list each survivor of every Haunted requirement (file, line, original and mutated code).
+5. THE SYSTEM SHALL escape every text taken from the spec, the tests and the code as HTML.
+6. IF the verdicts file holds sample data, THEN THE SYSTEM SHALL fail with exit code 2 and write no page.
+7. WHEN the same verdicts file is given twice, THE SYSTEM SHALL write byte-identical pages.

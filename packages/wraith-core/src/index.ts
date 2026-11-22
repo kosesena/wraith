@@ -6,5 +6,6 @@ export { computeVerdicts } from './verdicts.js';
 export { buildVerdictsFile, serializeVerdicts, writeVerdictsAtomic } from './output.js';
 export { scan, judgeGate, loadVerdicts } from './pipeline.js';
 export { renderTable } from './table.js';
+export { renderProof } from './proof.js';
 export { WraithError } from './errors.js';
 export type * from './types.js';

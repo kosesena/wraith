@@ -5,12 +5,16 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { WraithError } from './errors.js';
 import { judgeGate, loadVerdicts, parseReqList, scan } from './pipeline.js';
+import { renderProof } from './proof.js';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { renderSurvivors, renderTable, useColour } from './table.js';
 
 const USAGE = `wraith — do the tests that claim to validate a Kiro requirement actually protect it?
 
   wraith scan [--spec <name>] [--report <mutation.json>] [--root <dir>] [--kiro <dir>] [--tests <dir>]
   wraith gate [--req 1.2,1.3] [--report <mutation.json>] [--spec <name>] [--root <dir>] [--kiro <dir>] [--tests <dir>]
+  wraith proof [--out <file.html>] [--root <dir>]
 `;
 
 export interface IO {
@@ -21,14 +25,14 @@ export interface IO {
 
 export async function main(argv: string[], io: IO = { out: process.stdout, err: process.stderr, env: process.env }): Promise<number> {
   const [cmd, ...rest] = argv;
-  if (cmd !== 'scan' && cmd !== 'gate') {
+  if (cmd !== 'scan' && cmd !== 'gate' && cmd !== 'proof') {
     io.out.write(USAGE);
     return cmd === undefined || cmd === '--help' || cmd === '-h' ? 0 : 2;
   }
   try {
     const { values } = parseArgs({
       args: rest,
-      options: { spec: { type: 'string' }, report: { type: 'string' }, root: { type: 'string' }, req: { type: 'string' }, kiro: { type: 'string' }, tests: { type: 'string' } },
+      options: { spec: { type: 'string' }, report: { type: 'string' }, root: { type: 'string' }, req: { type: 'string' }, kiro: { type: 'string' }, tests: { type: 'string' }, out: { type: 'string' } },
       strict: true,
     });
     const root = values.root ?? process.cwd();
@@ -39,6 +43,17 @@ export async function main(argv: string[], io: IO = { out: process.stdout, err: 
       io.out.write(`spec ${res.spec}\n\n${renderTable(res.file.requirements, colour)}`);
       for (const w of res.file.warnings ?? []) io.err.write(`warning: ${w}\n`);
       io.out.write(`\nwrote ${res.written}\n`);
+      return 0;
+    }
+
+    if (cmd === 'proof') {
+      // Requirement 11: one self-contained page of evidence, from the last scan
+      const v = await loadVerdicts(root);
+      if (v.sample === true) throw new WraithError('verdicts.json holds sample data, which proves nothing; run wraith scan');
+      const out = values.out ? resolve(root, values.out) : join(root, '.wraith', 'proof.html');
+      await mkdir(dirname(out), { recursive: true });
+      await writeFile(out, renderProof(v));
+      io.out.write(`wrote ${out}\n`);
       return 0;
     }
 
