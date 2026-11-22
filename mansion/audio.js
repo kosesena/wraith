@@ -137,6 +137,22 @@ export function creak() {
   th.start(t + 1.6); th.stop(t + 2.3);
 }
 
+// one stair tread giving under a foot: a short, pitched groan of old wood, ~0.4 s
+export function stepCreak(k = 0) {
+  if (!ctx || !started) return;
+  const t = ctx.currentTime, f0 = 90 + (k % 5) * 14;
+  const o = ctx.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.45, t + 0.18); o.frequency.linearRampToValueAtTime(f0 * 1.1, t + 0.38);
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + (k % 3) * 220; bp.Q.value = 8;
+  const chatter = ctx.createGain(); chatter.gain.value = 0;
+  const sq = ctx.createOscillator(); sq.type = 'square'; sq.frequency.value = 28 + (k % 4) * 5;
+  const sqg = ctx.createGain(); sqg.gain.value = 0.5; sq.connect(sqg).connect(chatter.gain);
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.32, t + 0.04); env.gain.linearRampToValueAtTime(0, t + 0.42);
+  o.connect(bp).connect(chatter).connect(env); env.connect(master); env.connect(reverb);
+  o.start(t); sq.start(t); o.stop(t + 0.45); sq.stop(t + 0.45);
+}
+
 // distant rolling thunder: low-passed noise with a slow, uneven decay
 export function thunder() {
   if (!ctx || !started) return;

@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLightPool } from './lightpool.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { premiumTable, PREMIUM_CHAIRS, PREMIUM_TOP } from './premium-table.js';
+import { stepCreak, cackle } from './audio.js';
 
 const STORY = 4.0;
 const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -1298,6 +1299,98 @@ function place(group, props, name, x, y, z, rotY = 0, scale = 1) {
 }
 
 // a gilded frame around an oil painting, hung on a wall (rotY: 0 faces +z, PI/2 faces +x, -PI/2 faces -x)
+// The stair is haunted: every step Kiro takes flashes its riser blood red, poison green or violet,
+// and at the same moment a backlit shadow rears up on the landing wall ahead (a clawed hand, a
+// witch, a giant spider, the reaper), a different one for each quarter of the flight.
+function stairScare(world, fx, getWalker) {
+  const c0 = COR_Z[0], steps = 16, run = 8, rise = STORY, depth = run / steps, h = rise / steps;
+  const COLORS = [new THREE.Color(1.0, 0.08, 0.06), new THREE.Color(0.35, 1.0, 0.25), new THREE.Color(0.65, 0.2, 1.0)];
+  const risers = [];
+  for (let i = 0; i < steps; i++) {
+    const m = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(2.7, h * 0.92), m);
+    r.position.set(0, i * h + h / 2, c0 - i * depth + 0.006);
+    world.add(r); risers.push({ m, glow: 0, color: COLORS[i % 3] });
+  }
+  const shape = (draw) => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d');
+    const rg = g.createRadialGradient(256, 270, 20, 256, 270, 250);
+    rg.addColorStop(0, 'rgba(255,255,255,0.95)'); rg.addColorStop(0.55, 'rgba(255,255,255,0.45)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#000'; g.strokeStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round';
+    draw(g);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  const shadows = [
+    shape((g) => {   // a clawed hand reaching up
+      g.beginPath(); g.moveTo(200, 512); g.lineTo(215, 330); g.quadraticCurveTo(256, 300, 300, 330); g.lineTo(318, 512); g.fill();
+      [[-60, -150, -0.35], [-22, -190, -0.12], [18, -200, 0.08], [56, -175, 0.3], [-80, -60, -0.9]].forEach(([dx, dy, a]) => {
+        g.lineWidth = 22; g.beginPath(); g.moveTo(258 + dx * 0.4, 330); g.quadraticCurveTo(258 + dx, 330 + dy * 0.6, 258 + dx + Math.sin(a) * 30, 330 + dy); g.stroke();
+        g.beginPath(); g.moveTo(258 + dx + Math.sin(a) * 30 - 8, 330 + dy + 6); g.lineTo(258 + dx + Math.sin(a) * 30 + 14, 330 + dy - 34); g.lineTo(258 + dx + Math.sin(a) * 30 + 10, 330 + dy + 4); g.fill();
+      });
+    }),
+    shape((g) => {   // a witch in profile, hooked nose and hat
+      g.beginPath(); g.moveTo(150, 512); g.quadraticCurveTo(170, 330, 250, 300); g.quadraticCurveTo(330, 320, 360, 512); g.fill();
+      g.beginPath(); g.arc(255, 255, 58, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(300, 250); g.lineTo(352, 278); g.lineTo(300, 272); g.fill();
+      g.beginPath(); g.moveTo(296, 292); g.lineTo(322, 300); g.lineTo(296, 304); g.fill();
+      g.beginPath(); g.ellipse(250, 205, 118, 18, -0.08, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(190, 205); g.quadraticCurveTo(230, 120, 220, 40); g.quadraticCurveTo(268, 110, 305, 200); g.fill();
+      g.lineWidth = 16; g.beginPath(); g.moveTo(190, 380); g.quadraticCurveTo(140, 300, 120, 250); g.stroke();
+      [[118, 250, 90, 230], [118, 250, 100, 215], [118, 250, 122, 210]].forEach(([a, b, c2, d]) => { g.lineWidth = 9; g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); });
+    }),
+    shape((g) => {   // a giant spider dropping on its thread
+      g.lineWidth = 5; g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 200); g.stroke();
+      g.beginPath(); g.ellipse(256, 270, 62, 78, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(256, 190, 36, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 14;
+      for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const y = 215 + i * 22;
+        g.beginPath(); g.moveTo(256, y); g.quadraticCurveTo(256 + sx * (120 + i * 10), y - 90 + i * 20, 256 + sx * (180 + i * 12), y + 60 + i * 40); g.stroke();
+      }
+    }),
+    shape((g) => {   // the reaper: hood, robe and scythe
+      g.beginPath(); g.moveTo(170, 512); g.quadraticCurveTo(180, 330, 205, 240); g.quadraticCurveTo(256, 140, 310, 240); g.quadraticCurveTo(335, 330, 345, 512); g.fill();
+      g.lineWidth = 12; g.beginPath(); g.moveTo(380, 500); g.lineTo(350, 90); g.stroke();
+      g.beginPath(); g.moveTo(350, 92); g.quadraticCurveTo(250, 40, 170, 120); g.quadraticCurveTo(250, 80, 345, 120); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.0)';
+    }),
+  ];
+  const tint = [new THREE.Color(1.0, 0.25, 0.15), new THREE.Color(0.4, 1.0, 0.35), new THREE.Color(0.75, 0.35, 1.0), new THREE.Color(1.0, 0.25, 0.15)];
+  const wallMat = new THREE.MeshBasicMaterial({ map: shadows[0], transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), wallMat);
+  wall.position.set(0, STORY + 1.75, c0 - run - 2 + 0.03);
+  wall.userData.noCull = true;
+  world.add(wall);
+  let lastStep = -1, scare = 0, band = -1, lastCackle = -10;
+  fx.ticks.push((t) => {
+    const w = getWalker && getWalker();
+    if (!w) return;
+    const on = Math.abs(w.pos.x) < 1.4 && w.pos.z < c0 && w.pos.z > c0 - run && w.floor < rise + 0.1;
+    const step = on ? Math.min(steps - 1, Math.floor((c0 - w.pos.z) / depth)) : -1;
+    if (step >= 0 && step !== lastStep) {
+      risers[step].glow = 1;
+      stepCreak(step);                                    // every tread groans
+      const b = Math.min(3, Math.floor(step / 4));
+      if (b !== band) { band = b; wallMat.map = shadows[b]; wallMat.needsUpdate = true; }
+      // a witch's cackle with each new shadow, at most every 4 s
+      if (lastStep >= 0 && step % 4 === 0 && t - lastCackle > 4) { cackle(); lastCackle = t; }
+      scare = 1;
+    }
+    lastStep = step;
+    for (const r of risers) {
+      if (r.glow <= 0) continue;
+      r.glow = Math.max(0, r.glow - 0.016 * 1.4);
+      r.m.opacity = r.glow; r.m.color.copy(r.color).multiplyScalar(1.6 * r.glow);
+    }
+    scare = Math.max(0, scare - 0.016 * 0.9);
+    const k = Math.min(1, scare * 1.6);
+    wallMat.opacity = k * (0.85 + 0.15 * Math.sin(t * 23));
+    if (band >= 0) wallMat.color.copy(tint[band]).multiplyScalar(1.4);
+    wall.scale.setScalar(0.9 + 0.15 * (1 - scare));
+  });
+}
+
 // Halloween on the main stair: a garland of warm and violet bulbs swagged along both walls at
 // handrail height, with little glowing ghosts and jack-o'-lanterns hanging from it
 function stairGarland(world) {
@@ -2566,6 +2659,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     place(world, props, 'pumpkins', 2.2, 0, -7.6, -0.6, 0.7);
     const hp = new THREE.PointLight(0xff8a30, 2.5, 4, 1.8); hp.position.set(2.2, 0.5, -7.3); scene.add(hp);
     stairGarland(world);
+    stairScare(world, fx, () => walker);
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
     // Crew wing: the dashboard on the back wall, a white bookcase of memories, an oak table with glowing memory jars
