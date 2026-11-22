@@ -216,11 +216,13 @@ def prove(app, name, order, rounds, version):
             crew(f"Still haunted after {rounds} rounds: {len(haunted)} requirements", phase="hunt", order=order)
             sys.exit(1)
         hunted += 1
-        crew(f"Round {rnd + 1}: the Bug Hunter is after {len(surv)} surviving bugs", working=["bughunter"], phase="hunt", order=order,
-             lines={"warden": f"{len(haunted)} requirements are haunted: {len(surv)} planted bugs got past the tests.",
-                    "bughunter": "On it. One assertion per survivor."})
+        untested = [r["id"] for r in haunted if r["verdict"] == "untested"]
+        what = f"{len(surv)} surviving bugs" + (f" and {len(untested)} untested requirements" if untested else "")
+        crew(f"Round {rnd + 1}: the Bug Hunter is after {what}", working=["bughunter"], phase="hunt", order=order,
+             lines={"warden": f"{len(haunted) - len(untested)} requirements are haunted ({len(surv)} planted bugs got past the tests)" + (f", {len(untested)} have no test at all." if untested else "."),
+                    "bughunter": "On it. One assertion per survivor, and a test for every untested requirement."})
         kiro(app, f"v{version}-hunt{rnd + 1}", f"""
-You are the Bug Hunter of a Kiro Crew, round {rnd + 1}. Work only in {app}. WRAITH judged {len(haunted)} requirements Haunted: {len(surv)} planted bugs in src survive every test. Read .wraith/verdicts.json for each survivor's file, line, original and mutated code. Strengthen the tests so each one fails: exact values, boundaries, both sides of every condition. Name tests with the [Rx.y] they prove, expected values by hand. Prefer simplifying src over excusing a mutant; never add a Stryker disable without proving the mutant equivalent. Throwaway scripts only in .scratch/ there. Keep npx vitest run green. Finish with what you changed.
+You are the Bug Hunter of a Kiro Crew, round {rnd + 1}. Work only in {app}. WRAITH reports {len(surv)} planted bugs surviving every test{f" and untested requirements {', '.join(untested[:12])}" if untested else ""}. Read .wraith/verdicts.json for each survivor's file, line, original and mutated code; write tests for untested ones. Strengthen the tests so each one fails: exact values, boundaries, both sides of every condition. Name tests with the [Rx.y] they prove, expected values by hand. Prefer simplifying src over excusing a mutant; never add a Stryker disable without proving the mutant equivalent. Throwaway scripts only in .scratch/ there. Keep npx vitest run green. Finish with what you changed.
 """)
     crew("The Night Watchman is running the gate", working=["watchman"], phase="gate", order=order)
     g = npx(app, "wraith", "gate")
