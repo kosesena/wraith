@@ -1769,7 +1769,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   // the stairwell is open to the first-floor galleries above, but at ground level its sides back onto
   // the Crew rooms: close them with solid walls up to the gallery floor so those rooms never show through
-  [-1, 1].forEach((side) => box(world, MAT.wall, 0.4, STORY, 8.2, side * 1.6, 0, COR_Z[0] - 4.1));
+  // kept 2 cm clear of the Crew room walls so no two faces share a plane (that flickers)
+  [-1, 1].forEach((side) => box(world, MAT.wall, 0.34, STORY - 0.02, 8.16, side * 1.6, 0, COR_Z[0] - 4.1));
   // corridor sconces
   [0, STORY, 2 * STORY].forEach((y, lv) => {
     // ground floor: between the Crew wing's doors

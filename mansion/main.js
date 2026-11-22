@@ -802,11 +802,13 @@ function adapt(frame) {
   quality.acc = 0; quality.n = 0;
   // first trade pixels, then (indoors) the ambient-occlusion pass, which draws the scene a second time;
   // give them back in the opposite order once frames are comfortably fast
+  // ambient occlusion switches at most once every 20 s: flipping it back and forth makes walls flicker
+  const aoMay = performance.now() - (quality.aoAt || 0) > 20000;
   if (avg > 1 / 40) {
     if (quality.ratio > 1) applyRatio(Math.max(1, quality.ratio - 0.25));
-    else if (mode === 'inside' && gtao.enabled) { gtao.enabled = false; quality.aoOffAt = avg; }
+    else if (mode === 'inside' && gtao.enabled && aoMay) { gtao.enabled = false; quality.aoOffAt = avg; quality.aoAt = performance.now(); }
   } else if (avg < 1 / 58) {
-    if (mode === 'inside' && !gtao.enabled && avg < (quality.aoOffAt || 1) * 0.45) gtao.enabled = true;
+    if (mode === 'inside' && !gtao.enabled && aoMay && avg < (quality.aoOffAt || 1) * 0.45) { gtao.enabled = true; quality.aoAt = performance.now(); }
     else if (quality.ratio < quality.max) applyRatio(Math.min(quality.max, quality.ratio + 0.25));
   }
 }

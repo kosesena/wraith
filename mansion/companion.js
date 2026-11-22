@@ -26,10 +26,12 @@ function gait(mesh, uniforms) {
         // diagonal pairs: front-left with back-right, front-right with back-left
         float pair = abs(front - left);
         float ph = uPhase + pair * 3.14159;
-        transformed.z += inLeg * fromHip * sin(ph) * uL * 0.12 * uSpeed;
-        transformed.y += inLeg * fromHip * max(0.0, cos(ph)) * uH * 0.06 * uSpeed;
+        // a longer stride, and the paw lifts only while it swings forward
+        transformed.z += inLeg * fromHip * sin(ph) * uL * 0.2 * uSpeed;
+        transformed.y += inLeg * fromHip * max(0.0, cos(ph)) * uH * 0.1 * uSpeed;
         // a little roll of the spine and a bob through the whole body
-        transformed.y += (1.0 - inLeg) * abs(sin(uPhase)) * uH * 0.025 * uSpeed;
+        transformed.y += (1.0 - inLeg) * abs(sin(uPhase)) * uH * 0.035 * uSpeed;
+        transformed.x += (1.0 - inLeg) * sin(uPhase) * uH * 0.015 * uSpeed;   // the weight shifts side to side
       `);
   };
   mesh.material.needsUpdate = true;
@@ -92,8 +94,10 @@ export function createCat(loader) {
       const dist = to.length();
       const want = dist > 0.15 ? Math.min(4.2, dist * 2.2) : 0;
       speed += (want - speed) * Math.min(1, dt * 5);
+      let moved = 0;
       if (speed > 0.02 && dist > 1e-4) {
-        pos.addScaledVector(to.normalize(), Math.min(dist, speed * dt));
+        moved = Math.min(dist, speed * dt);
+        pos.addScaledVector(to.normalize(), moved);
         const heading = Math.atan2(to.x, to.z);
         facing += Math.atan2(Math.sin(heading - facing), Math.cos(heading - facing)) * Math.min(1, dt * 8);
       }
@@ -105,7 +109,8 @@ export function createCat(loader) {
       if (walking) walking.visible = moving || idle < 0.6;
       if (sitting) sitting.visible = !(walking && walking.visible);
       uniforms.uSpeed.value = Math.min(1, speed / 2.5);
-      uniforms.uPhase.value += dt * (4 + speed * 4.5);
+      // the legs cycle with the ground covered, so the paws never skate: one stride per 0.32 m
+      uniforms.uPhase.value += (moved / 0.32) * Math.PI;
       group.position.copy(pos);
       group.rotation.y = facing;
     },

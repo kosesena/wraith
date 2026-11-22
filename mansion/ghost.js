@@ -23,12 +23,12 @@ function clothify(mesh, uniforms, hold = null) {
         float w = smoothstep(0.22, 1.0, h) * smoothstep(uHoldR * 0.7, uHoldR * 1.4, distance(transformed, uHold));
         float w2 = w * w;
         float A = uHeight;
-        float phase = uTime * (2.4 + uSpeed * 2.0) - h * 7.0;
-        float ripple = sin(phase + transformed.x / A * 6.0) * 0.055
-                     + sin(phase * 0.63 + transformed.z / A * 9.0 + 1.3) * 0.03;
+        float phase = uTime * (2.4 + uSpeed * 3.5) - h * 7.0;
+        float ripple = sin(phase + transformed.x / A * 6.0) * (0.055 + 0.05 * uSpeed)
+                     + sin(phase * 0.63 + transformed.z / A * 9.0 + 1.3) * (0.03 + 0.03 * uSpeed);
         transformed.x += A * (ripple * w * (1.0 + uSpeed) + uTurn * 0.09 * w2);
         transformed.z += A * (cos(phase * 0.8 + transformed.x / A * 5.0) * 0.045 * w
-                              - uSpeed * 0.2 * w2);
+                              - uSpeed * 0.34 * w2);
         transformed.y += A * (uSpeed * 0.10 * w2 + sin(phase * 1.3) * 0.015 * w);
       `);
   };
@@ -43,7 +43,7 @@ export function createGhost(loader, { height = 1.35 } = {}) {
   group.add(body);
   // the player is Kiro's own ghost in a witch's hat; its brass lantern burns violet
   const lantern = new THREE.PointLight(0xd2b0ff, 3.4, 7, 1.6);
-  lantern.position.set(-0.35, 0.6, 0.25);
+  lantern.position.set(-0.27, 0.3, 0.39);   // inside the brass lantern Kiro holds (measured from the model)
   group.add(lantern);
 
   loader.loadAsync('./assets/kiro.glb').then((gltf) => {
@@ -69,7 +69,7 @@ export function createGhost(loader, { height = 1.35 } = {}) {
       const inv = new THREE.Matrix4().copy(o.matrixWorld).invert();
       const hold = lantern.position.clone().applyMatrix4(inv);
       const scale = new THREE.Vector3().setFromMatrixScale(o.matrixWorld).x;
-      clothify(o, cloth, { p: hold, r: 0.26 / scale });
+      clothify(o, cloth, { p: hold, r: 0.3 / scale });
     });
     group.remove(body);
     body = m;
@@ -82,8 +82,8 @@ export function createGhost(loader, { height = 1.35 } = {}) {
       cloth.uTime.value = t;
       cloth.uSpeed.value = speed;
       cloth.uTurn.value = turn;
-      body.rotation.z = Math.sin(t * 1.7) * 0.04 - turn * 0.04;
-      body.rotation.x = speed * 0.16;
+      body.rotation.z = Math.sin(t * 1.7) * 0.015 - turn * 0.02;
+      body.rotation.x = speed * 0.06;
       lantern.intensity = lantern.userData.base ?? 3.0;
       lantern.intensity += Math.sin(t * 13) * 0.15 + Math.sin(t * 7.1) * 0.2;
     },
