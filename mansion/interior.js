@@ -45,12 +45,15 @@ const CREW = [
   { key: 'scribe', name: 'Scribe', role: 'keeps the specs and the docs', color: 0xe8e0d0, x: [14.6, 21], model: 'scribe', light: [0, 0.9, 0.3] },
 ];
 
-// The Crew room: where the bots meet, on the first floor above the Crew wing, between the galleries
-// round the stairwell and the attic stair. Seats face the table: west side looks +x, east side -x.
-const MEET = { x: [3.2, 7.8], cx: 5.5 };
+// The Crew room: where the bots meet, on the first floor above the Crew wing. A short entrance from
+// the first-floor corridor opens into a wide hall that runs behind the attic stair. The table runs
+// east-west in the hall; three bots sit along each side, facing across it.
+const MEET = { x: [3.2, 7.8], cx: 5.5 };                         // the entrance
+const HALL = { x: [3.2, 14.6], z: [-20.0, -13.7] };              // the hall
+const HX = (HALL.x[0] + HALL.x[1]) / 2, HZ = (HALL.z[0] + HALL.z[1]) / 2;
 const MEET_SEATS = {
-  gardener: { x: 4.35, z: -17.3, rotY: Math.PI / 2 }, watchman: { x: 4.35, z: -15.85, rotY: Math.PI / 2 }, butler: { x: 4.35, z: -14.4, rotY: Math.PI / 2 },
-  warden: { x: 6.65, z: -17.3, rotY: -Math.PI / 2 }, bughunter: { x: 6.65, z: -15.85, rotY: -Math.PI / 2 }, scribe: { x: 6.65, z: -14.4, rotY: -Math.PI / 2 },
+  gardener: { x: HX - 1.45, z: HZ - 1.15, rotY: 0 }, warden: { x: HX, z: HZ - 1.15, rotY: 0 }, watchman: { x: HX + 1.45, z: HZ - 1.15, rotY: 0 },
+  butler: { x: HX - 1.45, z: HZ + 1.15, rotY: Math.PI }, bughunter: { x: HX, z: HZ + 1.15, rotY: Math.PI }, scribe: { x: HX + 1.45, z: HZ + 1.15, rotY: Math.PI },
 };
 
 function buildPlan() {
@@ -86,7 +89,8 @@ function buildPlan() {
     const cx = (b.x[0] + b.x[1]) / 2;
     if (b.model) add({ type: 'crewdoor', bot: b.key, x: [cx - 0.65, cx + 0.65], z: CREW_DOOR_Z, y: 0, ceil: 2.4 });
   });
-  add({ type: 'crew', bot: 'meeting', x: MEET.x, z: CREW_Z, y: STORY });
+  add({ type: 'crew', bot: 'meeting', x: MEET.x, z: [HALL.z[1], CREW_Z[1]], y: STORY });
+  add({ type: 'crew', bot: 'meeting', x: HALL.x, z: HALL.z, y: STORY });
   add({ type: 'crewdoor', bot: 'meeting', x: [MEET.cx - 0.65, MEET.cx + 0.65], z: CREW_DOOR_Z, y: STORY, ceil: 2.4 });
   return R;
 }
@@ -1730,168 +1734,193 @@ function sleepBubbles(bot, key) {
   };
 }
 
-// ---------- the Crew room: a meeting room with a big table, the bots' poufs and mugs, food, a
-// WRAITH board, wall sconces and a café corner. Built in floor-local coordinates; placed at STORY.
+// ---------- the Crew room: a big table, the bots' poufs and mugs, food, the WRAITH board, wall
+// sconces, flower pendants, LED lines along the walls and a café corner. Built at floor level; placed at STORY.
 function meetingRoom(world, requirements, fx) {
   const M = new THREE.Group(); M.position.y = STORY; world.add(M);
-  const cx = MEET.cx, cz = (CREW_Z[0] + CREW_Z[1]) / 2, TOP = 0.76;
+  const TOP = 0.76;
   const wood = mat(0xc9a27a, 0.55), darkWood = mat(0x8a6446, 0.6), cream = mat(0xfbf6ee, 0.6), brass = new THREE.MeshStandardMaterial({ color: 0xd6b26a, metalness: 0.7, roughness: 0.35 });
   const add = (geo, m, x, y, z, parent = M) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
 
-  // an oval rug and the big oval table on two pedestals
-  const rug = add(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ map: throwTex(0xc9a8f0), roughness: 1 }), cx, 0.006, cz);
-  rug.rotation.x = -Math.PI / 2; rug.scale.set(1.75, 3.25, 1);
-  const top = add(new THREE.CylinderGeometry(1, 1, 0.05, 64), wood, cx, TOP, cz); top.scale.set(0.78, 1, 2.25);
-  const edge = add(new THREE.CylinderGeometry(1, 1, 0.035, 64), darkWood, cx, TOP - 0.04, cz); edge.scale.set(0.79, 1, 2.26);
-  for (const dz of [-1.2, 1.2]) {
-    add(new THREE.CylinderGeometry(0.07, 0.1, TOP - 0.05, 16), darkWood, cx, (TOP - 0.05) / 2, cz + dz);
-    const foot = add(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 24), darkWood, cx, 0.025, cz + dz); foot.scale.set(1, 1, 0.7);
+  // the table group: built along local z, turned to run east-west in the hall
+  const T = new THREE.Group(); T.position.set(HX, 0, HZ); T.rotation.y = Math.PI / 2; M.add(T);
+  const rug = add(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ map: throwTex(0xc9a8f0), roughness: 1 }), 0, 0.006, 0, T);
+  rug.rotation.x = -Math.PI / 2; rug.scale.set(2.2, 3.6, 1);
+  const top = add(new THREE.CylinderGeometry(1, 1, 0.05, 64), wood, 0, TOP, 0, T); top.scale.set(0.82, 1, 2.6);
+  const edge = add(new THREE.CylinderGeometry(1, 1, 0.035, 64), darkWood, 0, TOP - 0.04, 0, T); edge.scale.set(0.83, 1, 2.61);
+  for (const dz of [-1.4, 1.4]) {
+    add(new THREE.CylinderGeometry(0.07, 0.1, TOP - 0.05, 16), darkWood, 0, (TOP - 0.05) / 2, dz, T);
+    const foot = add(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 24), darkWood, 0, 0.025, dz, T); foot.scale.set(1, 1, 0.7);
   }
+  // food down the middle: donuts, cupcakes, the cake with a little Kiro ghost, cookies, fruit, a teapot
+  const plate = (z) => add(new THREE.CylinderGeometry(0.19, 0.16, 0.015, 32), cream, 0, TOP + 0.033, z, T);
+  plate(-1.75);
+  [[-0.08, 0.04], [0.08, 0.04], [0, -0.08]].forEach(([dx, dz], i) => {
+    add(new THREE.TorusGeometry(0.05, 0.026, 10, 20), mat(0xd9a066, 0.7), dx, TOP + 0.06, -1.75 + dz, T).rotation.x = Math.PI / 2;
+    const icing = add(new THREE.TorusGeometry(0.05, 0.02, 8, 20), mat([0xf7a8c4, 0xc9a8f0, 0xfbf6ee][i], 0.5), dx, TOP + 0.075, -1.75 + dz, T); icing.rotation.x = Math.PI / 2; icing.scale.z = 0.6;
+  });
+  plate(-0.9);
+  CREW.slice(0, 4).forEach((b, i) => {
+    const dx = i % 2 ? 0.07 : -0.07, dz = i < 2 ? -0.07 : 0.07;
+    add(new THREE.CylinderGeometry(0.04, 0.03, 0.05, 14), soft(b.color, 0.4), dx, TOP + 0.065, -0.9 + dz, T);
+    add(new THREE.SphereGeometry(0.045, 14, 10), mat(0xfff3f6, 0.6), dx, TOP + 0.1, -0.9 + dz, T).scale.y = 0.8;
+    add(new THREE.SphereGeometry(0.012, 8, 6), mat(0xe2445c, 0.5), dx, TOP + 0.14, -0.9 + dz, T);
+  });
+  add(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 32), cream, 0, TOP + 0.035, 0, T);
+  add(new THREE.CylinderGeometry(0.19, 0.19, 0.12, 32), mat(0xfbeee2, 0.7), 0, TOP + 0.105, 0, T);
+  add(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 32), soft(KIRO_VIOLET, 0.55), 0, TOP + 0.215, 0, T);
+  add(new THREE.TorusGeometry(0.19, 0.012, 6, 40), mat(0xf7a8c4, 0.5), 0, TOP + 0.165, 0, T).rotation.x = Math.PI / 2;
+  add(new THREE.CapsuleGeometry(0.035, 0.04, 4, 10), mat(0xffffff, 0.6), 0, TOP + 0.31, 0, T);
+  plate(0.9);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    add(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 16), mat(0xc98a4b, 0.8), Math.cos(a) * 0.08, TOP + 0.05 + (i % 2) * 0.012, 0.9 + Math.sin(a) * 0.08, T);
+  }
+  const bowl = add(new THREE.SphereGeometry(0.16, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xfbf6ee, 0.4), 0, TOP + 0.16, 1.75, T);
+  bowl.material.side = THREE.DoubleSide;
+  [[0, 0, 0xe2445c], [0.07, 0.03, 0xffa040], [-0.06, 0.04, 0x8fbf5a], [0.02, -0.07, 0xffd27a], [-0.03, -0.03, 0xe2445c]].forEach(([dx, dz, col], i) =>
+    add(new THREE.SphereGeometry(0.045, 14, 10), mat(col, 0.5), dx, TOP + 0.1 + (i > 2 ? 0.04 : 0), 1.75 + dz, T));
+  const pot = add(new THREE.SphereGeometry(0.09, 20, 14), soft(KIRO_VIOLET, 0.6), 0.35, TOP + 0.11, 0.45, T); pot.scale.y = 0.85;
+  add(new THREE.CylinderGeometry(0.012, 0.02, 0.12, 8), soft(KIRO_VIOLET, 0.6), 0.45, TOP + 0.12, 0.45, T).rotation.z = -0.9;
 
-  // a pouf, a mug and a notebook for each bot, in its own colour
+  // a pouf, a mug, a notebook and a name card for each bot, in its own colour
   for (const b of CREW) {
     const st = MEET_SEATS[b.key]; if (!st) continue;
-    const c = b.key === 'warden' ? KIRO_VIOLET : b.color, side = st.x < cx ? 1 : -1;
+    const c = b.key === 'warden' ? KIRO_VIOLET : b.color, side = st.z < HZ ? 1 : -1;   // +1 sits on the north side
     add(new THREE.CylinderGeometry(0.27, 0.29, 0.36, 28), soft(c, 0.45), st.x, 0.18, st.z);
     const cushion = add(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), soft(c, 0.2), st.x, 0.36, st.z); cushion.scale.y = 0.28;
-    const piping = add(new THREE.TorusGeometry(0.28, 0.012, 6, 40), cream, st.x, 0.36, st.z); piping.rotation.x = Math.PI / 2;
-    const mx = cx - side * 0.5, mz = st.z - 0.18;
+    add(new THREE.TorusGeometry(0.28, 0.012, 6, 40), cream, st.x, 0.36, st.z).rotation.x = Math.PI / 2;
+    const mz = HZ - side * 0.52, mx = st.x + 0.18;
     add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 20), soft(c, 0.1), mx, TOP + 0.075, mz);
     add(new THREE.CylinderGeometry(0.04, 0.04, 0.005, 20), mat(0x5a3a26, 0.3), mx, TOP + 0.12, mz);
-    const handle = add(new THREE.TorusGeometry(0.025, 0.007, 6, 16), soft(c, 0.1), mx - side * 0.05, TOP + 0.075, mz); handle.rotation.y = Math.PI / 2;
-    const book = add(rbox(0.16, 0.02, 0.22, 0.008), soft(c, 0.5), cx - side * 0.5, TOP + 0.035, st.z + 0.16); book.rotation.y = 0.12 * side;
-    add(new THREE.CylinderGeometry(0.005, 0.005, 0.15, 6), darkWood, cx - side * 0.5 + 0.02, TOP + 0.05, st.z + 0.16).rotation.x = Math.PI / 2;
-    // a name card
+    add(new THREE.TorusGeometry(0.025, 0.007, 6, 16), soft(c, 0.1), mx + 0.05, TOP + 0.075, mz);
+    const book = add(rbox(0.22, 0.02, 0.16, 0.008), soft(c, 0.5), st.x - 0.16, TOP + 0.035, HZ - side * 0.5); book.rotation.y = 0.12 * side;
     const card = add(new THREE.PlaneGeometry(0.2, 0.07), new THREE.MeshStandardMaterial({ map: canvasTex(256, 90, (g, w, h) => {
       g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, w, h); g.fillStyle = `#${new THREE.Color(c).getHexString()}`; g.fillRect(0, h - 10, w, 10);
       g.fillStyle = '#3a2c22'; g.font = '600 38px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.name, w / 2, h / 2 - 4);
-    }), roughness: 0.8 }), cx - side * 0.62, TOP + 0.06, st.z);
-    card.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    }), roughness: 0.8 }), st.x, TOP + 0.06, HZ - side * 0.66);
+    card.rotation.y = side > 0 ? 0 : Math.PI;
   }
 
-  // food down the middle of the table: donuts, cupcakes, the cake, cookies, fruit, and a teapot
-  const plate = (z, x = cx) => add(new THREE.CylinderGeometry(0.19, 0.16, 0.015, 32), cream, x, TOP + 0.033, z);
-  plate(-17.6);
-  [[-0.08, 0.04], [0.08, 0.04], [0, -0.08]].forEach(([dx, dz], i) => {
-    add(new THREE.TorusGeometry(0.05, 0.026, 10, 20), mat(0xd9a066, 0.7), cx + dx, TOP + 0.06, -17.6 + dz).rotation.x = Math.PI / 2;
-    const icing = add(new THREE.TorusGeometry(0.05, 0.02, 8, 20, Math.PI * 2), mat([0xf7a8c4, 0xc9a8f0, 0xfbf6ee][i], 0.5), cx + dx, TOP + 0.075, -17.6 + dz); icing.rotation.x = Math.PI / 2; icing.scale.z = 0.6;
-  });
-  plate(-16.75);
-  CREW.slice(0, 4).forEach((b, i) => {
-    const dx = (i % 2 ? 0.07 : -0.07), dz = (i < 2 ? -0.07 : 0.07);
-    add(new THREE.CylinderGeometry(0.04, 0.03, 0.05, 14), soft(b.color, 0.4), cx + dx, TOP + 0.065, -16.75 + dz);
-    add(new THREE.SphereGeometry(0.045, 14, 10), mat(0xfff3f6, 0.6), cx + dx, TOP + 0.1, -16.75 + dz).scale.y = 0.8;
-    add(new THREE.SphereGeometry(0.012, 8, 6), mat(0xe2445c, 0.5), cx + dx, TOP + 0.14, -16.75 + dz);
-  });
-  // the cake, with a little Kiro ghost on top
-  add(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 32), cream, cx, TOP + 0.035, cz);
-  add(new THREE.CylinderGeometry(0.19, 0.19, 0.12, 32), mat(0xfbeee2, 0.7), cx, TOP + 0.105, cz);
-  add(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 32), soft(KIRO_VIOLET, 0.55), cx, TOP + 0.215, cz);
-  add(new THREE.TorusGeometry(0.19, 0.012, 6, 40), mat(0xf7a8c4, 0.5), cx, TOP + 0.165, cz).rotation.x = Math.PI / 2;
-  add(new THREE.CapsuleGeometry(0.035, 0.04, 4, 10), mat(0xffffff, 0.6), cx, TOP + 0.31, cz);
-  [-0.012, 0.012].forEach((dx) => add(new THREE.SphereGeometry(0.006, 6, 4), mat(0x111111, 0.4), cx + dx, TOP + 0.325, cz + 0.032));
-  plate(-14.95);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    add(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 16), mat(0xc98a4b, 0.8), cx + Math.cos(a) * 0.08, TOP + 0.05 + (i % 2) * 0.012, -14.95 + Math.sin(a) * 0.08);
-  }
-  const bowl = add(new THREE.SphereGeometry(0.16, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xfbf6ee, 0.4), cx, TOP + 0.16, -14.1);
-  bowl.material.side = THREE.DoubleSide;
-  [[0, 0, 0xe2445c], [0.07, 0.03, 0xffa040], [-0.06, 0.04, 0x8fbf5a], [0.02, -0.07, 0xffd27a], [-0.03, -0.03, 0xe2445c]].forEach(([dx, dz, col], i) =>
-    add(new THREE.SphereGeometry(0.045, 14, 10), mat(col, 0.5), cx + dx, TOP + 0.1 + (i > 2 ? 0.04 : 0), -14.1 + dz));
-  const pot = add(new THREE.SphereGeometry(0.09, 20, 14), soft(KIRO_VIOLET, 0.6), cx + 0.35, TOP + 0.11, -15.4); pot.scale.y = 0.85;
-  add(new THREE.CylinderGeometry(0.012, 0.02, 0.12, 8), soft(KIRO_VIOLET, 0.6), cx + 0.45, TOP + 0.12, -15.4).rotation.z = -0.9;
-  add(new THREE.SphereGeometry(0.02, 8, 6), brass, cx + 0.35, TOP + 0.2, -15.4);
-
-  // the WRAITH board on the back wall: tally and every requirement's verdict
+  // the WRAITH board, centred on the back wall of the hall
   const VC = { guarded: '#e8902e', haunted: '#3fbf77', untested: '#8a8fa3' };
   const tally = (v) => requirements.filter((r) => r.verdict === v).length;
-  const board = add(new THREE.PlaneGeometry(3.4, 1.9), new THREE.MeshStandardMaterial({ map: canvasTex(1360, 760, (g, w, h) => {
+  const board = add(new THREE.PlaneGeometry(3.6, 2.0), new THREE.MeshStandardMaterial({ map: canvasTex(1440, 800, (g, w, h) => {
     g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#3a2c22'; g.font = '700 58px "Cormorant Garamond", Georgia, serif'; g.fillText('WRAITH  ·  Crew stand-up', 60, 96);
-    g.font = '500 28px Inter, sans-serif'; g.fillStyle = 'rgba(58,44,34,0.6)'; g.fillText('one verdict per requirement, proven by mutation testing', 62, 140);
-    [['guarded', 60], ['haunted', 330], ['untested', 600]].forEach(([v, x]) => {
-      g.fillStyle = VC[v]; g.beginPath(); g.arc(x + 14, 196, 12, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#3a2c22'; g.font = '700 44px Inter, sans-serif'; g.fillText(`${tally(v)} ${v}`, x + 40, 212);
+    g.fillStyle = '#3a2c22'; g.font = '700 60px "Cormorant Garamond", Georgia, serif'; g.fillText('WRAITH  ·  Crew stand-up', 64, 100);
+    g.font = '500 28px Inter, sans-serif'; g.fillStyle = 'rgba(58,44,34,0.6)'; g.fillText('one verdict per requirement, proven by mutation testing', 66, 146);
+    [['guarded', 64], ['haunted', 344], ['untested', 624]].forEach(([v, x]) => {
+      g.fillStyle = VC[v]; g.beginPath(); g.arc(x + 14, 204, 12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#3a2c22'; g.font = '700 44px Inter, sans-serif'; g.fillText(`${tally(v)} ${v}`, x + 40, 220);
     });
     requirements.slice(0, 16).forEach((r, i) => {
-      const col = i < 8 ? 0 : 1, row = i % 8, x = 60 + col * 640, y = 300 + row * 54;
+      const col = i < 8 ? 0 : 1, row = i % 8, x = 64 + col * 680, y = 312 + row * 58;
       g.fillStyle = VC[r.verdict] || '#888'; g.beginPath(); g.arc(x + 10, y - 10, 10, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#3a2c22'; g.font = '600 28px "JetBrains Mono", monospace'; g.fillText(`R${r.id}`, x + 34, y);
       g.font = '26px Inter, sans-serif'; g.fillStyle = 'rgba(58,44,34,0.8)';
-      let t = r.title || ''; while (t.length > 3 && g.measureText(`${t}…`).width > 480) t = t.slice(0, -1);
+      let t = r.title || ''; while (t.length > 3 && g.measureText(`${t}…`).width > 500) t = t.slice(0, -1);
       g.fillText(t.length < (r.title || '').length ? `${t}…` : t, x + 120, y);
     });
-  }), roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.12 }), cx, 2.0, CREW_Z[0] + 0.03);
+  }), roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.12 }), HX, 2.0, HALL.z[0] + 0.03);
   board.material.emissiveMap = board.material.map;
-  add(new THREE.BoxGeometry(3.5, 2.0, 0.03), darkWood, cx, 2.0, CREW_Z[0] + 0.012);
-  // a soft light strip under the board
-  add(new THREE.BoxGeometry(3.2, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: 0xfff0d8, emissive: 0xffd9a0, emissiveIntensity: 1.4 }), cx, 0.98, CREW_Z[0] + 0.05);
-
-  // wall sconces down both long walls: a brass back plate and arm, a frosted glass shade, a warm glow
-  const glass = new THREE.MeshStandardMaterial({ color: 0xfff6e8, emissive: 0xffd9a0, emissiveIntensity: 1.1, roughness: 0.3, transparent: true, opacity: 0.92 });
-  for (const [wx, dir] of [[MEET.x[0], 1], [MEET.x[1], -1]]) {
-    for (const z of [-18.6, -15.85, -13.1]) {
-      add(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 20), brass, wx + dir * 0.01, 2.05, z).rotation.z = Math.PI / 2;
-      const arm = add(new THREE.CylinderGeometry(0.01, 0.01, 0.18, 8), brass, wx + dir * 0.09, 2.1, z); arm.rotation.z = Math.PI / 2 - dir * 0.5;
-      const shade = add(new THREE.CylinderGeometry(0.055, 0.085, 0.16, 24, 1, true), glass, wx + dir * 0.17, 2.18, z); shade.material.side = THREE.DoubleSide;
-      add(new THREE.SphereGeometry(0.03, 10, 8), glass, wx + dir * 0.17, 2.15, z);
-      const l = new THREE.PointLight(0xffd29a, 1.6, 4.5, 2); l.position.set(wx + dir * 0.2, STORY + 2.1, z); world.add(l);
-    }
-  }
-  // straight LED lines where the walls meet the ceiling and the floor, all the way round the room
-  // (the floor line stops at the door)
-  const led = new THREE.MeshStandardMaterial({ color: 0xfff3e0, emissive: 0xffdcb0, emissiveIntensity: 1.6 });
-  const [x0, x1] = MEET.x, [z0, z1] = CREW_Z, T = 0.018, IN = 0.03;
-  const line = (len, alongX, x, y, z) => add(alongX ? new THREE.BoxGeometry(len, T, T) : new THREE.BoxGeometry(T, T, len), led, x, y, z);
-  for (const y of [3.8 - 0.06, 0.13]) {
-    line(x1 - x0, true, (x0 + x1) / 2, y, z0 + IN);                 // back wall
-    line(z1 - z0, false, x0 + IN, y, (z0 + z1) / 2);                // west wall
-    line(z1 - z0, false, x1 - IN, y, (z0 + z1) / 2);                // east wall
-    if (y > 1) line(x1 - x0, true, (x0 + x1) / 2, y, z1 - IN);      // front wall, ceiling line
-    else {
-      line(MEET.cx - 0.65 - x0, true, (x0 + MEET.cx - 0.65) / 2, y, z1 - IN);
-      line(x1 - (MEET.cx + 0.65), true, (MEET.cx + 0.65 + x1) / 2, y, z1 - IN);
-    }
-  }
-
-  // two soft ceiling lights over the table so the room is as bright and warm as the Crew rooms
-  for (const dz of [-2.2, 2.2]) { const l = new THREE.PointLight(0xffe4c4, 7, 10, 1.6); l.position.set(cx, STORY + 3.3, cz + dz); world.add(l); }
-
-  // the café corner, east of the door: counter, espresso machine, grinder, syrups, mugs, a cake stand
-  const bx = (6.3 + MEET.x[1]) / 2 - 0.02, bz = CREW_Z[1] - 0.32, BW = MEET.x[1] - 6.3 - 0.04;
-  add(rbox(BW, 0.88, 0.58, 0.03), soft(0x6fa38a, 0.35), bx, 0.44, bz);
-  add(rbox(BW + 0.04, 0.05, 0.62, 0.015), mat(0xf1ece4, 0.25), bx, 0.905, bz);
-  add(rbox(0.36, 0.34, 0.3, 0.04), new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.8, roughness: 0.3 }), bx - 0.35, 1.1, bz - 0.06);
-  add(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 10), mat(0x2b2b2b, 0.5), bx - 0.35, 0.97, bz + 0.06);
-  add(new THREE.CylinderGeometry(0.035, 0.03, 0.06, 14), mat(0xfbf6ee, 0.5), bx - 0.35, 0.96, bz + 0.12);
-  add(new THREE.CylinderGeometry(0.06, 0.07, 0.22, 16), mat(0x2b2b2b, 0.5), bx - 0.02, 1.04, bz - 0.08);
-  add(new THREE.CylinderGeometry(0.08, 0.05, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, transparent: true, opacity: 0.85, roughness: 0.2 }), bx - 0.02, 1.21, bz - 0.08);
-  [0xc98a4b, 0xe2445c, 0x8fbf5a, 0xc9a8f0].forEach((col, i) => {
-    add(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 12), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.8, roughness: 0.15 }), bx + 0.2 + i * 0.06, 1.03, bz - 0.15);
-    add(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), mat(0x2b2b2b, 0.5), bx + 0.2 + i * 0.06, 1.16, bz - 0.15);
-  });
-  for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), soft(CREW[i % CREW.length].color, 0.2), bx + 0.25, 0.98 + i * 0.1, bz + 0.12);
-  add(new THREE.CylinderGeometry(0.15, 0.15, 0.01, 24), cream, bx + 0.0, 0.94, bz + 0.15);
-  const dome = add(new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.05 }), bx, 0.945, bz + 0.15);
-  dome.material.depthWrite = false;
-  add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 20), mat(0xf7a8c4, 0.6), bx, 0.98, bz + 0.15);
-  // the menu board above the counter
-  add(new THREE.PlaneGeometry(1.2, 0.7), new THREE.MeshStandardMaterial({ map: canvasTex(600, 350, (g, w, h) => {
-    g.fillStyle = '#2f3b36'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#f3efe6'; g.textAlign = 'center'; g.font = '700 46px "Cormorant Garamond", Georgia, serif'; g.fillText('Crew Café', w / 2, 66);
-    g.font = '24px Inter, sans-serif'; g.textAlign = 'left';
-    [['Spec-presso', '2.0'], ['Kiro latte', '3.5'], ['Steering tea', '2.5'], ['Hot chocolate (guarded)', '3.0']].forEach(([n, pr], i) => {
-      g.fillText(n, 50, 130 + i * 50); g.textAlign = 'right'; g.fillText(pr, w - 50, 130 + i * 50); g.textAlign = 'left';
-    });
-  }), roughness: 0.9 }), bx, 1.75, CREW_Z[1] - 0.02).rotation.y = Math.PI;
-  // and a plant either side of the door, bunting over the board
-  floorPlant(M, MEET.x[0] + 0.35, CREW_Z[1] - 0.45, 0x8fbf5a);
-  floorPlant(M, MEET.x[0] + 0.35, CREW_Z[0] + 0.4, 0xc9a8f0);
-  for (let i = 0; i < 9; i++) {
-    const f = add(new THREE.ConeGeometry(0.07, 0.16, 3), soft(CREW[i % CREW.length].color, 0.35), cx - 1.6 + i * 0.4, 3.25, CREW_Z[0] + 0.06);
+  add(new THREE.BoxGeometry(3.7, 2.1, 0.03), darkWood, HX, 2.0, HALL.z[0] + 0.012);
+  for (let i = 0; i < 11; i++) {
+    const f = add(new THREE.ConeGeometry(0.07, 0.16, 3), soft(CREW[i % CREW.length].color, 0.35), HX - 2.0 + i * 0.4, 3.3, HALL.z[0] + 0.06);
     f.rotation.z = Math.PI; f.rotation.y = Math.PI / 6;
   }
+
+  // wall sconces: brass plate and arm, a frosted glass shade, a warm glow; on the back and front walls
+  const glass = new THREE.MeshStandardMaterial({ color: 0xfff6e8, emissive: 0xffd9a0, emissiveIntensity: 1.1, roughness: 0.3, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+  const sconce = (x, z, nx, nz, lit = false) => {
+    const S = new THREE.Group(); S.position.set(x, 0, z); S.rotation.y = Math.atan2(nx, nz); M.add(S);
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 20), brass, 0, 2.05, 0.01, S).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.01, 0.01, 0.18, 8), brass, 0, 2.1, 0.09, S).rotation.x = Math.PI / 2 - 0.5;
+    add(new THREE.CylinderGeometry(0.055, 0.085, 0.16, 24, 1, true), glass, 0, 2.18, 0.17, S);
+    add(new THREE.SphereGeometry(0.03, 10, 8), glass, 0, 2.15, 0.17, S);
+    if (lit) { const l = new THREE.PointLight(0xffd29a, 1.4, 4.5, 2); l.position.set(x + nx * 0.2, STORY + 2.1, z + nz * 0.2); world.add(l); }
+  };
+  [HX - 3.6, HX + 3.6].forEach((x) => sconce(x, HALL.z[0], 0, 1, true));
+  [HX - 0.4, HX + 3.6].forEach((x) => sconce(x, HALL.z[1], 0, -1));
+  sconce(HALL.x[0], HZ, 1, 0);
+
+  // two flower pendants over the table: a thin cord and a shade of layered pastel petals round a warm bulb
+  const petalCols = [0xf7c6d9, 0xd9c6f5, 0xfbeee2];
+  for (const dx of [-1.6, 1.6]) {
+    const P = new THREE.Group(); P.position.set(HX + dx, 3.0, HZ); M.add(P);
+    add(new THREE.CylinderGeometry(0.006, 0.006, 0.8, 6), mat(0x3a2c22, 0.5), 0, 0.4, 0, P);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), brass, 0, 0.79, 0, P);
+    add(new THREE.CylinderGeometry(0.025, 0.03, 0.06, 12), brass, 0, -0.01, 0, P);
+    [[0.11, -0.04, 8, 0.65], [0.17, -0.11, 10, 0.95], [0.22, -0.2, 12, 1.2]].forEach(([r, y, n, tilt], ring) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + ring * 0.3;
+        const petal = add(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshStandardMaterial({ color: petalCols[ring], roughness: 0.6, side: THREE.DoubleSide, emissive: petalCols[ring], emissiveIntensity: 0.25 }), Math.cos(a) * r, y, Math.sin(a) * r, P);
+        petal.scale.set(0.06, 0.012, 0.11);
+        petal.rotation.set(0, -a + Math.PI / 2, 0); petal.rotateX(tilt);
+      }
+    });
+    add(new THREE.SphereGeometry(0.06, 14, 10), new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: 2.2 }), 0, -0.12, 0, P);
+    const l = new THREE.PointLight(0xffe0b8, 9, 14, 1.2); l.position.set(HX + dx, STORY + 2.85, HZ); world.add(l);   // as bright as the Crew rooms
+  }
+
+  { const l = new THREE.PointLight(0xffe0b8, 7, 12, 1.2); l.position.set(HALL.x[1] - 1.6, STORY + 3.2, HZ); world.add(l); }
+  { const l = new THREE.PointLight(0xffe0b8, 6, 10, 1.2); l.position.set(MEET.cx, STORY + 3.2, -12.8); world.add(l); }
+
+  // straight LED lines where the walls meet the ceiling and the floor, round the hall and the entrance
+  const led = new THREE.MeshStandardMaterial({ color: 0xfff3e0, emissive: 0xffdcb0, emissiveIntensity: 1.6 });
+  const Tk = 0.018, IN = 0.03;
+  const run = (xa, za, xb, zb, y) => {
+    const len = Math.hypot(xb - xa, zb - za);
+    add(xa === xb ? new THREE.BoxGeometry(Tk, Tk, len) : new THREE.BoxGeometry(len, Tk, Tk), led, (xa + xb) / 2, y, (za + zb) / 2);
+  };
+  const [ex0, ex1] = MEET.x, ez1 = CREW_Z[1], [hx0, hx1] = HALL.x, [hz0, hz1] = HALL.z;
+  for (const y of [3.8 - 0.06, 0.13]) {
+    run(hx0, hz0 + IN, hx1, hz0 + IN, y);                       // hall, back wall
+    run(hx1 - IN, hz0, hx1 - IN, hz1, y);                       // hall, east wall
+    run(ex1, hz1 - IN, hx1, hz1 - IN, y);                       // hall, front wall east of the entrance
+    run(ex1 - IN, hz1, ex1 - IN, ez1, y);                       // entrance, east wall
+    run(hx0 + IN, hz0, hx0 + IN, ez1, y);                       // west wall, hall and entrance
+    if (y > 1) run(ex0, ez1 - IN, ex1, ez1 - IN, y);            // entrance front wall, ceiling line
+    else { run(ex0, ez1 - IN, MEET.cx - 0.65, ez1 - IN, y); run(MEET.cx + 0.65, ez1 - IN, ex1, ez1 - IN, y); }
+  }
+
+  // the café corner along the east wall: counter, espresso machine, grinder, syrups, mugs, a cake stand, the menu
+  const C = new THREE.Group(); C.position.set(hx1 - 0.32, 0, HZ); C.rotation.y = -Math.PI / 2; M.add(C);
+  const BW = 2.0;
+  add(rbox(BW, 0.88, 0.58, 0.03), soft(0x6fa38a, 0.35), 0, 0.44, 0, C);
+  add(rbox(BW + 0.04, 0.05, 0.62, 0.015), mat(0xf1ece4, 0.25), 0, 0.905, 0, C);
+  add(rbox(0.36, 0.34, 0.3, 0.04), new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.8, roughness: 0.3 }), -0.55, 1.1, -0.06, C);
+  add(new THREE.CylinderGeometry(0.035, 0.03, 0.06, 14), cream, -0.55, 0.96, 0.12, C);
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.22, 16), mat(0x2b2b2b, 0.5), -0.15, 1.04, -0.08, C);
+  add(new THREE.CylinderGeometry(0.08, 0.05, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, transparent: true, opacity: 0.85, roughness: 0.2 }), -0.15, 1.21, -0.08, C);
+  [0xc98a4b, 0xe2445c, 0x8fbf5a, 0xc9a8f0].forEach((col, i) => {
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 12), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.8, roughness: 0.15 }), 0.15 + i * 0.06, 1.03, -0.15, C);
+    add(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), mat(0x2b2b2b, 0.5), 0.15 + i * 0.06, 1.16, -0.15, C);
+  });
+  for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), soft(CREW[i % CREW.length].color, 0.2), 0.55, 0.98 + i * 0.1, 0.1, C);
+  add(new THREE.CylinderGeometry(0.15, 0.15, 0.01, 24), cream, 0.8, 0.94, 0.08, C);
+  const dome = add(new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.05, depthWrite: false }), 0.8, 0.945, 0.08, C);
+  void dome;
+  add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 20), mat(0xf7a8c4, 0.6), 0.8, 0.98, 0.08, C);
+  add(new THREE.PlaneGeometry(1.3, 0.76), new THREE.MeshStandardMaterial({ map: canvasTex(600, 350, (g, w, h) => {
+    g.fillStyle = '#2f3b36'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f3efe6'; g.textAlign = 'center'; g.font = '700 46px "Cormorant Garamond", Georgia, serif'; g.fillText('Crew Café', w / 2, 66);
+    g.font = '24px Inter, sans-serif';
+    [['Spec-presso', '2.0'], ['Kiro latte', '3.5'], ['Steering tea', '2.5'], ['Hot chocolate (guarded)', '3.0']].forEach(([n, pr], i) => {
+      g.textAlign = 'left'; g.fillText(n, 50, 130 + i * 50); g.textAlign = 'right'; g.fillText(pr, w - 50, 130 + i * 50);
+    });
+  }), roughness: 0.9 }), 0, 1.8, -0.29, C);
+  // two high stools at the counter
+  for (const dx of [-0.5, 0.5]) {
+    add(new THREE.CylinderGeometry(0.2, 0.18, 0.06, 24), soft(0x6fa38a, 0.5), dx, 0.7, 0.62, C);
+    add(new THREE.CylinderGeometry(0.025, 0.03, 0.66, 10), brass, dx, 0.34, 0.62, C);
+    add(new THREE.TorusGeometry(0.15, 0.01, 6, 24), brass, dx, 0.28, 0.62, C).rotation.x = Math.PI / 2;
+  }
+
+  // plants in the corners and by the entrance
+  floorPlant(M, hx0 + 0.4, hz0 + 0.4, 0xc9a8f0);
+  floorPlant(M, hx1 - 0.4, hz0 + 0.4, 0x8fbf5a);
+  floorPlant(M, hx1 - 0.4, hz1 - 0.4, 0xf7c6d9);
+  floorPlant(M, ex0 + 0.35, ez1 - 0.45, 0x8fbf5a);
   void fx;
   return M;
 }
@@ -2181,7 +2210,9 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // the gallery and the first-floor corridor, in at the Crew room door, to its pouf
     const V = (x, y, z) => new THREE.Vector3(x, y + 0.3, z);
     const cxr = (b.room.x[0] + b.room.x[1]) / 2;
-    const UP = [V(0, 0, -10.4), V(0, 0, -11.2), V(0, STORY, -20.1), V(2.3, STORY, -19.3), V(2.3, STORY, -11.9), V(2.3, STORY, -10.0), V(MEET.cx, STORY, -10.4), V(MEET.cx, STORY, -12.6)];
+    const north = MEET_SEATS[b.key].z < HZ;
+    const UP = [V(0, 0, -10.4), V(0, 0, -11.2), V(0, STORY, -20.1), V(2.3, STORY, -19.3), V(2.3, STORY, -11.9), V(2.3, STORY, -10.0), V(MEET.cx, STORY, -10.4), V(MEET.cx, STORY, -12.6),
+      V(5.0, STORY, HZ), V(5.6, STORY, north ? HZ - 1.75 : HZ + 1.75), V(MEET_SEATS[b.key].x, STORY, north ? HZ - 1.75 : HZ + 1.75)];
     const OUT = b.patrol ? [] : [V(cxr, 0, -12.6), V(cxr, 0, -10.6)];
     const ms = MEET_SEATS[b.key];
     const seatP = new THREE.Vector3(ms.x, STORY + 0.3, ms.z), seatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.05, ms.rotY, 0, 'YXZ'));
@@ -2221,7 +2252,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         bot.quaternion.slerp(seatQ, Math.min(1, dt * 4)); bot.scale.setScalar(1);
         // the stand-up: each bot speaks in turn, when someone is in the room to hear it
         const w = walker;
-        const listening = w.floor > STORY - 0.5 && w.pos.x > MEET.x[0] - 0.5 && w.pos.x < MEET.x[1] + 0.5 && w.pos.z < CREW_Z[1] + 1.2;
+        const listening = w.floor > STORY - 0.5 && w.pos.x > HALL.x[0] - 0.5 && w.pos.x < HALL.x[1] + 0.5 && w.pos.z < CREW_Z[1] + 1.2;
         if (listening && ORDER[Math.floor(t / 4.5) % ORDER.length] === b.key) {
           speech.say(b.key, b.room.name, b.room.key === 'warden' ? KIRO_VIOLET : b.room.color, bot.localToWorld(headAt.set(0, 1.5, 0)), LINES[b.key]);
         }
