@@ -996,6 +996,35 @@ function rebuildRooms(next) {
   paintCuts();
 }
 
+function showOptions(opts) {
+  if ($('optionsPanel')) return;
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const panel = document.createElement('div'); panel.id = 'optionsPanel';
+  panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:86vh;overflow:auto;background:rgba(18,12,26,.96);border:1px solid rgba(255,170,90,.4);border-radius:18px;padding:22px 24px;z-index:30;color:#f4e9dc;font-family:Inter,system-ui,sans-serif;box-shadow:0 20px 80px rgba(0,0,0,.6)';
+  const cards = opts.options.map((o) => `
+    <div style="flex:1 1 260px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:6px">${(o.palette || []).map((c) => `<span style="width:28px;height:28px;border-radius:8px;background:${esc(c)};border:1px solid rgba(255,255,255,.2)"></span>`).join('')}</div>
+      <div style="font-size:18px;font-weight:700">${esc(o.id)} · ${esc(o.title)}</div>
+      <div style="font-size:14px;line-height:1.45;color:#e8d9c8">${esc(o.pitch)}</div>
+      <div style="font-size:12px;color:#b9a99a;line-height:1.5">${Object.entries(o.settings || {}).map(([k, v]) => `${esc(k)}: <b>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</b>`).join(' · ')}</div>
+      <div style="font-size:12px;color:#d9a46a">${esc(o.tradeoff)}</div>
+      <button data-opt="${esc(o.id)}" style="margin-top:auto;padding:10px;border-radius:10px;border:0;background:#ff8a2a;color:#1a0f08;font-weight:700;cursor:pointer">Choose ${esc(o.id)}</button>
+    </div>`).join('');
+  const qs = (opts.questions || []).map((q) => `<li>${esc(q)}</li>`).join('');
+  panel.innerHTML = `
+    <div style="font-size:12px;letter-spacing:.12em;color:#ffb070;text-transform:uppercase">Kiro Crew · proposal</div>
+    <div style="font-size:24px;font-weight:700;margin:4px 0 14px">Three ways to make it. Which one?</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">${cards}</div>
+    ${qs ? `<div style="margin-top:16px;font-size:13px;color:#cdbfb0"><b>Before we build, please confirm:</b><ul style="margin:6px 0 0 18px;line-height:1.5">${qs}</ul></div>` : ''}
+    <textarea id="optNote" placeholder="Anything to change? (optional)" style="margin-top:12px;width:100%;min-height:54px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#f4e9dc;padding:10px;font:inherit;font-size:13px"></textarea>`;
+  document.body.append(panel);
+  panel.querySelectorAll('button[data-opt]').forEach((btn) => btn.addEventListener('click', async () => {
+    panel.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    btn.textContent = 'Sent to the Butler…';
+    await fetch('./live/choice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ option: btn.dataset.opt, note: $('optNote').value }) }).catch(() => {});
+  }));
+}
+
 if (LIVE) {
   const pill = document.createElement('div'); pill.id = 'livePill'; pill.className = 'hud';
   pill.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--muted);z-index:20';
@@ -1012,6 +1041,8 @@ if (LIVE) {
     const phase = crew?.phase || warden?.phase;
     const say = { scanning: `Warden is scanning ${warden?.project || ''}…`, done: `Warden: ${warden?.tally?.guarded || 0} guarded · ${warden?.tally?.haunted || 0} haunted · gate ${warden?.gatePassed ? 'passed' : 'failed'}`, error: 'Warden: the scan failed' };
     pill.textContent = `Kiro Crew · ${crew?.status || say[phase] || 'idle'}`;
+    // the workshop's proposal: three option cards; the customer's pick goes back through serve.py
+    if (crew?.options) showOptions(crew.options); else $('optionsPanel')?.remove();
     // the workshop delivered a product: a Play button opens it
     if (crew?.product) {
       let play = $('playBtn');

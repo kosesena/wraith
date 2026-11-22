@@ -35,7 +35,7 @@ LOGS = ROOT / ".workshop-logs"
 ALL = ["warden", "butler", "bughunter", "scribe", "watchman", "gardener"]
 
 
-def crew(status, working=(), meeting=False, lines=None, phase="", product=None, order=None):
+def crew(status, working=(), meeting=False, lines=None, phase="", product=None, order=None, options=None):
     """Write the crew's state for the mansion: who works, who sleeps, the meeting, what they say."""
     LIVE.mkdir(parents=True, exist_ok=True)
     bots = {k: ("work" if k in working else "idle") for k in ALL}
@@ -47,6 +47,8 @@ def crew(status, working=(), meeting=False, lines=None, phase="", product=None, 
         doc["product"] = product
     if order:
         doc["order"] = order
+    if options:
+        doc["options"] = options
     tmp = LIVE / ".crew.json.tmp"
     tmp.write_text(json.dumps(doc, indent=2))
     tmp.replace(LIVE / "crew.json")
@@ -76,13 +78,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("app")
     ap.add_argument("--rounds", type=int, default=3)
-    ap.add_argument("--from", dest="start", default="order", choices=["order", "spec", "build", "scan", "deliver"])
+    ap.add_argument("--from", dest="start", default="order", choices=["order", "spec", "options", "build", "scan", "deliver"])
+    ap.add_argument("--choose", help="pick an option yourself instead of waiting for the customer in the mansion")
     a = ap.parse_args()
     app = (ROOT / a.app).resolve() if not Path(a.app).is_absolute() else Path(a.app)
     name = app.name
     first_line = next((l.strip("> ").strip() for l in (app / "REQUEST.md").read_text().splitlines() if l.startswith("> ") and len(l) > 10), "")
     order = {"app": name, "from": first_line[:120]}
-    steps = ["order", "spec", "build", "scan", "deliver"]
+    steps = ["order", "spec", "options", "build", "scan", "deliver"]
+    spec_dir = app / ".kiro" / "specs" / name
+    chosen_note = ""
     todo = steps[steps.index(a.start):]
 
     if "order" in todo:
@@ -102,10 +107,36 @@ def main():
 You are the Scribe of a Kiro Crew. Work only in {app}. Read REQUEST.md (the customer's words) and the steering in .kiro/steering. Write a Kiro spec in .kiro/specs/{name}/: requirements.md (### Requirement N headings, criteria numbered N.1, N.2 in EARS form), design.md and tasks.md. Design the game as a pure, deterministic engine in src/engine.ts (state, a step(state, input, dt) function, a seeded random generator, no DOM) apart from a thin canvas page in web/ (index.html, style.css, main.ts importing ../src/engine.js). Do not write code yet. Finish with the requirement IDs.
 """)
 
+    if "options" in todo:
+        # the proposal: three ways to make it, inside the spec; the customer picks one in the mansion
+        crew("The Scribe is drafting three options for the customer", working=["scribe"], phase="options", order=order)
+        kiro(app, "1b-options", f"""
+You are the Scribe of a Kiro Crew. Work only in {app}. Read REQUEST.md and the spec in .kiro/specs/{name}. Write .kiro/specs/{name}/options.json: {{"options": [three objects with id "A", "B", "C", title, pitch (one plain sentence for the customer), palette (three hex colours), settings (the numbers the design leaves open, such as speeds, spawn rates and points), tradeoff (one sentence)], "questions": [the assumptions the customer should confirm]}}. Every option must meet every requirement; options differ only in tuning and look. Valid JSON, no comments. Do not write code.
+""")
+        opts = json.loads((spec_dir / "options.json").read_text())
+        (LIVE / "choice.json").unlink(missing_ok=True)
+        choice = {"option": a.choose, "note": ""} if a.choose else None
+        crew("Three options are ready: waiting for the customer to choose", working=["butler"], meeting=True, phase="options", order=order, options=opts,
+             lines={"butler": "Three ways to make it. Pick one on the cards, or tell me what to change.",
+                    "scribe": "All three meet every requirement; they differ in pace and look."})
+        while not choice:
+            time.sleep(2)
+            if (LIVE / "choice.json").exists():
+                choice = json.loads((LIVE / "choice.json").read_text())
+        picked = next((o for o in opts["options"] if o["id"] == choice["option"]), opts["options"][0])
+        (spec_dir / "choice.json").write_text(json.dumps({"option": picked["id"], "note": choice.get("note", "")}, indent=2) + "\n")
+        chosen_note = f" The customer chose option {picked['id']} in .kiro/specs/{name}/options.json: use its settings and palette." + (f" Their note: {choice['note'][:100]}" if choice.get("note") else "")
+        crew(f"The customer chose {picked['id']}: {picked['title']}", working=["butler"], phase="options", order=order,
+             lines={"butler": f"Option {picked['id']} it is: {picked['title']}. Builder, over to you."})
+        time.sleep(4)
+    elif (spec_dir / "choice.json").exists():
+        c = json.loads((spec_dir / "choice.json").read_text())
+        chosen_note = f" The customer chose option {c['option']} in .kiro/specs/{name}/options.json: use its settings and palette."
+
     if "build" in todo:
         crew("The Builder is writing the game and its tests", working=["gardener", "scribe"], phase="build", order=order)
         kiro(app, "2-build", f"""
-You are the Builder of a Kiro Crew. Work only in {app}. Follow the spec in .kiro/specs/{name} and the steering. Write src/engine.ts (pure, deterministic, seeded RNG, no DOM) and test/engine.test.ts in vitest: every test name ends with the [Rx.y] it proves, every criterion covered, expected values by hand, fast-check properties with an independent oracle. Then write web/index.html, web/style.css and web/main.ts: a canvas game in warm orange, deep purple and a big moon; arrows or A/D on a keyboard, tap left or right half on a phone; index.html loads ./web/main.js. Run npx vitest run and npm run build until both pass. Mark tasks done. Finish with tests per requirement.
+You are the Builder of a Kiro Crew. Work only in {app}. Follow the spec in .kiro/specs/{name} and the steering.{chosen_note} Write src/engine.ts (pure, deterministic, seeded RNG, no DOM) and test/engine.test.ts in vitest: every test name ends with the [Rx.y] it proves, every criterion covered, expected values by hand, fast-check properties with an independent oracle. Then write web/index.html, web/style.css and web/main.ts: a canvas game in warm orange, deep purple and a big moon; arrows or A/D on a keyboard, tap left or right half on a phone; index.html loads ./web/main.js. Run throwaway scripts only inside .scratch/ in that folder. Run npx vitest run and npm run build until both pass. Mark tasks done.
 """)
 
     if "scan" in todo:
@@ -131,7 +162,7 @@ You are the Builder of a Kiro Crew. Work only in {app}. Follow the spec in .kiro
                  lines={"warden": f"{len(haunted)} requirements are haunted: {len(surv)} planted bugs got past the tests.",
                         "bughunter": "On it. One assertion per survivor."})
             kiro(app, f"{3 + rnd}-hunt", f"""
-You are the Bug Hunter of a Kiro Crew, round {rnd + 1}. Work only in {app}. WRAITH judged {len(haunted)} requirements Haunted: {len(surv)} planted bugs in src survive every test. Read .wraith/verdicts.json for each survivor's file, line, original and mutated code. Strengthen the tests so each one fails: exact values, boundaries, both sides of every condition. Name tests with the [Rx.y] they prove, expected values by hand. Prefer simplifying src over excusing a mutant; never add a Stryker disable without proving the mutant equivalent. Keep npx vitest run green. Finish with what you changed.
+You are the Bug Hunter of a Kiro Crew, round {rnd + 1}. Work only in {app}. WRAITH judged {len(haunted)} requirements Haunted: {len(surv)} planted bugs in src survive every test. Read .wraith/verdicts.json for each survivor's file, line, original and mutated code. Strengthen the tests so each one fails: exact values, boundaries, both sides of every condition. Name tests with the [Rx.y] they prove, expected values by hand. Prefer simplifying src over excusing a mutant; never add a Stryker disable without proving the mutant equivalent. Throwaway scripts only in .scratch/ there. Keep npx vitest run green. Finish with what you changed.
 """)
 
         crew("The Night Watchman is running the gate", working=["watchman"], phase="gate", order=order)
