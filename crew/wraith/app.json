@@ -1,0 +1,25 @@
+{
+  "name": "wraith",
+  "version": "0.1.0",
+  "displayName": "WRAITH",
+  "description": "The Wraith Warden: every night it runs WRAITH on your Kiro project and tells you which requirements are guarded by their tests and which are haunted by bugs that slip past them.",
+  "author": "kosesena",
+  "iconPath": "assets/icon.png",
+  "agents": ["agents/wraith-warden.json"],
+  "skills": ["skills/wraith"],
+  "tags": ["testing", "kiro", "specs", "mutation-testing"],
+  "crons": [
+    {
+      "name": "warden-nightly-scan",
+      "cron_expr": "0 3 * * *",
+      "timezone": "Europe/Istanbul",
+      "script": "warden.py:scan",
+      "message": "{\"project\": \"/Users/kosesena/Desktop/wraith/apps/invoice-reminders\", \"live\": \"/Users/kosesena/Desktop/wraith/mansion/live\"}",
+      "timeout": 900,
+      "timeout_secs": 910
+    }
+  ],
+  "permissions": {
+    "cron": true
+  }
+}

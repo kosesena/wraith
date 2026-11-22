@@ -19,7 +19,12 @@ import { createLightPool } from './lightpool.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
-const VERDICTS_URL = params.get('verdicts') || './verdicts.json';
+// ?live: follow the Crew as it works. The Warden's script cron keeps live/warden.json (its state and
+// the last scan) and live/verdicts.json; live/crew.json, when present, carries the other bots' states,
+// the meeting and what each bot says. The page polls them and redraws the house when a scan lands.
+const LIVE = params.has('live');
+const CREW_URL = params.get('crew') || 'http://localhost:5476';   // the Kiro Crew dashboard
+const VERDICTS_URL = params.get('verdicts') || (LIVE ? './live/verdicts.json' : './verdicts.json');
 
 // The house has 12 lit windows. A spec with more acceptance criteria than that is shown one room per
 // requirement (R1, R2 ...): a room is haunted if any of its criteria is, untested if any is and none
@@ -316,7 +321,17 @@ const ghostTex = (() => {
   return t;
 })();
 
-const windowCuts = [];   // the shadows behind the guarded panes; replaced by model shadows once the models load
+const windowCuts = [];
+let shadowFigures = [];
+const shadowCache = new Map();
+function paintCuts() {
+  if (!shadowFigures.length) return;
+  windowCuts.forEach((cut, i) => {
+    const k = i % shadowFigures.length;
+    if (!shadowCache.has(k)) { const [m, turn] = shadowFigures[k]; shadowCache.set(k, modelShadow(renderer, m, { turn })); }
+    cut.material.map = shadowCache.get(k); cut.material.needsUpdate = true;
+  });
+}   // the shadows behind the guarded panes; replaced by model shadows once the models load
 const rooms = [];        // { req, slot, center, glass, light, ghost }
 const pickables = [];
 
@@ -612,7 +627,12 @@ addEventListener('keydown', (e) => {
   if (mode === 'overview' && k === 'escape') home();
   if (mode === 'yard' && k === 'escape') toOverview();
   if (mode === 'yard' && k === 'e' && nearDoor()) openDoorAndEnter();
-  if (mode === 'inside' && k === 'e') { if (interior.atFrontDoor()) stepOutside(); else interior.toggleSit(); }
+  if (mode === 'inside' && k === 'e') {
+    if (interior.atFrontDoor()) stepOutside();
+    else if (interior.canSit()) interior.toggleSit();
+    // feedback goes to the Crew itself: E next to a bot opens its chat in the Kiro Crew dashboard
+    else { const bot = interior.nearBot(); if (bot) window.open(`${CREW_URL}/chat`, 'kirocrew'); }
+  }
 });
 $('enterBtn').addEventListener('click', () => toYard());
 $('leaveBtn').addEventListener('click', () => (mode === 'inside' ? stepOutside() : toOverview()));
@@ -755,8 +775,8 @@ async function buildYard() {
     });
   // shadows behind the guarded windows, rendered from the real figures in this garden
   Promise.all(['witch', 'bat-skeleton'].map((n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null))).then(([witchM, skelM]) => {
-    const figures = [[reaper, 0], [witchM, Math.PI / 2], [villain, 0.25], [skelM, 0], [scarecrow, 0], [witchM, -0.4], [reaper, -0.6]].filter(([m]) => m);
-    windowCuts.forEach((cut, i) => { const [m, turn] = figures[i % figures.length]; cut.material.map = modelShadow(renderer, m, { turn }); cut.material.needsUpdate = true; });
+    shadowFigures = [[reaper, 0], [witchM, Math.PI / 2], [villain, 0.25], [skelM, 0], [scarecrow, 0], [witchM, -0.4], [reaper, -0.6]].filter(([m]) => m);
+    paintCuts();
   });
   // floating witch hats, a jack-o'-lantern arch over the steps, lanterns and neon skeletons along
   // the path, and a skeleton hand on the front door (porch-decor.js)
@@ -961,6 +981,49 @@ renderTally(data.requirements);
 renderList(data.requirements);
 buildRooms(slots.rooms, data.requirements);
 
+// a fresh scan landed: take the old panes, ghosts and lights down and light the house again
+function rebuildRooms(next) {
+  for (const r of rooms) {
+    [r.glass, r.light, r.ghost].forEach((o) => { if (o) { scene.remove(o); o.geometry?.dispose?.(); o.material?.dispose?.(); } });
+  }
+  windowCuts.forEach((c) => { scene.remove(c); c.geometry.dispose(); c.material.dispose(); });
+  rooms.length = 0; pickables.length = 0; windowCuts.length = 0;
+  data.requirements = next.requirements; data.spec = next.spec;
+  $('specName').textContent = next.spec || 'unnamed';
+  $('sample').style.display = 'none';
+  renderTally(next.requirements); renderList(next.requirements);
+  buildRooms(slots.rooms, next.requirements);
+  paintCuts();
+}
+
+if (LIVE) {
+  const pill = document.createElement('div'); pill.id = 'livePill'; pill.className = 'hud';
+  pill.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--muted);z-index:20';
+  pill.textContent = 'Kiro Crew · waiting for the Warden';
+  document.body.append(pill);
+  let stamp = '';
+  const getJSON = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const poll = async () => {
+    const [crew, warden] = await Promise.all([getJSON('./live/crew.json'), getJSON('./live/warden.json')]);
+    const bots = { ...(warden?.bots || {}), ...(crew?.bots || {}) };
+    for (const [k, st] of Object.entries(bots)) interior.setBotState(k, st);
+    if (crew && 'meeting' in crew) interior.setMeeting(crew.meeting);
+    if (crew?.lines) interior.setLines(crew.lines);
+    const phase = crew?.phase || warden?.phase;
+    const say = { scanning: `Warden is scanning ${warden?.project || ''}…`, done: `Warden: ${warden?.tally?.guarded || 0} guarded · ${warden?.tally?.haunted || 0} haunted · gate ${warden?.gatePassed ? 'passed' : 'failed'}`, error: 'Warden: the scan failed' };
+    pill.textContent = `Kiro Crew · ${crew?.status || say[phase] || 'idle'}`;
+    // the page already shows the last finished scan; redraw when a newer one lands
+    const key = warden ? `${warden.phase}:${warden.updatedAt}` : '';
+    if (stamp === '') stamp = key || 'none';
+    else if (warden?.phase === 'done' && key !== stamp) {
+      stamp = key;
+      const v = await getJSON('./live/verdicts.json'); if (v) rebuildRooms(groupByRequirement(v));
+    } else if (key) stamp = key;
+    setTimeout(poll, 3000);
+  };
+  poll();
+}
+
 $('loading').style.opacity = 0;
 setTimeout(() => $('loading').remove(), 900);
 flyTo(HOME.pos.clone(), HOME.target.clone(), 3200);
@@ -1014,6 +1077,7 @@ renderer.setAnimationLoop(() => {
     if (!passing && w.floor < 0.1 && Math.abs(w.pos.x) < 1.2 && w.pos.z > -0.45) walkOutside();
     hint.classList.toggle('door', interior.atFrontDoor());
     hint.classList.toggle('sit', interior.canSit());
+    const near = interior.nearBot(); hint.classList.toggle('talk', !!near && !interior.canSit()); if (near) $('talkName').textContent = near.name;
     hint.classList.toggle('seated', !!interior.walker.seat);
     innerComposer.render();
     return;

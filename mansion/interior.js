@@ -2466,7 +2466,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     glow.position.set(...lp);
     bot.add(glow);
     bot.userData.roam = true;   // walks between rooms: never culled with one of them
-    seatTakers.push(bot);
+    seatTakers.push(bot); bot.userData.crew = { key: b.key, name: (b.room && b.room.name) || b.name };
     world.add(bot);
     // the way to the Crew room: out of its own room, along the ground corridor, up the stairs, along
     // the gallery and the first-floor corridor, in at the Crew room door, to its pouf
@@ -2847,6 +2847,16 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     }
     return best;
   };
+  // the Crew bot within arm's reach of Kiro, if any: { key, name }
+  const nearBot = () => {
+    let best = null, bd = 1.6;
+    for (const b of seatTakers) {
+      if (Math.abs(b.position.y - (walker.floor + 0.3)) > 1.2) continue;
+      const d = Math.hypot(b.position.x - walker.pos.x, b.position.z - walker.pos.z);
+      if (d < bd) { bd = d; best = b.userData.crew; }
+    }
+    return best;
+  };
   const toggleSit = () => {
     if (walker.seat) { walker.stand(); return true; }
     const st = freeSeatNear();
@@ -2856,7 +2866,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, resize, atFrontDoor, toggleSit, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; } };
+  return { scene, camera, update, placeAt, resize, atFrontDoor, toggleSit, nearBot, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
 }
 
 function makeGhostTex() {

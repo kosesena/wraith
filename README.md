@@ -43,7 +43,7 @@ WRAITH supplies the evidence, and a gate turns that evidence into the definition
 | **Steering** (`.kiro/steering/`) | Three rules every Kiro session follows: tests cite the requirement they protect, tests must be able to fail, and no task is done without `wraith gate` passing. Kiro generated the product, tech and structure docs from the repository. |
 | **Specs** (`.kiro/specs/wraith-core/`) | WRAITH's own engine was specified in Kiro: 10 requirements in EARS form, a design with 14 correctness properties, and a 12-step task plan. The code implements that spec, and WRAITH judges itself against it. |
 | **Kiro agent** | Kiro's agent writes the steering and the spec, and plays the Bug Hunter: given WRAITH's survivor list, it adds the assertions that catch each planted bug. |
-| **Kiro Crew** | The six Crew bots live in the mansion, each in its own room: the Wraith Warden runs the nightly scan, the Bug Hunter chases survivors, the Scribe keeps specs and tests in step, the Butler hands out work, the Night Watchman keeps CI honest, the Gardener tends the steering. |
+| **Kiro Crew** | The six Crew bots live in the mansion. The Wraith Warden ships as a Crew app (`crew/wraith`): an agent that explains verdicts and hands haunted requirements to the Bug Hunter, a `wraith` skill, and a nightly script cron that runs `wraith scan` and `wraith gate` with no model call. The mansion opened with `?live` follows the Warden as it works and relights the house when a scan lands; walk up to a bot and press E to talk to it in Kiro Crew. |
 
 ## wraith-core
 
@@ -152,7 +152,7 @@ the armchair, footstool, lap throw and pillow were modelled in Blender for this 
 | `wraith scan`, `wraith gate`, verdicts.json | working, checked on real Stryker runs |
 | Self-verification | in progress: the Kiro agent is killing the 130 survivors |
 | Mansion viewer and Crew wing | working on sample data; live verdicts via `?verdicts=` |
-| Kiro Crew bots and Crew app | Crew installed; the Warden's nightly scan and the live bot states are next |
+| Kiro Crew app | `crew/wraith` installed in Kiro Crew; the Warden's scan runs, the mansion follows it live (`?live`) |
 | Skeleton template | done: `skeleton/` |
 | Demo app built from it | done: `apps/invoice-reminders`, gate passed |
 
@@ -164,6 +164,7 @@ packages/wraith-core/  the engine and the wraith CLI
 mansion/               the haunted-mansion results viewer
 skeleton/              the WRAITH kit: a Kiro project template with steering, hooks and MCP pre-wired
 apps/                  applications built from the skeleton (invoice-reminders)
+crew/wraith/           the Wraith Warden as a Kiro Crew app (agent, skill, nightly scan cron)
 scripts/kiro-drive.py  drives the Kiro agent inside Kiro Crew through a terminal, one prompt per run
 ```
 
