@@ -422,7 +422,7 @@ function drapes(group, wx, y, top) {
 }
 
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
-const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins'];
+const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins', 'bonehand', 'grimtome'];
 const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
 
 function loadProps(loader) {
@@ -1008,6 +1008,15 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     place(world, props, 'candelabra', 2.5, 0, -1.2, -Math.PI / 2, 0.9);
     place(world, props, 'table', -1.9, 0, -2.4);
     dressTable(world, props, fx, -1.9, 0, -2.4);
+    // a skeletal hand laid on the hall table, as if reaching for the visitor (community model, CC0)
+    const hand = place(world, props, 'bonehand', -1.72, 0.78, -2.12, 0.6, 1.4);
+    if (hand) hand.rotation.x = -Math.PI / 2;
+    // the lich of the first haunted room, reading by the window (community model, CC0)
+    const lichRoom = roomRegions.find((r) => reqOf(r.index).verdict === 'haunted');
+    if (lichRoom) {
+      place(world, props, 'grimtome', lichRoom.x[1] - 1.4, lichRoom.y, -1.4, Math.PI + 0.45);
+      const l = new THREE.PointLight(0x9dffb0, 2, 4, 1.8); l.position.set(lichRoom.x[1] - 1.6, lichRoom.y + 1.2, -2.0); scene.add(l);
+    }
     place(world, props, 'pumpkins', 2.2, 0, -7.6, -0.6, 0.7);
     const hp = new THREE.PointLight(0xff8a30, 2.5, 4, 1.8); hp.position.set(2.2, 0.5, -7.3); scene.add(hp);
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);

@@ -527,7 +527,7 @@ gltf.scene.updateMatrixWorld(true);
 // ---------- the yard: gravel path, iron fence and gate, lamps, dead trees, graves, lightning ----------
 async function buildYard() {
   const get = (n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null);
-  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron, scarecrow, arch, reaper] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron', 'scarecrow', 'arch', 'reaper'].map(get));
+  const [gate, lamp, tree, graves, stump, pumpkins, skeleton, skullPumpkin, raven, cauldron, scarecrow, arch, reaper, villain, boneHeap, candleMonster] = await Promise.all(['gate', 'streetlamp', 'deadtree', 'graves', 'stump', 'pumpkins', 'skeleton', 'skullpumpkin', 'raven', 'cauldron', 'scarecrow', 'arch', 'reaper', 'pumpkinvillain', 'boneheap', 'candlemonster'].map(get));
   const put = (src, x, z, rot = 0, sc = 1, block = 0) => {
     if (!src) return null;
     const o = cloneSkinned(src);
@@ -683,6 +683,24 @@ async function buildYard() {
     });
   }
 
+  // community models (CC0, see CREDITS.md):
+  // a pumpkin-headed villain in a top hat lurks beside the arch, wisps curling round him
+  const vl = put(villain, 3.3, archZ - 0.5, -0.5, 1.0, 0.6);
+  if (vl) {
+    const glow = new THREE.PointLight(0xa060ff, 3, 5, 1.8); glow.position.set(3.0, 1.6, archZ + 0.3); scene.add(glow);
+    yardLamps.push({ l: glow, phase: 2.2, base: 3 });
+    yardTicks.push((t) => { vl.rotation.y = -0.5 + Math.sin(t * 0.4) * 0.12; vl.position.y = Math.sin(t * 1.1) * 0.03; });
+  }
+  // a heap of old bones among the western graves
+  put(boneHeap, -15.0, 13.8, 0.8, 1.0, 0.8);
+  // a melting candle monster shuffling by the porch path, its wick still burning
+  const cm = put(candleMonster, 2.9, doorZ + 6.2, -0.4, 1.0, 0.4);
+  if (cm) {
+    const wick = new THREE.PointLight(0xffa040, 2.4, 4, 1.8); wick.position.set(2.9, 0.95, doorZ + 6.3); scene.add(wick);
+    yardLamps.push({ l: wick, phase: 5.1, base: 2.4, fast: true });
+    yardTicks.push((t) => { cm.rotation.z = Math.sin(t * 1.7) * 0.03; });
+  }
+
   // candles on the porch either side of the door
   yardTicks.push(candleCluster(scene, new THREE.Vector3(-1.05, porchY, doorZ + 0.9), 6), candleCluster(scene, new THREE.Vector3(1.05, porchY, doorZ + 0.9), 5));
   // cobwebs strung across the fence corners and the gate posts
@@ -732,7 +750,7 @@ gtao.blendIntensity = 0.9;
 innerComposer.addPass(gtao);
 innerComposer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.45, 0.9));
 innerComposer.addPass(new OutputPass());
-window.__yard = yard; window.__door = () => doorZ;
+window.__yard = yard; window.__door = () => doorZ; window.__scene = scene;
 $('specName').textContent = data.spec || 'unnamed';
 if (data.sample) $('sample').style.display = 'block';
 renderTally(data.requirements);

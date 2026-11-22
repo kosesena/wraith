@@ -43,3 +43,13 @@
 | Twisted-tree arch with jack-o'-lantern (`arch.glb`), Grim Reaper (`reaper.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concepts | WRAITH | see Meshy plan licence |
 | Scattered bones (`bones.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | see Meshy plan licence |
 | Book stack (`bookstack.glb`) | Book Encyclopedia Set 01 from [Poly Haven](https://polyhaven.com/a/book_encyclopedia_set_01), restacked | John Malcolm | CC0 |
+
+## Meshy community models (CC0, downloaded 22 Nov 2026, decimated to ~40k triangles)
+
+| Asset | Creator | Source | Licence |
+|---|---|---|---|
+| Pumpkin-headed villain (`assets/props/pumpkinvillain.glb`) | meishancui | https://www.meshy.ai/posts/01a023dc-3d76-713f-b671-271a7729f3ff | CC0 |
+| Bones of a hand (`assets/props/bonehand.glb`) | cobalt.boulder355 | https://www.meshy.ai/posts/019f69f4-cfc2-70c4-8beb-543a76888840 | CC0 |
+| Grim Tome lich (`assets/props/grimtome.glb`) | cbh1389 | https://www.meshy.ai/posts/019f42cc-021f-7113-bd97-b55191f75fab | CC0 |
+| Candle monster (`assets/props/candlemonster.glb`) | Bender | https://www.meshy.ai/posts/019a33f3-4123-7cf5-a17d-feebf1d4c56d | CC0 |
+| Desert bone heap (`assets/props/boneheap.glb`) | tobiasfunke15 | https://www.meshy.ai/posts/019eb0c4-97fc-7a72-990c-fd8c8d63833c | CC0 |
