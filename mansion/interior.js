@@ -1013,34 +1013,23 @@ function mattressWithQuilt(g, color, kind, w = 1.0, l = 1.9, y = 0.35) {
   plumpPillow(g, -w * 0.22, y + 0.1, -l / 2 + 0.27, 0xffffff, 0.04);
   plumpPillow(g, w * 0.22, y + 0.1, -l / 2 + 0.27, KIRO_VIOLET, -0.05);
 }
-// Each bot sleeps in a modern upholstered platform bed modelled in Blender (assets/props/bed-<key>.glb):
-// a floating frame, a deep mattress with a topper (top at 0.60 m), and a headboard in the bot's own
-// style. The made-up quilt and plump pillows sit on top; the model is coloured per bot here.
+// Each bot naps in a deep lounge armchair with a footstool (Blender: assets/props/chair.glb,
+// footstool.glb), in the back corner by the east wall, turned toward the room and the door.
 const BED_QUILT = { butler: 'plaid', watchman: 'stars', bughunter: 'patch', scribe: 'stars', gardener: 'leaves', warden: 'stars' };
-function bedFor(g, b) {
-  const c = b.key === 'warden' ? KIRO_VIOLET : b.color, top = 0.6;
-  const holder = new THREE.Group(); holder.position.z = -0.06; g.add(holder);   // headboard flush with the wall
-  propModel(`bed-${b.key}.glb`).then((src) => {
-    const m = src.clone(true);
-    m.traverse((o) => {
-      if (!o.isMesh) return;
-      const n = (o.material && o.material.name) || '';
-      o.material = n === 'frame' ? soft(c, 0.72)
-        : n === 'upholstery' ? soft(c, 0.42)
-        : n === 'mattress' ? mat(0xfbf8f3, 0.95)
-        : n === 'light' ? new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc870, emissiveIntensity: 1.6 })
-        : /^book/.test(n) ? mat(BOOK_COLS[Number(n.slice(4)) % BOOK_COLS.length], 0.8)
-        : mat(0xc9a27a, 0.6);   // accent: light oak
-    });
-    holder.add(m);
-  }).catch(() => {});
-  // made up: the quilt folded down from the pillows, two plump pillows at the head
-  const quilt = new THREE.Mesh(rbox(1.04, 0.05, 1.3, 0.025), new THREE.MeshStandardMaterial({ map: quiltTex(c, BED_QUILT[b.key] || 'stars'), roughness: 1 }));
-  quilt.position.set(0, top + 0.015, 0.28); g.add(quilt);
-  const fold = new THREE.Mesh(rbox(1.04, 0.06, 0.16, 0.03), mat(0xfbf7f0, 0.9)); fold.position.set(0, top + 0.03, -0.38); g.add(fold);
-  // one big plump pillow, propped against the headboard by day; at night it lies down under the
-  // bot's head and sinks where the head rests
-  b.headPillow = plumpPillow(g, 0, top, -0.8, 0xffffff, 0, 1.0, true, [0.9, 0.95, 0.62]);
+const chairSpot = (b) => ({ x: b.x[1] - 0.75, z: CREW_Z[0] + 1.15, rotY: -0.93 });
+function chairFor(group, b) {
+  const c = b.key === 'warden' ? KIRO_VIOLET : b.color, at = chairSpot(b);
+  const paint = (m) => m.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = (o.material && o.material.name) || '';
+    o.material = n === 'frame' ? soft(c, 0.55) : n === 'cushion' ? soft(c, 0.3) : mat(0xc9a27a, 0.6);
+  });
+  const chair = new THREE.Group(); chair.position.set(at.x, 0, at.z); chair.rotation.y = at.rotY; group.add(chair);
+  const stool = new THREE.Group(); stool.position.set(at.x + Math.sin(at.rotY) * 0.95, 0, at.z + Math.cos(at.rotY) * 0.95); stool.rotation.y = at.rotY; group.add(stool);
+  propModel('chair.glb').then((src) => { const m = src.clone(true); paint(m); chair.add(m); }).catch(() => {});
+  propModel('footstool.glb').then((src) => { const m = src.clone(true); paint(m); stool.add(m); }).catch(() => {});
+  // a small cushion tucked in the corner of the seat
+  plumpPillow(chair, 0.33, 0.37, 0.12, KIRO_VIOLET, -0.5, 1.2);
 }
 
 // place each bot's things in its room: spot A by the back wall, spot B in the corner by the door,
@@ -1475,12 +1464,10 @@ const MIST_TEX = canvasTex(64, 64, (g, w, h) => {
 // ---------- the ghost we play ----------
 // what each Crew bot is doing: 'sleep' | 'work' | 'idle'; empty means use the sample rhythm
 const botStates = {};
-const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0), Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // where each bot's painted eyes sit, in the bot's own space (found by rendering each model
 // head-on and locating its two dark eye ovals): [left x, right x, y, front z]
-// mattress top height where it differs from the usual 0.45 m
-const MATTRESS_TOP = {};
 const BOT_EYES = {
   gardener: [-0.109, 0.016, 0.927, 0.068], watchman: [-0.084, 0.055, 0.846, 0.118],
   butler: [-0.1, 0.031, 0.79, 0.12], scribe: [-0.06, 0.085, 0.857, 0.095],
@@ -1490,7 +1477,7 @@ const BOT_EYES = {
 function sleepMask(key, color) {
   const e = BOT_EYES[key]; if (!e) return null;
   const [xl, xr, y, z] = e;
-  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + (key === 'scribe' ? 0.06 : 0.022));   // the scribe's mask goes over its spectacles g.scale.setScalar((xr - xl) * 2.8); g.visible = false;
+  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + (key === 'scribe' ? 0.06 : 0.022));   // the scribe's mask goes over its spectacles g.scale.setScalar((xr - xl) * 2.45); g.visible = false;
   propModel('sleepmask.glb').then((src) => {
     const m = src.clone(true);
     m.traverse((o) => {
@@ -1509,7 +1496,6 @@ function sleepMask(key, color) {
 let LOADER = null;
 const modelCache = {};
 const propModel = (file) => modelCache[file] || (modelCache[file] = LOADER.loadAsync(`./assets/props/${file}`).then((g) => g.scene));
-const quiltModel = () => propModel('quilt.glb');
 // a plump pillow with a sewn seam, ~0.46 x 0.15 x 0.3 m, its underside resting at y
 // tilt > 0 stands it up, leaning back against the headboard (toward -z). A dentable pillow gets its
 // own copy of the geometry and a dent(k) that sinks its top where a head rests (k: 0 plump, 1 slept on).
@@ -1844,44 +1830,36 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // room bots live a day: asleep in bed, at the desk while working, or idle in the middle
     // of the room. The state comes from Kiro Crew when connected (setBotState), otherwise from
     // a slow sample rhythm so the house never looks frozen.
-    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0, mask = null;
+    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0, mask = null, blanketH = 0.5;
     const zzz = b.patrol ? null : sleepBubbles(bot);
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
-      const r = b.room, bedX = r.x[1] - 0.68, bedZ = CREW_Z[0] + 1.08;
-      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7, top = MATTRESS_TOP[b.key] ?? 0.6;
+      const r = b.room, chair = chairSpot(r);
+      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7;
       const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
+      // asleep in the armchair: sunk into the seat cushion, leaning back, head dropped to one side
+      const seat = new THREE.Vector3(0, 0, 0.2).applyAxisAngle(Y_AXIS, chair.rotY).add(new THREE.Vector3(chair.x, 0.4, chair.z));
       b.poses = {
-        // curled on its side, head on the pillow by the headboard, face toward the room
-        sleep: { p: new THREE.Vector3(bedX, top + 0.07 + size.x * 0.5, bedZ - 0.08 + size.y * 0.5),
-          q: new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, -Math.PI / 2)) },
+        sleep: { p: seat, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, chair.rotY, 0.16, 'YXZ')) },
         work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
         idle: P(...b.at, 0, b.rotY),
       };
       pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
-      { // where this bot's head ends up when it lies down, relative to its bed
-        const e = BOT_EYES[b.key], sl = b.poses.sleep;
-        const head = e ? new THREE.Vector3((e[0] + e[1]) / 2, e[2] - 0.05, -0.05).applyMatrix4(new THREE.Matrix4().compose(sl.p, sl.q, new THREE.Vector3(1, 1, 1))) : null;
-        r.headZ = head ? head.z - bedZ : -0.4;
-      }
       mask = sleepMask(b.key, r.color); if (mask) bot.add(mask);
-      // the quilt tucked over a sleeping bot, up to its chin (modelled in Blender: assets/props/quilt.glb,
-      // origin on the mattress top, head end toward -z); it rises over the bot once it has lain down
-      quilt = new THREE.Group(); quilt.position.set(bedX, top, bedZ); quilt.visible = false; world.add(quilt);
-      quiltModel().then((src) => {
+      // a knitted throw tucked round its lap (Blender: assets/props/lapblanket.glb, wraps a unit
+      // radius from the front); it rises over the bot once it has settled
+      quilt = new THREE.Group(); quilt.scale.set(size.x * 0.5, 0.001, size.z * 0.5); quilt.position.y = 0.02; quilt.visible = false; bot.add(quilt);
+      propModel('lapblanket.glb').then((src) => {
         const m = src.clone(true);
         m.traverse((o) => {
           if (!o.isMesh) return;
-          const n = o.material && o.material.name;
-          if (n === 'quilt') {
-            const map = quiltTex(r.color, 'stars'); map.wrapS = map.wrapT = THREE.RepeatWrapping;
-            o.material = new THREE.MeshStandardMaterial({ map, roughness: 1 });
-          }
-          else if (n === 'sheet') o.material = new THREE.MeshStandardMaterial({ color: 0xfbf7f0, roughness: 0.9 });
-          else o.visible = false;
+          if ((o.material && o.material.name) === 'throwedge') { o.material = soft(r.color, 0.25); return; }
+          const map = quiltTex(r.color, BED_QUILT[b.key] || 'stars'); map.wrapS = map.wrapT = THREE.RepeatWrapping;
+          o.material = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.DoubleSide });
         });
         quilt.add(m);
       }).catch(() => {});
+      blanketH = size.y * 0.42;
     }
     const sampleState = (t) => {
       const u = (t + b.k * 17) % 96;
@@ -1912,7 +1890,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         const asleep = state === 'sleep' && k >= 1;
         if (asleep) {
           const breath = 1 + Math.sin(t * 1.4 + b.phase) * 0.025;   // slow breathing
-          bot.scale.set(1, 1, breath);
+          bot.scale.set(1, breath, 1);
         } else {
           bot.scale.set(1, 1, 1);
           bot.position.y += Math.sin(t * 1.3 + b.phase) * 0.06;
@@ -1921,14 +1899,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         zzz.update(t, asleep);
         cover += ((asleep ? 1 : 0) - cover) * 0.06;
         quilt.visible = cover > 0.02;
+        quilt.scale.y = Math.max(0.001, cover * blanketH);
         if (mask) mask.visible = cover > 0.5;
-        const hp = b.room.headPillow;
-        if (hp) {
-          const k = Math.min(1, cover * 1.4);
-          hp.userData.place(0, -0.8 + (b.room.headZ + 0.8) * k, 0, 1.0 * (1 - k));
-          hp.userData.dent(Math.max(0, cover * 1.6 - 0.6));
-        }
-        quilt.scale.set(1, Math.max(0.001, cover), 1);
       }
       const dim = state === 'sleep' ? 0.25 : 1;
       glow.intensity = dim * (b.flicker
@@ -2004,7 +1976,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       flowerVase(W, b.x[1] - 0.6, 0.755, crewCZ + 0.62, b.color);
       floorPlant(W, (b.x[0] + b.x[1]) / 2 + 1.15, CREW_Z[0] + 0.4, b.color);
       // the bot's bed in the back-right corner, head against the back wall
-      { const bed = new THREE.Group(); bedFor(bed, b); bed.position.set(b.x[1] - 0.68, 0, CREW_Z[0] + 1.08); W.add(bed); }
+      chairFor(W, b);
       // the bot's own things
       characterProps(W, b, fx);
       // pets, scattered so that no two rooms are alike
