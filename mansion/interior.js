@@ -1026,16 +1026,15 @@ function bedFor(g, b, fx) {
     add(rbox(1.1, 0.75, 0.08, 0.04), OAK, 0, 0.52, -0.98);
     add(rbox(1.1, 0.4, 0.08, 0.04), OAK, 0, 0.33, 0.98);
     mattressWithQuilt(g, c, 'stars');
-  } else if (b.key === 'bughunter') {   // a camping tent with a sleeping bag rolled out in front
-    const shape = new THREE.Shape(); shape.moveTo(-0.6, 0); shape.lineTo(0, 1.05); shape.lineTo(0.6, 0); shape.lineTo(-0.6, 0);
-    const tent = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.3, bevelEnabled: false }), mat(pastel(c, 0.4), 0.85)); tent.position.set(0, 0, -1.0); g.add(tent);
-    const door = new THREE.Mesh(new THREE.ShapeGeometry((() => { const sh = new THREE.Shape(); sh.moveTo(-0.32, 0); sh.lineTo(0, 0.62); sh.lineTo(0.32, 0); return sh; })()), mat(0x5c4a3a, 0.9)); door.position.set(0, 0.001, 0.305); g.add(door);
-    add(new THREE.CylinderGeometry(0.012, 0.012, 1.2, 6), OAK, 0, 0.6, 0.32);
-    add(rbox(0.6, 0.1, 0.9, 0.05), new THREE.MeshStandardMaterial({ map: quiltTex(c, 'patch'), roughness: 1 }), 0, 0.05, 0.75);
+  } else if (b.key === 'bughunter') {   // a folding camp cot: canvas frame on crossed legs
+    const frame = mat(pastel(c, 0.15), 0.8);
+    [-0.5, 0.5].forEach((x) => add(new THREE.CylinderGeometry(0.025, 0.025, 1.95, 10), frame, x, 0.27, 0).rotation.x = Math.PI / 2);
+    [-0.7, 0, 0.7].forEach((z) => [-1, 1].forEach((d) => { const leg = add(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 8), frame, 0, 0.14, z); leg.rotation.z = d * 0.62; }));
+    mattressWithQuilt(g, c, 'patch', 0.95, 1.85, 0.3);
   } else if (b.key === 'scribe') {      // a low daybed buried in books
     add(rbox(1.0, 0.2, 1.95, 0.05), OAK, 0, 0.1, 0);
     mattressWithQuilt(g, c, 'stars', 0.95, 1.85, 0.28);
-    for (let i = 0; i < 4; i++) { const stack = new THREE.Group(); stack.position.set(-0.3 + (i % 2) * 0.55, 0.42, 0.2 + Math.floor(i / 2) * 0.45); g.add(stack);
+    for (let i = 0; i < 4; i++) { const stack = new THREE.Group(); stack.position.set(-0.72 - (i % 2) * 0.28, 0, 0.1 + Math.floor(i / 2) * 0.5); g.add(stack);
       for (let k = 0; k < 3 + i % 2; k++) { const bk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.16), mat(BOOK_COLS[(i * 3 + k) % BOOK_COLS.length])); bk.position.y = k * 0.045; bk.rotation.y = (k - 1) * 0.2; stack.add(bk); } }
     for (let k = 0; k < 6; k++) { const bk = add(new THREE.BoxGeometry(0.24, 0.05, 0.17), mat(BOOK_COLS[k % BOOK_COLS.length]), 0.7, 0.025 + k * 0.05, -0.6); bk.rotation.y = k * 0.15; }
   } else if (b.key === 'gardener') {    // a bed with a headboard of leaves and blooms
@@ -1490,6 +1489,8 @@ const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 
 // where each bot's painted eyes sit, in the bot's own space (found by rendering each model
 // head-on and locating its two dark eye ovals): [left x, right x, y, front z]
+// mattress top height where it differs from the usual 0.45 m
+const MATTRESS_TOP = { scribe: 0.38, bughunter: 0.4 };
 const BOT_EYES = {
   gardener: [-0.109, 0.016, 0.927, 0.068], watchman: [-0.084, 0.055, 0.846, 0.118],
   butler: [-0.1, 0.031, 0.79, 0.12], scribe: [-0.06, 0.085, 0.857, 0.095],
@@ -1499,7 +1500,7 @@ const BOT_EYES = {
 function sleepMask(key, color) {
   const e = BOT_EYES[key]; if (!e) return null;
   const [xl, xr, y, z] = e;
-  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + 0.022); g.scale.setScalar((xr - xl) * 2.8); g.visible = false;
+  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + (key === 'scribe' ? 0.06 : 0.022));   // the scribe's mask goes over its spectacles g.scale.setScalar((xr - xl) * 2.8); g.visible = false;
   propModel('sleepmask.glb').then((src) => {
     const m = src.clone(true);
     m.traverse((o) => {
@@ -1832,11 +1833,11 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
       const r = b.room, bedX = r.x[1] - 0.68, bedZ = CREW_Z[0] + 1.08;
-      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7;
+      const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7, top = MATTRESS_TOP[b.key] ?? 0.45;
       const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
       b.poses = {
         // curled on its side, head on the pillow by the headboard, face toward the room
-        sleep: { p: new THREE.Vector3(bedX, 0.45 + size.x * 0.5, bedZ - 0.2 + size.y * 0.5),
+        sleep: { p: new THREE.Vector3(bedX, top + size.x * 0.5, bedZ - 0.2 + size.y * 0.5),
           q: new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, -Math.PI / 2)) },
         work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
         idle: P(...b.at, 0, b.rotY),
@@ -1845,7 +1846,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       mask = sleepMask(b.key, r.color); if (mask) bot.add(mask);
       // the quilt tucked over a sleeping bot, up to its chin (modelled in Blender: assets/props/quilt.glb,
       // origin on the mattress top, head end toward -z); it rises over the bot once it has lain down
-      quilt = new THREE.Group(); quilt.position.set(bedX, 0.45, bedZ); quilt.visible = false; world.add(quilt);
+      quilt = new THREE.Group(); quilt.position.set(bedX, top, bedZ); quilt.visible = false; world.add(quilt);
       quiltModel().then((src) => {
         const m = src.clone(true);
         m.traverse((o) => {
