@@ -4,20 +4,23 @@ import * as THREE from 'three';
 
 // Bends the lower cloak in the vertex shader: waves run down the cloth, the tails trail
 // behind while gliding and swing sideways on turns. The hood stays still.
-function clothify(mesh, uniforms) {
+// A hold point (in the mesh's own space) stays rigid: the lantern in Kiro's hand must not wave.
+function clothify(mesh, uniforms, hold = null) {
   const g = mesh.geometry;
   g.computeBoundingBox();
   const { min, max } = g.boundingBox;
   mesh.material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
       uTop: { value: max.y }, uBottom: { value: min.y }, uHeight: { value: max.y - min.y },
+      uHold: { value: hold ? hold.p : new THREE.Vector3(1e6, 1e6, 1e6) }, uHoldR: { value: hold ? hold.r : 1 },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime, uSpeed, uTurn, uTop, uBottom, uHeight;`)
+        uniform float uTime, uSpeed, uTurn, uTop, uBottom, uHeight, uHoldR;
+        uniform vec3 uHold;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float h = clamp((uTop - transformed.y) / (uTop - uBottom), 0.0, 1.0);
-        float w = smoothstep(0.22, 1.0, h);
+        float w = smoothstep(0.22, 1.0, h) * smoothstep(uHoldR * 0.7, uHoldR * 1.4, distance(transformed, uHold));
         float w2 = w * w;
         float A = uHeight;
         float phase = uTime * (2.4 + uSpeed * 2.0) - h * 7.0;
@@ -59,7 +62,12 @@ export function createGhost(loader, { height = 1.35 } = {}) {
       o.material.emissive = new THREE.Color(0xffffff);
       o.material.emissiveMap = o.material.map;
       o.material.emissiveIntensity = 0.12;
-      clothify(o, cloth);
+      // the lantern hangs where the light sits; find that point in this mesh's own space
+      m.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(o.matrixWorld).invert();
+      const hold = lantern.position.clone().applyMatrix4(inv);
+      const scale = new THREE.Vector3().setFromMatrixScale(o.matrixWorld).x;
+      clothify(o, cloth, { p: hold, r: 0.26 / scale });
     });
     group.remove(body);
     body = m;

@@ -712,8 +712,10 @@ function cosySofa(group, x, z, rotY, color) {
   pillow(g, color, 0.25, -0.42, 0.66, -0.12, 0.25);
   pillow(g, KIRO_VIOLET, 0.35, 0.42, 0.66, -0.12, -0.2);
   pillow(g, KIRO_VIOLET, 0.55, 0.05, 0.62, -0.1, 0.05);
-  const thr = add(rbox(0.5, 0.02, 0.8, 0.01), new THREE.MeshStandardMaterial({ map: throwTex(color), roughness: 1 }), 0.62, 0.62, 0.02);
-  thr.rotation.z = -0.35;
+  // a folded throw laid flat on the right-hand seat cushion
+  const throwMat = new THREE.MeshStandardMaterial({ map: throwTex(color), roughness: 1 });
+  add(rbox(0.5, 0.03, 0.42, 0.01), throwMat, 0.36, 0.535, 0.1);
+  add(rbox(0.5, 0.03, 0.42, 0.01), throwMat, 0.37, 0.565, 0.12).rotation.y = 0.06;
   g.position.set(x, 0, z); g.rotation.y = rotY;
   group.add(g);
 }
@@ -1010,13 +1012,12 @@ function bedFor(g, b, fx) {
     add(rbox(1.1, 0.9, 0.08, 0.04), PAINT, 0, 0.6, -0.98);
     const arch = add(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 32, 1, false, -Math.PI / 2, Math.PI), PAINT, 0, 1.05, -0.98); arch.rotation.x = Math.PI / 2; arch.rotation.z = Math.PI / 2;
     mattressWithQuilt(g, c, 'plaid');
-  } else if (b.key === 'watchman') {    // sleeps by day: a hammock slung between two posts
-    [-0.95, 0.95].forEach((z) => add(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 10), OAK, 0, 0.7, z));
-    const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.7, 24, 1, true, Math.PI * 0.6, Math.PI * 0.8), new THREE.MeshStandardMaterial({ map: quiltTex(c, 'stars'), side: THREE.DoubleSide, roughness: 1 }));
-    hm.rotation.x = Math.PI / 2; hm.position.set(0, 0.95, 0); hm.userData.dynamic = true; g.add(hm);
-    [-0.92, 0.92].forEach((z) => { const rope = add(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), mat(0xd9c2a5), 0, 1.18, z * 0.97); rope.rotation.x = z > 0 ? -0.6 : 0.6; });
-    add(rbox(0.36, 0.1, 0.26, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), 0, 0.72, -0.62);
-    fx.ticks.push((t) => { hm.rotation.z = Math.sin(t * 0.9) * 0.08; });
+  } else if (b.key === 'watchman') {    // sleeps by day: a cosy oak bed under a starry quilt
+    add(rbox(1.08, 0.25, 2.0, 0.04), OAK, 0, 0.17, 0);
+    add(rbox(1.1, 0.75, 0.08, 0.04), OAK, 0, 0.52, -0.98);
+    add(rbox(1.1, 0.4, 0.08, 0.04), OAK, 0, 0.33, 0.98);
+    mattressWithQuilt(g, c, 'stars');
+    add(rbox(0.36, 0.1, 0.26, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), 0, 0.53, -0.62);
   } else if (b.key === 'bughunter') {   // a camping tent with a sleeping bag rolled out in front
     const shape = new THREE.Shape(); shape.moveTo(-0.6, 0); shape.lineTo(0, 1.05); shape.lineTo(0.6, 0); shape.lineTo(-0.6, 0);
     const tent = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.3, bevelEnabled: false }), mat(pastel(c, 0.4), 0.85)); tent.position.set(0, 0, -1.0); g.add(tent);
