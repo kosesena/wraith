@@ -78,6 +78,13 @@ describe('computeVerdicts edge cases', () => {
     expect(r.requirements[0]).toMatchObject({ verdict: 'guarded', mutants: { total: 2, killed: 2 } });
   });
 
+  it('counts a mutant killed by another requirement\'s test as caught, not a survivor [R4.6]', () => {
+    const r = computeVerdicts([{ id: '1.1', title: 'a' }, { id: '1.2', title: 'b' }], [cite('x', ['1.1']), cite('y', ['1.2'])], report([
+      mut('1', 'Killed', ['0', '1'], ['1']),
+    ], { 0: 'x', 1: 'y' }));
+    expect(r.requirements.map((q) => [q.verdict, q.mutants.total, q.mutants.killed])).toEqual([['guarded', 1, 1], ['guarded', 1, 1]]);
+  });
+
   it('counts a mutant shared by two requirements once for each [R4.7]', () => {
     const r = computeVerdicts([{ id: '1.1', title: 'a' }, { id: '1.2', title: 'b' }], [cite('x', ['1.1']), cite('y', ['1.2'])], report([
       mut('1', 'Survived', ['0', '1'], []),

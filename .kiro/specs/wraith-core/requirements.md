@@ -11,8 +11,9 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 - **Requirement ID**: dotted number such as `1.2`, taken from a numbered acceptance criterion (requirement 1, criterion 2).
 - **Citing test**: a test that cites a requirement ID, by `[R1.2]` in its name or by a `Validates: Requirements 1.2, 1.5` comment.
 - **Covered mutant**: a mutant whose `coveredBy` contains at least one citing test of the requirement.
-- **Killed by the requirement**: a covered mutant whose `killedBy` contains at least one citing test of the requirement, or whose status is `Timeout`.
-- **Survivor**: a covered mutant that is not killed by the requirement. This includes mutants killed only by tests that do not cite the requirement.
+- **Spec-backed test**: a test that cites at least one requirement of the spec.
+- **Caught mutant**: a covered mutant whose `killedBy` contains at least one spec-backed test, or whose status is `Timeout`.
+- **Survivor**: a covered mutant that is not caught. This includes mutants killed only by tests that cite no requirement (`[infra]` or uncited).
 
 ## Requirements
 
@@ -65,11 +66,11 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 #### Acceptance Criteria
 
 1. WHEN no test cites a requirement, THE SYSTEM SHALL assign `untested`.
-2. WHEN a requirement has citing tests and every covered mutant is killed by the requirement, THE SYSTEM SHALL assign `guarded`.
+2. WHEN a requirement has citing tests and every covered mutant is caught, THE SYSTEM SHALL assign `guarded`.
 3. WHEN a requirement has citing tests and at least one covered mutant survives, THE SYSTEM SHALL assign `haunted`.
 4. THE SYSTEM SHALL assign exactly one verdict to each parsed requirement.
 5. WHEN a mutant has status `Timeout`, THE SYSTEM SHALL count it as killed. WHEN a mutant has status `Ignored`, `CompileError` or `RuntimeError`, THE SYSTEM SHALL exclude it from the counts. WHEN a mutant has status `NoCoverage`, THE SYSTEM SHALL NOT attribute it to any requirement.
-6. WHEN a mutant is covered by citing tests of requirement A but killed only by tests that do not cite A, THE SYSTEM SHALL treat it as a survivor of A.
+6. WHEN a mutant is covered by citing tests of requirement A and killed only by tests that cite no requirement, THE SYSTEM SHALL treat it as a survivor of A; WHEN it is killed by a test citing any requirement of the spec, THE SYSTEM SHALL treat it as caught.
 7. WHEN a mutant is covered by citing tests of several requirements, THE SYSTEM SHALL count it once for each of those requirements.
 8. WHEN a requirement has citing tests but no covered mutants, THE SYSTEM SHALL assign `guarded` and SHALL add the warning `no mutants covered`.
 9. THE SYSTEM SHALL compute verdicts from the three inputs only, with no network call, no LLM call, no clock reading and no randomness.

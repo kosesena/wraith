@@ -28,8 +28,11 @@ export function computeVerdicts(reqs: Requirement[], cites: TestCitation[], repo
     idsByName.set(t.name, [...(idsByName.get(t.name) ?? []), id]);
   }
 
-  // requirement -> citing test names and their report ids
+  // requirement -> citing test names and their report ids; and every report test that cites any
+  // requirement of the spec. A mutant killed by any spec-backed test counts as caught: only tests that
+  // cite no requirement ([infra], uncited) are no evidence (Requirement 4.6).
   const citing = new Map<string, { names: Set<string>; ids: Set<string> }>();
+  const specBacked = new Set<string>();
   for (const c of cites) {
     for (const id of c.ids) {
       if (!known.has(id)) {
@@ -43,6 +46,7 @@ export function computeVerdicts(reqs: Requirement[], cites: TestCitation[], repo
       for (const rid of reportIds) {
         if (report.tests.get(rid)?.failed) throw new WraithError(`citing test "${c.fullName}" failed in the mutation report; fix it before judging`);
         entry.ids.add(rid);
+        specBacked.add(rid);
       }
       citing.set(id, entry);
     }
@@ -55,7 +59,7 @@ export function computeVerdicts(reqs: Requirement[], cites: TestCitation[], repo
     }
     const tests = [...c.names].sort(byName);
     const covered = report.mutants.filter((m) => COUNTED.has(m.status) && m.coveredBy.some((t) => c.ids.has(t)));
-    const killed = covered.filter((m) => m.status === 'Timeout' || m.killedBy.some((t) => c.ids.has(t)));
+    const killed = covered.filter((m) => m.status === 'Timeout' || m.killedBy.some((t) => specBacked.has(t)));
     const killedIds = new Set(killed.map((m) => m.id));
     const lost = covered.filter((m) => !killedIds.has(m.id)).sort(bySurvivorOrder);
     if (covered.length === 0) warnings.push(`requirement ${r.id}: no mutants covered`);

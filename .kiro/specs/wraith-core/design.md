@@ -75,12 +75,17 @@ Failure to find `coveredBy` on a mutant that is not `NoCoverage`, `Ignored`, `Co
 ```
 for each requirement R (document order):
   C = set of test keys (file+name -> report testId set) citing R
+  S = report test ids of every test that cites any requirement (spec-backed)
   if C is empty -> untested
   covered = mutants m with status in COUNTED and m.coveredBy ∩ C ≠ ∅
-  killed  = m in covered with status Timeout, or m.killedBy ∩ C ≠ ∅
+  killed  = m in covered with status Timeout, or m.killedBy ∩ S ≠ ∅
   survivors = covered \ killed
   verdict = survivors empty ? guarded : haunted
 ```
+Why S and not C for kills: shared helpers are executed by the tests of many requirements. Demanding that
+each requirement's own tests kill every mutant they execute marked nearly every requirement Haunted on a
+real codebase (wraith-core's own first self-run: 62 of 72). A mutant caught by any spec-backed test is
+protected by the spec; only kills by tests that cite nothing (`[infra]`, uncited) are no evidence.
 `COUNTED` = `Killed`, `Survived`, `Timeout`. `NoCoverage` has empty `coveredBy` and never enters. `Ignored`, `CompileError`, `RuntimeError` are excluded. A requirement whose tests do not appear in the report (no matching test IDs) is still `guarded` with warning `no mutants covered`, or is `untested` only if nothing cites it. A citing test missing from the report adds a warning `citing test not found in report`. Sort rules from Req 5.4 are applied before output.
 
 ## Data models
@@ -172,7 +177,7 @@ Validates: Requirements 4.1, 2.4
 **Property 3: Guarded iff all covered mutants are killed by citing tests.** With citations present, the verdict is `guarded` exactly when the set of covered, counted mutants has no survivor.
 Validates: Requirements 4.2, 4.3
 
-**Property 4: Foreign kills do not protect.** Adding a non-citing test to `killedBy` of a survivor and removing the citing tests from it does not change a `haunted` verdict into `guarded`.
+**Property 4: Uncited kills do not protect.** Adding a test that cites no requirement to `killedBy` of a survivor does not change a `haunted` verdict into `guarded`.
 Validates: Requirements 4.6
 
 **Property 5: Monotonic evidence.** Adding a citing test to `killedBy` of one survivor never makes a verdict worse (haunted to untested is impossible, guarded to haunted is impossible), and removing a killer never makes it better.
