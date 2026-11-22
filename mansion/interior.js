@@ -1814,7 +1814,7 @@ function meetingRoom(world, requirements, fx) {
       let t = r.title || ''; while (t.length > 3 && g.measureText(`${t}…`).width > 500) t = t.slice(0, -1);
       g.fillText(t.length < (r.title || '').length ? `${t}…` : t, x + 120, y);
     });
-  }), roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.12 }), HX, 2.0, HALL.z[0] + 0.075);
+  }), roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.12 }), HX, 2.0, HALL.z[0] + 0.088);
   board.material.emissiveMap = board.material.map;
   add(new THREE.BoxGeometry(3.72, 2.12, 0.03), brass, HX, 2.0, HALL.z[0] + 0.058);
 
@@ -1876,7 +1876,7 @@ function meetingRoom(world, requirements, fx) {
   Promise.all(['crew-photo.jpg', 'p3-mansion.jpg'].map((f) => texLoader.loadAsync(`./assets/paintings/${f}`).catch(() => null))).then(([photo, house]) => {
     [[HX + 1.0, photo], [HX + 3.9, house]].forEach(([x, tex]) => {
       if (tex) tex.colorSpace = THREE.SRGBColorSpace;
-      const art = add(new THREE.PlaneGeometry(1.1, 0.78), new THREE.MeshStandardMaterial({ map: tex || throwTex(KIRO_VIOLET), roughness: 0.6 }), x, 2.05, HALL.z[1] - 0.035);
+      const art = add(new THREE.PlaneGeometry(1.1, 0.78), new THREE.MeshStandardMaterial({ map: tex || throwTex(KIRO_VIOLET), roughness: 0.6 }), x, 2.05, HALL.z[1] - 0.048);   // 1.3 cm proud of the frame's face: coplanar, they flickered
       art.rotation.y = Math.PI;
       add(new THREE.BoxGeometry(1.2, 0.88, 0.03), brass, x, 2.05, HALL.z[1] - 0.02);
       add(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 12), brass, x, 2.58, HALL.z[1] - 0.1).rotation.z = Math.PI / 2;

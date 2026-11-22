@@ -805,12 +805,16 @@ function adapt(frame) {
   // give them back in the opposite order once frames are comfortably fast
   // ambient occlusion switches at most once every 20 s: flipping it back and forth makes walls flicker
   const aoMay = performance.now() - (quality.aoAt || 0) > 20000;
+  // the pixel ratio too: every change resizes the render targets (a visible hitch and a sharp/soft
+  // pop), so it drops at most every 4 s and climbs back only after 45 s without a drop
+  const now = performance.now();
+  const mayDrop = now - (quality.ratioAt || 0) > 4000, mayRise = now - (quality.downAt || -1e9) > 45000 && now - (quality.ratioAt || 0) > 4000;
   if (avg > 1 / 40) {
-    if (quality.ratio > 1) applyRatio(Math.max(1, quality.ratio - 0.25));
+    if (quality.ratio > 1) { if (mayDrop) { applyRatio(Math.max(1, quality.ratio - 0.25)); quality.ratioAt = quality.downAt = now; } }
     else if (mode === 'inside' && gtao.enabled && aoMay) { gtao.enabled = false; quality.aoOffAt = avg; quality.aoAt = performance.now(); }
   } else if (avg < 1 / 58) {
     if (mode === 'inside' && !gtao.enabled && aoMay && avg < (quality.aoOffAt || 1) * 0.45) { gtao.enabled = true; quality.aoAt = performance.now(); }
-    else if (quality.ratio < quality.max) applyRatio(Math.min(quality.max, quality.ratio + 0.25));
+    else if (quality.ratio < quality.max && mayRise) { applyRatio(Math.min(quality.max, quality.ratio + 0.25)); quality.ratioAt = now; }
   }
 }
 window.__quality = quality; window.__renderer = renderer; window.__inner = () => innerComposer; window.__composer = composer; window.__modes = { toYard, toInside, toOverview, get mode() { return mode; } };
