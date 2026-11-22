@@ -38,11 +38,12 @@ export function createGhost(loader, { height = 1.35 } = {}) {
   let body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.7, 6, 16), new THREE.MeshStandardMaterial({ color: 0xe9e2d4, roughness: 0.9 }));
   body.position.y = 0.7;
   group.add(body);
-  const lantern = new THREE.PointLight(0xffa85a, 3.2, 7, 1.6);
-  lantern.position.set(-0.35, 0.75, 0.25);
+  // the player is Kiro's own ghost in a witch's hat; its brass lantern burns violet
+  const lantern = new THREE.PointLight(0xd2b0ff, 3.4, 7, 1.6);
+  lantern.position.set(-0.35, 0.6, 0.25);
   group.add(lantern);
 
-  loader.loadAsync('./assets/ghost.glb').then((gltf) => {
+  loader.loadAsync('./assets/kiro.glb').then((gltf) => {
     const m = gltf.scene;
     const bb = new THREE.Box3().setFromObject(m);
     m.scale.setScalar(height / (bb.max.y - bb.min.y));

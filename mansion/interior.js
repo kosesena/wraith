@@ -33,12 +33,12 @@ const ROOMS = [
 const CREW_Z = [COR_Z[0] - 0.2 - 8.3, COR_Z[0] - 0.2];
 const CREW_DOOR_Z = [COR_Z[0] - 0.2, COR_Z[0]];
 const CREW = [
-  { key: 'gardener', name: 'Gardener', role: 'keeps the dependencies alive', color: 0xff8a30, x: [-21, -14.6], model: null },
+  { key: 'gardener', name: 'Gardener', role: 'tends the steering rules', color: 0xff8a30, x: [-21, -14.6], model: 'gardener', light: [0, 1.0, 0.3] },
   { key: 'watchman', name: 'Night Watchman', role: 'keeps CI reliable', color: 0x60ff70, x: [-14.4, -8.0], model: 'watchman', light: [0.35, 0.55, 0.2], patrol: [-15, -3.5] },
   { key: 'butler', name: 'Butler', role: 'conducts the worker sessions', color: 0xffa040, x: [-7.8, -1.8], model: 'butler', light: [0, 1.3, 0.3], flicker: true },
   { key: 'warden', name: 'Wraith Warden', role: 'proves the tests guard the spec', color: 0xa070ff, x: [1.8, 7.8], model: 'warden', light: [0, 0.85, 0.35] },
   { key: 'bughunter', name: 'Bug Hunter', role: 'hunts the bugs that survive', color: 0x7dff5a, x: [8.0, 14.4], model: 'bughunter', light: [0, 0.7, 0.3] },
-  { key: 'scribe', name: 'Scribe', role: 'keeps the specs and the docs', color: 0xe8e0d0, x: [14.6, 21], model: null },
+  { key: 'scribe', name: 'Scribe', role: 'keeps the specs and the docs', color: 0xe8e0d0, x: [14.6, 21], model: 'scribe', light: [0, 0.9, 0.3] },
 ];
 
 function buildPlan() {
@@ -340,6 +340,15 @@ function dashTex(b, reqs) {
       rows.push(['mutants', `${killed}/${mutants}`, `caught by the tests (${mutants ? Math.round(100 * killed / mutants) : 0}%)`, c]);
       rows.push(['doors', `${n('guarded')}`, 'rooms locked and guarded tonight', c]);
       rows.push(['alarms', `${n('haunted')}`, 'rooms where a mutant got through', VERDICT_COLOR.haunted]);
+    } else if (b.key === 'scribe') {
+      // the spec, requirement by requirement, and whether any test cites it
+      all.forEach((r) => rows.push([`R${r.id}`, (r.tests || []).length ? `${r.tests.length} cited` : 'uncited', r.title, (r.tests || []).length ? c : VERDICT_COLOR.untested]));
+    } else if (b.key === 'gardener') {
+      // the steering rules every change has to grow along
+      rows.push(['rule 1', 'STEER', 'every test names the requirement it proves, e.g. [R1.2]', c]);
+      rows.push(['rule 2', 'STEER', 'no test that passes whatever the code does', c]);
+      rows.push(['rule 3', 'STEER', 'no requirement is done until a mutant has been caught', c]);
+      rows.push(['weeds', `${n('untested')}`, 'requirements no test has reached yet', VERDICT_COLOR.untested]);
     } else if (b.key === 'bughunter') {
       survivors.slice(0, 9).forEach((s) => rows.push([`R${s.id}`, `${s.file.split('/').pop()}:${s.line}`, `${s.original}  →  ${s.mutated || '(removed)'}`, VERDICT_COLOR.haunted]));
       rows.push(['', '', `${survivors.length} bugs still loose`, '#efe6d2']);

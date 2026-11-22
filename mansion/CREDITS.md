@@ -53,3 +53,7 @@
 | Grim Tome lich (`assets/props/grimtome.glb`) | cbh1389 | https://www.meshy.ai/posts/019f42cc-021f-7113-bd97-b55191f75fab | CC0 |
 | Candle monster (`assets/props/candlemonster.glb`) | Bender | https://www.meshy.ai/posts/019a33f3-4123-7cf5-a17d-feebf1d4c56d | CC0 |
 | Desert bone heap (`assets/props/boneheap.glb`) | tobiasfunke15 | https://www.meshy.ai/posts/019eb0c4-97fc-7a72-990c-fd8c8d63833c | CC0 |
+
+| Kiro ghost in a witch's hat, the player (`assets/kiro.glb`) | Generated with Meshy (smart topology t2.5 + n1), drawn from Kiro's own ghost icon (kiro.dev) | WRAITH | see Meshy plan licence; Kiro's ghost is Kiro's mark |
+| Scribe bot (`assets/bots/scribe.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
+| Gardener bot (`assets/bots/gardener.glb`) | Generated with Meshy (smart topology t2.5 + n1) from our own concept | WRAITH | see Meshy plan licence |
