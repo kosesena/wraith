@@ -914,6 +914,7 @@ function petCat(group, x, y, z, rotY, fur, pose, fx) {
   }
   fx.ticks.push((t) => { body.scale.x = (pose === 'curl' ? 1.15 : 0.9) * (1 + Math.sin(t * 1.6) * 0.02); });
   g.position.set(x, y, z); g.rotation.y = rotY; group.add(g);
+  return g;
 }
 
 // a budgie that bobs its head; optionally in a white cage on a stand. Built facing +z.
@@ -2690,7 +2691,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (b.key === 'watchman') { petBed(W, cxr + 1.2, crewCZ + 2.4, b.color, 0.42); dog(world, cxr + 1.2, crewCZ + 2.4, -2.2, 0xf3e6d2, 0xc98a4b, fx); }           // the night watchman's beagle
       if (b.key === 'warden') { petBed(W, b.x[0] + 1.3, CREW_Z[0] + 1.4, b.color, 0.42); dog(world, b.x[0] + 1.3, CREW_Z[0] + 1.4, 1.2, 0xe9e6ef, 0x8f8aa3, fx); }      // a sleepy grey pup at the sofa
       if (b.key === 'butler') { petBed(W, b.x[0] + 0.6, CREW_Z[0] + 2.55, b.color, 0.3); petCat(world, b.x[0] + 0.6, 0.05, CREW_Z[0] + 2.55, Math.PI / 2, 0x26222a, 'sit', fx); }   // a black cat on the sofa
-      if (b.key === 'gardener') { petBed(W, cxr - 0.75, crewCZ + 2.35, b.color, 0.3); petCat(world, cxr - 0.75, 0.05, crewCZ + 2.35, 0.6, 0xf0a052, 'curl', fx); }       // a ginger cat asleep on the pouf
+      if (b.key === 'gardener') { petBed(W, cxr + 0.2, crewCZ + 1.2, b.color, 0.45); petCat(world, cxr + 0.2, 0.06, crewCZ + 1.2, 0.6, 0xf0a052, 'curl', fx).scale.setScalar(1.6); }       // a big ginger cat asleep in its bed, in plain view of the door
       if (b.key === 'scribe') budgie(world, b.x[1] - 0.55, 1.25, CREW_Z[1] - 0.7, -2.2, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
       if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.12, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
       place(W, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
