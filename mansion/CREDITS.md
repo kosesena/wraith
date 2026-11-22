@@ -57,3 +57,5 @@
 | Kiro ghost in a witch's hat, the player (`assets/kiro.glb`) | Generated with Meshy (smart topology t2.5 + n1), drawn from Kiro's own ghost icon (kiro.dev) | WRAITH | see Meshy plan licence; Kiro's ghost is Kiro's mark |
 | Scribe bot (`assets/bots/scribe.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 | Gardener bot (`assets/bots/gardener.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
+
+- `assets/props/quilt.glb` — draped quilt with a folded sheet hem, modelled in Blender for this project (procedural shape over a side-lying body, no third-party assets).

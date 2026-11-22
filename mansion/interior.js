@@ -1489,6 +1489,10 @@ const MIST_TEX = canvasTex(64, 64, (g, w, h) => {
 const botStates = {};
 const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 
+// one quilt model shared by every bed
+let quiltPromise = null;
+const quiltModel = (loader) => quiltPromise || (quiltPromise = loader.loadAsync('./assets/props/quilt.glb').then((g) => g.scene));
+
 // three soft "z"s drifting up from a sleeping bot's head, in the bot's own space
 let zTex = null;
 function sleepBubbles(bot) {
@@ -1793,19 +1797,29 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
       b.poses = {
         // curled on its side, head on the pillow by the headboard, face toward the room
-        sleep: { p: new THREE.Vector3(bedX + 0.05, 0.47 + size.x * 0.42, bedZ + size.y * 0.42),
+        sleep: { p: new THREE.Vector3(bedX, 0.45 + size.x * 0.5, bedZ - 0.2 + size.y * 0.5),
           q: new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, -Math.PI / 2)) },
         work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
         idle: P(...b.at, 0, b.rotY),
       };
       pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
-      // the quilt tucked over a sleeping bot, up to its chin; it grows in once the bot lies down
-      const qr = Math.max(size.x, size.z) * 0.5;
-      quilt = new THREE.Mesh(new THREE.CapsuleGeometry(qr, size.y * 0.42, 6, 20),
-        new THREE.MeshStandardMaterial({ map: quiltTex(r.color, 'stars'), roughness: 1 }));
-      quilt.rotation.x = Math.PI / 2; quilt.scale.set(1, 1, 0.62);
-      quilt.position.set(bedX + 0.04, 0.5 + size.x * 0.24, bedZ + size.y * 0.36);
-      quilt.visible = false; world.add(quilt);
+      // the quilt tucked over a sleeping bot, up to its chin (modelled in Blender: assets/props/quilt.glb,
+      // origin on the mattress top, head end toward -z); it rises over the bot once it has lain down
+      quilt = new THREE.Group(); quilt.position.set(bedX, 0.45, bedZ); quilt.visible = false; world.add(quilt);
+      quiltModel(loader).then((src) => {
+        const m = src.clone(true);
+        m.traverse((o) => {
+          if (!o.isMesh) return;
+          const n = o.material && o.material.name;
+          if (n === 'quilt') {
+            const map = quiltTex(r.color, 'stars'); map.wrapS = map.wrapT = THREE.RepeatWrapping;
+            o.material = new THREE.MeshStandardMaterial({ map, roughness: 1 });
+          }
+          else if (n === 'sheet') o.material = new THREE.MeshStandardMaterial({ color: 0xfbf7f0, roughness: 0.9 });
+          else o.visible = false;
+        });
+        quilt.add(m);
+      }).catch(() => {});
     }
     const sampleState = (t) => {
       const u = (t + b.k * 17) % 96;
@@ -1845,7 +1859,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         zzz.update(t, asleep);
         cover += ((asleep ? 1 : 0) - cover) * 0.06;
         quilt.visible = cover > 0.02;
-        quilt.scale.set(cover, 1, 0.62 * cover);
+        quilt.scale.set(1, Math.max(0.001, cover), 1);
       }
       const dim = state === 'sleep' ? 0.25 : 1;
       glow.intensity = dim * (b.flicker
