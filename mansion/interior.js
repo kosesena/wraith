@@ -2443,7 +2443,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   }).catch(() => {});
   // the Kiro Crew bots live in their rooms as ghosts, facing the door, each with its own light;
   // the Night Watchman is out on his rounds in the corridor
-  const seatTakers = [];   // the bots' groups: a chair with a bot on it is taken
+  const seatTakers = [];
+  const replies = {}, replyAt = new THREE.Vector3();   // botSay: what each bot is saying back to a visitor   // the bots' groups: a chair with a bot on it is taken
   const BOTS = CREW.filter((b) => b.model).map((b, k) => {
     const cx = (b.x[0] + b.x[1]) / 2;
     // soft glows: the rooms are bright now, so a strong coloured light would tint the white bodies
@@ -2466,7 +2467,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     glow.position.set(...lp);
     bot.add(glow);
     bot.userData.roam = true;   // walks between rooms: never culled with one of them
-    seatTakers.push(bot); bot.userData.crew = { key: b.key, name: (b.room && b.room.name) || b.name };
+    seatTakers.push(bot); bot.userData.crew = { key: b.key, name: (b.room && b.room.name) || b.name, color: (b.room && b.room.color) || b.color };
     world.add(bot);
     // the way to the Crew room: out of its own room, along the ground corridor, up the stairs, along
     // the gallery and the first-floor corridor, in at the Crew room door, to its pouf
@@ -2802,6 +2803,13 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     fx.rockers.forEach((r) => { r.o.rotation.x = Math.sin(t * 1.6 + r.phase) * 0.09; });
     speech.begin();
     fx.ticks.forEach((f) => f(t));
+    // a bot answering a visitor (botSay): its reply floats over its head for a while
+    for (const b of seatTakers) {
+      const r = replies[b.userData.crew.key];
+      if (!r) continue;
+      if (performance.now() > r.until) { delete replies[b.userData.crew.key]; continue; }
+      speech.say(`reply-${b.userData.crew.key}`, b.userData.crew.name, b.userData.crew.key === 'warden' ? KIRO_VIOLET : b.userData.crew.color, b.localToWorld(replyAt.set(0, 1.6, 0)), r.text);
+    }
     speech.end();
     fx.fires.forEach((f) => {
       const k = 0.75 + 0.25 * Math.sin(t * 13 + f.phase) * Math.sin(t * 7.7 + f.phase * 2);
@@ -2866,7 +2874,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, resize, atFrontDoor, toggleSit, nearBot, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
+  return { scene, camera, update, placeAt, resize, atFrontDoor, toggleSit, nearBot, botSay: (key, text, secs = 14) => { replies[key] = { text, until: performance.now() + secs * 1000 }; }, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
 }
 
 function makeGhostTex() {

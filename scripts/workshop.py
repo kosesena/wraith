@@ -180,8 +180,7 @@ def read_versions(name):
 
 def wait_for_change(name, order):
     """Wait for the customer to send a change request from the mansion (serve.py writes it)."""
-    f = LIVE / "change.json"
-    f.unlink(missing_ok=True)
+    f = LIVE / "change.json"      # a request sent before the crew started listening is kept, not dropped
     while not f.exists():
         time.sleep(2)
     req = json.loads(f.read_text())

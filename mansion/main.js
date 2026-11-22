@@ -631,7 +631,7 @@ addEventListener('keydown', (e) => {
     if (interior.atFrontDoor()) stepOutside();
     else if (interior.canSit()) interior.toggleSit();
     // feedback goes to the Crew itself: E next to a bot opens its chat in the Kiro Crew dashboard
-    else { const bot = interior.nearBot(); if (bot) window.open(`${CREW_URL}/chat`, 'kirocrew'); }
+    else { const bot = interior.nearBot(); if (bot) openTalk(bot); }
   }
 });
 $('enterBtn').addEventListener('click', () => toYard());
@@ -996,6 +996,30 @@ function rebuildRooms(next) {
   paintCuts();
 }
 
+// talk to a Crew bot where it stands: the message goes to the workshop as feedback or a change
+// request (serve.py /live/change), which the Butler takes to the crew
+let talkWait = null;   // the message waiting for its answer from Kiro Crew (scripts/talk-relay.py)
+function openTalk(bot) {
+  $('talkBox')?.remove();
+  const box = document.createElement('div'); box.id = 'talkBox';
+  box.style.cssText = 'position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:min(520px,92vw);background:rgba(18,12,26,.95);border:1px solid rgba(255,170,90,.4);border-radius:14px;padding:12px 14px;z-index:40;color:#f2e8dc;font:13px/1.45 Inter,system-ui,sans-serif';
+  box.innerHTML = `<div style="color:#ffb070;font-weight:700;margin-bottom:6px">Talk to the ${bot.name}</div>
+    <div style="display:flex;gap:8px"><input id="talkText" placeholder="Feedback, or a change you want…" style="flex:1;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#f2e8dc;padding:8px 10px;font:inherit">
+    <button id="talkSend" style="border:0;border-radius:8px;background:#ff8a2a;color:#1a0f08;font-weight:700;padding:8px 12px;cursor:pointer">Send</button></div>
+    <div style="margin-top:6px;color:#9a8c80;font-size:12px">Your message goes to the ${bot.name} in Kiro Crew; a change request goes on to the Butler. Esc to close.</div>`;
+  document.body.append(box);
+  const input = $('talkText');
+  input.focus();
+  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('talkSend').click(); if (e.key === 'Escape') box.remove(); });
+  $('talkSend').addEventListener('click', async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    await fetch('./live/talk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bot: bot.key, text }) }).catch(() => {});
+    talkWait = { bot, text, since: Date.now() };
+    box.innerHTML = `<div style="color:#ffb070;font-weight:700">You → ${bot.name}</div><div style="margin:4px 0 8px">${text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</div><div id="talkReply" style="color:#cdbfb0">The ${bot.name} is answering in Kiro Crew…</div>`;
+  });
+}
+
 // under the Play button: the proof page, every delivered version, and a box to ask for a change
 function showDelivery(p, open) {
   let box = $('deliveryBox');
@@ -1063,6 +1087,15 @@ if (LIVE) {
     for (const [k, st] of Object.entries(bots)) interior.setBotState(k, st);
     if (crew && 'meeting' in crew) interior.setMeeting(crew.meeting);
     if (crew?.lines) interior.setLines(crew.lines);
+    if (talkWait) {
+      const rep = await getJSON('./live/talk-reply.json');
+      if (rep && !rep.pending && rep.bot === talkWait.bot.key && rep.text === talkWait.text && rep.at * 1000 >= talkWait.since - 2000) {
+        interior.botSay(rep.bot, rep.reply);
+        const el = $('talkReply');
+        if (el) el.innerHTML = `<b style="color:#ffb070">${talkWait.bot.name}:</b> ${rep.reply.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}${rep.change ? '<div style="margin-top:6px;color:#7dffb0">Taken to the Butler as a change request.</div>' : ''}`;
+        talkWait = null;
+      }
+    }
     const phase = crew?.phase || warden?.phase;
     const say = { scanning: `Warden is scanning ${warden?.project || ''}…`, done: `Warden: ${warden?.tally?.guarded || 0} guarded · ${warden?.tally?.haunted || 0} haunted · gate ${warden?.gatePassed ? 'passed' : 'failed'}`, error: 'Warden: the scan failed' };
     pill.textContent = `Kiro Crew · ${crew?.status || say[phase] || 'idle'}`;

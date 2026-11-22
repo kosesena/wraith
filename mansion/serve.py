@@ -3,7 +3,8 @@
 Two write routes. POST /live/choice takes the customer's pick from the workshop's option cards
 ({"option": "B", "note": "..."}) and stores it as live/choice.json, where scripts/workshop.py is
 waiting for it; POST /live/change takes a change request
-({"text": "..."}) for a delivered product as live/change.json. It listens on 127.0.0.1 only and accepts a small JSON body and nothing else.
+({"text": "..."}) for a delivered product as live/change.json; POST /live/talk takes {"bot", "text"}
+from the talk box as live/talk.json for scripts/talk-relay.py. It listens on 127.0.0.1 only and accepts a small JSON body and nothing else.
 """
 import functools
 import http.server
@@ -21,7 +22,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_POST(self):
-        if self.path not in ("/live/choice", "/live/change"):
+        if self.path not in ("/live/choice", "/live/change", "/live/talk"):
             self.send_error(404)
             return
         n = int(self.headers.get("Content-Length") or 0)
@@ -32,6 +33,11 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(n))
             if self.path == "/live/choice":
                 doc, name = {"option": str(body["option"])[:8], "note": str(body.get("note", ""))[:600]}, "choice.json"
+            elif self.path == "/live/talk":
+                text = str(body["text"]).strip()[:600]
+                if not text:
+                    raise ValueError("empty")
+                doc, name = {"bot": str(body.get("bot", "butler"))[:16], "text": text}, "talk.json"
             else:
                 text = str(body["text"]).strip()[:600]
                 if not text:
