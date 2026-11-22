@@ -438,27 +438,37 @@ function toInside(i) {
 
 const nearDoor = () => yard && Math.abs(yard.pos.x) < 1.4 && yard.pos.z - doorZ < 2.8 && yard.pos.z > doorZ;
 
-async function openDoorAndEnter() {
-  if (doorAnim) return;
-  creak();
-  input.setEnabled(false);
-  doorAnim = { t0: performance.now(), from: 0, to: -1.75, ms: 1500 };
-  await new Promise((r) => setTimeout(r, 1200));
-  await fadeTo(1);
-  doorAnim = null;
-  doorHinge.rotation.y = 0;
+// The front door opens by itself as Kiro floats up the porch and closes again behind it; walking
+// through the doorway steps inside with a short blink, and walking back out of the hall steps outside.
+let doorOpen = false, passing = false;
+function swingDoor(open) {
+  if (open === doorOpen) return;
+  doorOpen = open;
+  if (open) creak();
+  doorAnim = { t0: performance.now(), from: doorHinge.rotation.y, to: open ? -1.75 : 0, ms: open ? 1100 : 1500 };
+}
+const blink = (v) => new Promise((res) => { fade.style.transitionDuration = '0.22s'; fade.style.opacity = v; setTimeout(res, 230); });
+async function walkInside() {
+  if (passing) return;
+  passing = true;
+  await blink(1);
   toInside(-1);
-  await fadeTo(0);
+  await blink(0);
+  fade.style.transitionDuration = '';
+  passing = false;
 }
-
-async function stepOutside() {
-  await fadeTo(1);
+async function walkOutside() {
+  if (passing) return;
+  passing = true;
+  await blink(1);
   toYard({ fromInside: true });
-  doorHinge.rotation.y = -1.75;
-  await fadeTo(0);
-  creak();
-  doorAnim = { t0: performance.now(), from: -1.75, to: 0, ms: 1500 };
+  doorHinge.rotation.y = -1.75; doorOpen = true; doorAnim = null;
+  await blink(0);
+  fade.style.transitionDuration = '';
+  passing = false;
 }
+const openDoorAndEnter = () => { swingDoor(true); };
+async function stepOutside() { await walkOutside(); }
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
@@ -485,7 +495,7 @@ const obstacles = [];   // { x, z, r } circles: tree trunks, graves, lamp posts
 function yardBlocked(x, z) {
   if (Math.abs(x) > YARD.x || z > YARD.zFront || z < YARD.zBack) return true;
   if (obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) return true;
-  const lane = Math.abs(x) < 0.95 && z > doorZ + 0.3;
+  const lane = Math.abs(x) < 0.95 && z > doorZ + (doorOpen ? 0.1 : 0.3);
   if (lane) return false;
   if (x > -8 && x < 8 && z > -6.2 && z < 2.0) return true;
   if (Math.abs(x) < 2.9 && z >= 2.0 && z < 4.6) return true;
@@ -809,6 +819,9 @@ renderer.setAnimationLoop(() => {
   adapt(Math.min(frame, 0.2));
   if (mode === 'inside') {
     interior.update(dt, t);
+    // floating back out through the front door steps outside
+    const w = interior.walker;
+    if (!passing && w.floor < 0.1 && Math.abs(w.pos.x) < 1.2 && w.pos.z > -0.45) walkOutside();
     hint.classList.toggle('door', interior.atFrontDoor());
     innerComposer.render();
     return;
@@ -818,13 +831,16 @@ renderer.setAnimationLoop(() => {
     const k = Math.min(1, (performance.now() - doorAnim.t0) / doorAnim.ms);
     const e = 1 - Math.pow(1 - k, 3);
     doorHinge.rotation.y = doorAnim.from + (doorAnim.to - doorAnim.from) * e;
-    if (k >= 1 && doorAnim.to === 0) doorAnim = null;
-    if (mode === 'yard' && doorAnim && doorAnim.to !== 0) {
-      // drift through the opening door
-      yard.pos.z += (doorZ - 0.6 - yard.pos.z) * Math.min(1, dt * 1.6);
-      yard.pos.x += (0 - yard.pos.x) * Math.min(1, dt * 3);
-    }
+    if (k >= 1) doorAnim = null;
   }
+  if (mode === 'yard' && yard) {
+    const dx = Math.abs(yard.pos.x), dz = yard.pos.z - doorZ;
+    if (dx < 2.2 && dz < 3.6) swingDoor(true);
+    else if (dx > 3 || dz > 5) swingDoor(false);
+    // through the doorway once the door stands open
+    if (doorOpen && !doorAnim && dx < 0.95 && dz < 0.5) walkInside();
+  }
+
   const open = Math.min(1, Math.abs(doorHinge.rotation.y) / 1.2);
   doorSpill.intensity = open * 6;
 

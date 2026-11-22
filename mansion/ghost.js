@@ -28,7 +28,7 @@ function clothify(mesh, uniforms, hold = null) {
                      + sin(phase * 0.63 + transformed.z / A * 9.0 + 1.3) * 0.03;
         transformed.x += A * (ripple * w * (1.0 + uSpeed) + uTurn * 0.09 * w2);
         transformed.z += A * (cos(phase * 0.8 + transformed.x / A * 5.0) * 0.045 * w
-                              - uSpeed * 0.30 * w2);
+                              - uSpeed * 0.2 * w2);
         transformed.y += A * (uSpeed * 0.10 * w2 + sin(phase * 1.3) * 0.015 * w);
       `);
   };
@@ -62,6 +62,8 @@ export function createGhost(loader, { height = 1.35 } = {}) {
       o.material.emissive = new THREE.Color(0xffffff);
       o.material.emissiveMap = o.material.map;
       o.material.emissiveIntensity = 0.12;
+      // the model is a hollow shell: when the hem lifts, draw its inside too instead of a hole
+      o.material.side = THREE.DoubleSide;
       // the lantern hangs where the light sits; find that point in this mesh's own space
       m.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(o.matrixWorld).invert();
@@ -164,7 +166,10 @@ export class Walker {
       const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       const mv = fwd.multiplyScalar(f).add(right.multiplyScalar(s)).normalize().multiplyScalar(step);
       const nx = this.pos.x + mv.x, nz = this.pos.z + mv.z;
-      if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
+      // if the ghost already stands somewhere it does not fit (an edge, a lagging floor on a ramp),
+      // let it move anywhere that can hold its centre, so it can never get wedged
+      const wedged = !this.fits(this.pos.x, this.pos.z);
+      if (this.fits(nx, nz) || (wedged && this.canStand(nx, nz, this.floor))) { this.pos.x = nx; this.pos.z = nz; }
       else if (this.fits(nx, this.pos.z)) this.pos.x = nx;
       else if (this.fits(this.pos.x, nz)) this.pos.z = nz;
       const target = Math.atan2(-mv.x, -mv.z);

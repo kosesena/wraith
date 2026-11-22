@@ -516,6 +516,62 @@ function spineTex(title, col) {
 
 // a white painted bookcase full of pastel books, a little plant and a jar in the bot's colour;
 // built facing +z, then turned to face into the room
+// A built-in library: floor to ceiling across most of the wall, joined to the ceiling with a crown
+// and to the floor with a plinth so it reads as part of the wall. Closed cabinets below, open bays of
+// shelves above, divided by pilasters. Built facing +z, centred on x along its width.
+function builtInShelves(group, x, z, rotY, width, height, color) {
+  const g = new THREE.Group();
+  let titleIx = Math.floor(Math.random() * BOOK_TITLES.length);
+  const D = 0.36, P = 0.07, BASE = 0.86, bays = Math.max(2, Math.round(width / 1.05));
+  const bayW = (width - P * (bays + 1)) / bays;
+  const slab = (w, h, d, px, py, pz, m = PAINT) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); g.add(o); return o; };
+  const back = new THREE.MeshStandardMaterial({ color: pastel(color, 0.82), roughness: 0.9 });
+  slab(width, height, 0.02, 0, height / 2, -D / 2 + 0.01, back);                       // tinted back panel
+  slab(width + 0.12, 0.1, D + 0.06, 0, height - 0.05, 0.02);                           // crown at the ceiling
+  slab(width + 0.06, 0.12, D + 0.04, 0, 0.06, 0.01);                                   // plinth
+  slab(width, 0.04, D, 0, BASE, 0.0);                                                  // counter over the cabinets
+  for (let i = 0; i <= bays; i++) slab(P, height, D + 0.02, -width / 2 + P / 2 + i * (bayW + P), height / 2, 0.01);
+  const knob = mat(0xc9a27a, 0.4);
+  const shelfYs = []; for (let y = BASE + 0.42; y < height - 0.3; y += 0.4) shelfYs.push(y);
+  for (let i = 0; i < bays; i++) {
+    const cx = -width / 2 + P + bayW / 2 + i * (bayW + P);
+    // cabinet doors with a recessed panel and a knob
+    for (const side of [-1, 1]) {
+      const dx = cx + side * bayW / 4;
+      slab(bayW / 2 - 0.01, BASE - 0.16, 0.025, dx, 0.12 + (BASE - 0.16) / 2, D / 2 - 0.01);
+      slab(bayW / 2 - 0.12, BASE - 0.34, 0.012, dx, 0.12 + (BASE - 0.16) / 2, D / 2 + 0.006, back);
+      const k = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), knob); k.position.set(cx + side * 0.05, BASE - 0.2, D / 2 + 0.01); g.add(k);
+    }
+    shelfYs.forEach((y) => slab(bayW, 0.03, D - 0.02, cx, y, 0));
+    // books on the counter and on every shelf, with a gap here and there for a pot or a jar
+    [BASE + 0.02, ...shelfYs.map((y) => y + 0.015)].forEach((y, si) => {
+      if (y > height - 0.35) return;
+      let bx = cx - bayW / 2 + 0.02;
+      const end = cx + bayW / 2 - ((si + i) % 3 === 0 ? 0.3 : 0.02);
+      while (bx < end - 0.04) {
+        const titled = Math.random() < 0.08;
+        const bw = titled ? 0.06 : 0.03 + Math.random() * 0.035, bh = titled ? 0.32 : 0.22 + Math.random() * 0.12;
+        if (bx + bw > end) break;
+        const col = BOOK_COLS[Math.floor(Math.random() * BOOK_COLS.length)];
+        const plain = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 });
+        const book = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.22),
+          titled ? [plain, plain, plain, plain, new THREE.MeshStandardMaterial({ map: spineTex(BOOK_TITLES[(titleIx++) % BOOK_TITLES.length], col), roughness: 0.7 }), plain] : plain);
+        book.position.set(bx + bw / 2, y + bh / 2, 0.02);
+        if (!titled && Math.random() < 0.06) { book.rotation.z = 0.2; book.position.x += 0.03; }
+        g.add(book); bx += bw + 0.004;
+      }
+      if ((si + i) % 3 === 0) {   // a little pot or a glowing jar in the gap
+        const deco = (si + i) % 2
+          ? new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.12, 14), new THREE.MeshStandardMaterial({ color: 0xd98c6a, roughness: 0.8 }))
+          : new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 14), new THREE.MeshStandardMaterial({ color: pastel(color, 0.2), emissive: new THREE.Color(color), emissiveIntensity: 0.3, transparent: true, opacity: 0.85, roughness: 0.2 }));
+        deco.position.set(cx + bayW / 2 - 0.15, y + 0.08, 0.02); g.add(deco);
+      }
+    });
+  }
+  g.position.set(x, 0, z); g.rotation.y = rotY;
+  group.add(g);
+}
+
 function brightBookcase(group, x, z, rotY, color) {
   const g = new THREE.Group();
   let titleIx = Math.floor(Math.random() * BOOK_TITLES.length);
@@ -559,7 +615,11 @@ function brightBookcase(group, x, z, rotY, color) {
   const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16),
     new THREE.MeshStandardMaterial({ color: pastel(color, 0.2), emissive: new THREE.Color(color), emissiveIntensity: 0.35, transparent: true, opacity: 0.85, roughness: 0.15 }));
   jar.position.set(W / 2 - 0.22, 1.45 + 0.12, 0.02); g.add(jar);
-  g.position.set(x, 0, z); g.rotation.y = rotY;
+  // wall-mounted: it floats clear of the floor on two hidden cleats, with a soft shadow line beneath
+  const LIFT = 0.42;
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, 0.1), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.08, depthWrite: false }));
+  under.position.set(0, -LIFT + 0.02, -D / 2 + 0.06); under.rotation.x = -Math.PI / 2; g.add(under);
+  g.position.set(x, LIFT, z); g.rotation.y = rotY;
   group.add(g);
 }
 
@@ -1489,18 +1549,21 @@ function closedEyes(model, key) {
     const side = mesh.material.side; mesh.material.side = THREE.DoubleSide;
     const h = ray.intersectObject(mesh, false)[0]; mesh.material.side = side; return h;
   };
-  // skin colour from the texture a little below the eyes, between them
-  const sk = cast((e[0] + e[1]) / 2, e[2] - 0.075, e[3]);
-  let skin = '#f1ede6';
-  if (sk && sk.uv) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d');
-    const im = mesh.material.map.image; g.drawImage(im, sk.uv.x * im.width, sk.uv.y * im.height, 1, 1, 0, 0, 1, 1);
-    const d = g.getImageData(0, 0, 1, 1).data; skin = `rgb(${d[0]},${d[1]},${d[2]})`;
+  // skin colour: the brightest of several samples around the eyes (shadowed texels read as a ring)
+  let skin = '#f1ede6', best = -1;
+  const im = mesh.material.map.image, px1 = document.createElement('canvas'); px1.width = px1.height = 1; const pg = px1.getContext('2d');
+  const mid = (e[0] + e[1]) / 2;
+  for (const [sx, sy] of [[mid, e[2] - 0.075], [mid, e[2] + 0.07], [e[0] - 0.06, e[2]], [e[1] + 0.06, e[2]], [mid, e[2]]]) {
+    const h = cast(sx, sy, e[3]); if (!h || !h.uv) continue;
+    pg.drawImage(im, h.uv.x * im.width, h.uv.y * im.height, 1, 1, 0, 0, 1, 1);
+    const d = pg.getImageData(0, 0, 1, 1).data, l = d[0] + d[1] + d[2];
+    if (l > best) { best = l; skin = `rgb(${d[0]},${d[1]},${d[2]})`; }
   }
   const W = 128, H = 160, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const grad = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * 0.5);
-  grad.addColorStop(0, skin); grad.addColorStop(0.78, skin); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  const clear = skin.replace('rgb(', 'rgba(').replace(')', ',0)');   // fade to the same colour, not to black
+  grad.addColorStop(0, skin); grad.addColorStop(0.62, skin); grad.addColorStop(1, clear);
   g.fillStyle = grad; g.save(); g.translate(W / 2, H / 2); g.scale(1, H / W); g.translate(-W / 2, -H / 2);
   g.beginPath(); g.arc(W / 2, H / 2, W * 0.5, 0, Math.PI * 2); g.fill(); g.restore();
   // the shut lid: a soft curve dipping in the middle, three lashes beneath it
@@ -1514,10 +1577,19 @@ function closedEyes(model, key) {
   const group = new THREE.Group(); const aim = new THREE.Object3D();
   for (const ex of [e[0], e[1]]) {
     const h = cast(ex, e[2], e[3]); if (!h) continue;
+    // the face just around the eye: if the eye itself is a hole the ray falls through to the back
+    const rim = [[0, 0.07], [0, -0.07], [-0.055, 0], [0.055, 0]].map(([dx, dy]) => cast(ex + dx, e[2] + dy, e[3])).filter(Boolean);
+    const front = rim.length ? Math.max(...rim.map((r) => r.point.z)) : h.point.z;
+    if (h.point.z < front - 0.05) {
+      // a hole: cover it with a lid set just in front of the face around it
+      const lid = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.11), lidMat);
+      lid.position.set(ex, e[2], front + 0.035); group.add(lid);
+      continue;
+    }
     const n = h.face.normal.clone().transformDirection(mesh.matrixWorld);
     if (n.z < 0) n.negate();
     aim.position.copy(h.point); aim.lookAt(h.point.clone().add(n));
-    const geo = new DecalGeometry(mesh, h.point, aim.rotation.clone(), new THREE.Vector3(0.085, 0.115, 0.12));
+    const geo = new DecalGeometry(mesh, h.point, aim.rotation.clone(), new THREE.Vector3(0.08, 0.108, 0.12));
     group.add(new THREE.Mesh(geo, lidMat));
   }
   group.visible = false;
@@ -1587,32 +1659,29 @@ function plumpPillow(g, x, y, z, color, rotY = 0, tilt = 0, dentable = false, sc
   return holder;
 }
 
-// three soft "z"s drifting up from a sleeping bot's head, in the bot's own space
-let zTex = null;
-function sleepBubbles(bot) {
-  if (!zTex) {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d'); g.font = '700 52px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#8f6ad8'; g.fillText('z', 32, 34);
-    zTex = new THREE.CanvasTexture(c); zTex.colorSpace = THREE.SRGBColorSpace;
-  }
-  const zs = [0, 1, 2].map(() => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false, opacity: 0 }));
-    sp.visible = false; bot.parent ? bot.parent.add(sp) : null; return sp;
+// the sleep bubble: a soap-film bubble at the tip of the nose that swells on each breath out and
+// shrinks on the breath in, popping now and then and starting again
+function sleepBubbles(bot, key) {
+  const e = BOT_EYES[key] || [-0.06, 0.06, 0.85, 0.12];
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xdff4ff, transparent: true, opacity: 0.38, roughness: 0.05, metalness: 0,
+    iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [120, 480], depthWrite: false,
   });
-  const head = new THREE.Vector3();
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mat);
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+  shine.position.set(-0.35, 0.4, 0.75); bubble.add(shine);
+  const nose = new THREE.Vector3((e[0] + e[1]) / 2 + 0.03, e[2] - 0.1, e[3] + 0.03);
+  bubble.position.copy(nose); bubble.visible = false; bot.add(bubble);
   return {
     update(t, on) {
-      if (!zs[0].parent && bot.parent) zs.forEach((z) => bot.parent.add(z));
-      zs.forEach((z, i) => {
-        z.visible = on;
-        if (!on) return;
-        const u = ((t * 0.35 + i / 3) % 1);
-        bot.localToWorld(head.set(0, 0.9, 0.15));
-        z.position.set(head.x + Math.sin(u * 6 + i) * 0.08, head.y + 0.15 + u * 0.7, head.z);
-        const s = 0.12 + u * 0.14; z.scale.set(s, s, s);
-        z.material.opacity = Math.sin(Math.PI * u) * 0.9;
-      });
+      bubble.visible = on;
+      if (!on) return;
+      const cycle = (t * 0.32) % 1;                       // one slow breath cycle
+      const swell = Math.sin(cycle * Math.PI) ** 1.5;
+      const pop = (t * 0.32) % 5 > 4.97;                  // every few breaths it pops
+      const r = pop ? 0.001 : 0.012 + 0.05 * swell;
+      bubble.scale.setScalar(r);
+      bubble.position.set(nose.x + r * 0.6, nose.y - r * 0.2, nose.z + r * 0.9);
     },
   };
 }
@@ -1884,7 +1953,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // of the room. The state comes from Kiro Crew when connected (setBotState), otherwise from
     // a slow sample rhythm so the house never looks frozen.
     let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0, eyes = null, blanketH = 0.5, fit = 1;
-    const zzz = b.patrol ? null : sleepBubbles(bot);
+    const zzz = b.patrol ? null : sleepBubbles(bot, b.key);
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
       const r = b.room, chair = chairSpot(r);
@@ -2020,7 +2089,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       const W = new THREE.Group(); world.add(W);
       const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
       if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.2; }
-      brightBookcase(W, b.x[0] + 0.22, crewCZ, Math.PI / 2, b.color);
+      builtInShelves(W, b.x[0] + 0.19, crewCZ + 0.45, Math.PI / 2, 5.0, 3.8, b.color);   // the west wall, floor to ceiling
       // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
       // somewhere soft to sit: a pastel sofa in the back corner, a violet armchair by the door, a pouf by the rug
       cosySofa(W, b.x[0] + 0.45, CREW_Z[0] + 1.3, Math.PI / 2, b.color);
@@ -2043,7 +2112,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (b.key === 'butler') { petBed(W, b.x[0] + 0.6, CREW_Z[0] + 2.55, b.color, 0.3); petCat(world, b.x[0] + 0.6, 0.05, CREW_Z[0] + 2.55, Math.PI / 2, 0x26222a, 'sit', fx); }   // a black cat on the sofa
       if (b.key === 'gardener') { petBed(W, cxr - 0.75, crewCZ + 2.35, b.color, 0.3); petCat(world, cxr - 0.75, 0.05, crewCZ + 2.35, 0.6, 0xf0a052, 'curl', fx); }       // a ginger cat asleep on the pouf
       if (b.key === 'scribe') budgie(world, b.x[1] - 0.55, 1.25, CREW_Z[1] - 0.7, -2.2, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
-      if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.18, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
+      if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.12, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
       place(W, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
       texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
         pt.colorSpace = THREE.SRGBColorSpace;
