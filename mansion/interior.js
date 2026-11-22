@@ -466,6 +466,66 @@ function drapes(group, wx, y, top) {
   group.add(pel);
 }
 
+// ---------- bright furniture for the Crew wing, drawn in code ----------
+const PAINT = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.55 });
+const OAK = new THREE.MeshStandardMaterial({ color: 0xe3c79f, roughness: 0.6 });
+const BOOK_COLS = [0xf2b8a2, 0xb9d7c3, 0xc9b8e8, 0xf5d79a, 0xa9c9e8, 0xe8a9c0, 0xd9c2a5];
+
+// a white painted bookcase full of pastel books, a little plant and a jar in the bot's colour;
+// built facing +z, then turned to face into the room
+function brightBookcase(group, x, z, rotY, color) {
+  const g = new THREE.Group();
+  const W = 1.6, H = 2.1, D = 0.38, t = 0.04;
+  const slab = (w, h, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), PAINT); m.position.set(px, py, pz); g.add(m); };
+  slab(t, H, D, -W / 2 + t / 2, H / 2, 0); slab(t, H, D, W / 2 - t / 2, H / 2, 0);
+  slab(W, t, D, 0, H - t / 2, 0); slab(W + 0.06, 0.08, D + 0.04, 0, H + 0.04, 0);   // top and a little cornice
+  slab(W, 0.1, D, 0, 0.05, 0); slab(W, H, 0.02, 0, H / 2, -D / 2 + 0.01);
+  const shelves = [0.1, 0.55, 1.0, 1.45];
+  shelves.slice(1).forEach((y) => slab(W - 2 * t, t, D - 0.02, 0, y, 0.01));
+  shelves.forEach((y, si) => {
+    let bx = -W / 2 + t + 0.03;
+    const end = W / 2 - t - (si === 1 ? 0.42 : si === 3 ? 0.36 : 0.05);
+    while (bx < end - 0.04) {
+      const bw = 0.035 + Math.random() * 0.035, bh = 0.25 + Math.random() * 0.13;
+      if (bx + bw > end) break;
+      const book = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.22 + Math.random() * 0.06),
+        new THREE.MeshStandardMaterial({ color: BOOK_COLS[Math.floor(Math.random() * BOOK_COLS.length)], roughness: 0.8 }));
+      book.position.set(bx + bw / 2, y + t / 2 + bh / 2, 0.02);
+      if (Math.random() < 0.08) { book.rotation.z = 0.18; book.position.x += 0.03; }
+      g.add(book);
+      bx += bw + 0.004;
+    }
+  });
+  // a potted plant on the second shelf and a glowing jar on the top shelf
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.14, 16), new THREE.MeshStandardMaterial({ color: 0xd98c6a, roughness: 0.8 }));
+  pot.position.set(W / 2 - 0.25, 0.55 + 0.09, 0.02); g.add(pot);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x8fbf7a, roughness: 0.7 });
+  for (let i = 0; i < 7; i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), leafMat);
+    const a = (i / 7) * Math.PI * 2;
+    leaf.scale.set(1, 1.6, 0.5);
+    leaf.position.set(W / 2 - 0.25 + Math.cos(a) * 0.06, 0.55 + 0.24 + (i % 2) * 0.05, 0.02 + Math.sin(a) * 0.04);
+    leaf.rotation.z = Math.cos(a) * 0.5; g.add(leaf);
+  }
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16),
+    new THREE.MeshStandardMaterial({ color: pastel(color, 0.2), emissive: new THREE.Color(color), emissiveIntensity: 0.35, transparent: true, opacity: 0.85, roughness: 0.15 }));
+  jar.position.set(W / 2 - 0.22, 1.45 + 0.12, 0.02); g.add(jar);
+  g.position.set(x, 0, z); g.rotation.y = rotY;
+  group.add(g);
+}
+
+// a round pale-oak table on a single turned pedestal
+function roundTable(group, x, z) {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.045, 40), OAK); top.position.y = 0.73; g.add(top);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.012, 8, 48), OAK); lip.rotation.x = Math.PI / 2; lip.position.y = 0.73; g.add(lip);
+  const leg = new THREE.Mesh(new THREE.LatheGeometry([[0.07, 0], [0.05, 0.1], [0.06, 0.3], [0.04, 0.5], [0.05, 0.62], [0.08, 0.71]].map(([r, y]) => new THREE.Vector2(r, y)), 20), PAINT);
+  g.add(leg);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.04, 28), PAINT); foot.position.y = 0.02; g.add(foot);
+  g.position.set(x, 0, z);
+  group.add(g);
+}
+
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
 const PROPS = ['armchair', 'greenchair', 'rocking', 'sofa', 'gothicchair', 'cabinet', 'table', 'chandelier', 'candle1', 'candle3', 'candelabra', 'clock', 'covered', 'bookcase', 'mantelclock', 'fireplace', 'bookstack', 'bones', 'skullpumpkin', 'pumpkins', 'bonehand', 'grimtome'];
 const PAINTINGS = ['p1-inspector', 'p2-lantern-lady', 'p3-mansion', 'p4-vanitas', 'g1-clerk', 'g2-lady', 'g3-gentleman'];
@@ -1070,11 +1130,11 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const hp = new THREE.PointLight(0xff8a30, 2.5, 4, 1.8); hp.position.set(2.2, 0.5, -7.3); scene.add(hp);
     hang(world, paintings[2], -2.94, 2.2, ZC + 0.8, Math.PI / 2, 1.6);
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
-    // Crew wing: the dashboard on the back wall, a bookcase of memories, a table with glowing memory jars
+    // Crew wing: the dashboard on the back wall, a white bookcase of memories, an oak table with glowing memory jars
     crewDash.forEach(({ b, cx, dash }) => {
       const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
       if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.2; }
-      place(world, props, 'bookcase', b.x[0] + 0.32, 0, crewCZ, Math.PI / 2);
+      brightBookcase(world, b.x[0] + 0.22, crewCZ, Math.PI / 2, b.color);
       // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
       place(world, props, 'armchair', b.x[0] + 1.3, 0, CREW_Z[1] - 1.6, 2.4, 0.95);
       place(world, props, 'pumpkins', b.x[1] - 0.7, 0, CREW_Z[0] + 0.7, -0.5, 0.55);
@@ -1083,7 +1143,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         hang(world, pt, b.x[1] - 0.06, 2.05, crewCZ - 1.6, -Math.PI / 2, 1.0);
       }).catch(() => {});
       const tx = b.x[1] - 1.1, tz = crewCZ + 0.4;
-      place(world, props, 'table', tx, 0, tz);
+      roundTable(world, tx, tz);
       place(world, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
       const jarMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, roughness: 0.2 });
       [[0.12, -0.12, 0.2], [0.3, 0.1, 0.15], [0.05, 0.16, 0.12]].forEach(([dx, dz, hgt]) => {
