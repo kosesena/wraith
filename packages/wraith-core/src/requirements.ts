@@ -6,6 +6,8 @@ const HEADING = /^#{2,4}\s+Requirement\s+(\d+)\b/i;
 const CRITERIA = /^#{2,6}\s+Acceptance Criteria\s*$/i;
 const ANY_HEADING = /^#{1,6}\s/;
 const ITEM = /^\s*(\d+)\.\s+(.*\S)\s*$/;
+// a criterion written with its full ID right under the requirement heading: `1.2. WHEN ...` (1.8)
+const FULL_ITEM = /^\s*(\d+)\.(\d+)\.?\s+(.*\S)\s*$/;
 
 export function parseRequirements(markdown: string, path: string): Requirement[] {
   const out: Requirement[] = [];
@@ -31,7 +33,20 @@ export function parseRequirements(markdown: string, path: string): Requirement[]
       inCriteria = false;
       continue;
     }
-    if (!inCriteria || req === null) continue;
+    if (req === null) continue;
+    const full = FULL_ITEM.exec(line);
+    if (full) {
+      const [r, n] = [Number(full[1]), Number(full[2])];
+      if (r !== req) throw new WraithError(`${path}: criterion ${r}.${n} sits under Requirement ${req}`);
+      if (n !== expected) throw new WraithError(`${path}: Requirement ${req} criterion numbered ${n}, expected ${expected}`);
+      expected++;
+      const id = `${req}.${n}`;
+      if (seen.has(id)) throw new WraithError(`${path}: duplicate requirement ID ${id}`);
+      seen.add(id);
+      out.push({ id, title: full[3] as string });
+      continue;
+    }
+    if (!inCriteria) continue;
     const m = ITEM.exec(line);
     if (!m) continue;
     const n = Number(m[1]);

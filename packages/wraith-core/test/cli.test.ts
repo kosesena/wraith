@@ -213,3 +213,21 @@ describe('monorepo options', () => {
     expect(await main(['gate', '--root', root, '--kiro', 'shared-kiro', '--tests', 'test', '--report', 'report.json', '--req', '1.1'], t.io)).toBe(0);
   });
 });
+
+describe('isEntry', () => {
+  it('recognises the bin when node starts it through an npm symlink [infra]', async () => {
+    const { mkdtemp, symlink, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { pathToFileURL } = await import('node:url');
+    const { isEntry } = await import('../src/cli.js');
+    const dir = await mkdtemp(join(tmpdir(), 'wraith-bin-'));
+    const real = join(dir, 'cli.js'), link = join(dir, 'wraith');
+    await writeFile(real, '');
+    await symlink(real, link);
+    expect(isEntry(link, pathToFileURL(real).href)).toBe(true);
+    expect(isEntry(real, pathToFileURL(real).href)).toBe(true);
+    expect(isEntry(join(dir, 'other.js'), pathToFileURL(real).href)).toBe(false);
+    expect(isEntry(undefined, pathToFileURL(real).href)).toBe(false);
+  });
+});

@@ -30,6 +30,7 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 5. IF the file contains no numbered acceptance criteria, THEN THE SYSTEM SHALL fail with an error stating that no requirements were found.
 6. IF two criteria produce the same ID, THEN THE SYSTEM SHALL fail with an error naming the duplicate ID.
 7. THE SYSTEM SHALL return requirements in document order.
+8. WHEN a criterion is written with its full ID (`1.2.` or `1.2`) directly under a `### Requirement N` heading, without an `Acceptance Criteria` heading, THE SYSTEM SHALL read it as criterion 2 of requirement N, and IF its first number is not N, THEN THE SYSTEM SHALL fail with an error naming the line's ID and the requirement.
 
 ### Requirement 2: Parse test citations
 

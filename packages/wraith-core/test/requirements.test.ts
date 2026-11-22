@@ -75,3 +75,41 @@ describe('parseRequirements', () => {
     expect(compareIds('1', '1.1')).toBeLessThan(0);
   });
 });
+
+describe('criteria written with their full ID', () => {
+  const doc = [
+    '### Requirement 1: Friendly reminder',
+    '',
+    '**User story:** As the studio, I want a nudge.',
+    '',
+    '1.1. WHEN an invoice is 7 days late, THE SYSTEM SHALL remind.',
+    '1.2 THE SYSTEM SHALL NOT copy the manager.',
+    '',
+    '### Requirement 2: Firm reminder',
+    '2.1. WHEN an invoice is 21 days late, THE SYSTEM SHALL remind firmly.',
+  ].join('\n');
+
+  it('reads `1.2.` lines under a requirement heading without an Acceptance Criteria heading [R1.8]', () => {
+    expect(parseRequirements(doc, 'r.md')).toEqual([
+      { id: '1.1', title: 'WHEN an invoice is 7 days late, THE SYSTEM SHALL remind.' },
+      { id: '1.2', title: 'THE SYSTEM SHALL NOT copy the manager.' },
+      { id: '2.1', title: 'WHEN an invoice is 21 days late, THE SYSTEM SHALL remind firmly.' },
+    ]);
+  });
+
+  it('fails when a full ID names another requirement than its heading [R1.8]', () => {
+    expect(() => parseRequirements('### Requirement 2: X\n3.1. THE SYSTEM SHALL work.\n', 'r.md')).toThrow('r.md: criterion 3.1 sits under Requirement 2');
+  });
+
+  it('fails when full IDs skip a number [R1.8, R1.2]', () => {
+    expect(() => parseRequirements('### Requirement 1: X\n1.1. A.\n1.3. B.\n', 'r.md')).toThrow('r.md: Requirement 1 criterion numbered 3, expected 2');
+  });
+
+  it('fails on a repeated full ID [R1.8, R1.6]', () => {
+    expect(() => parseRequirements('### Requirement 1: X\n1.1. A.\n#### Acceptance Criteria\n1. B.\n', 'r.md')).toThrow('duplicate requirement ID 1.1');
+  });
+
+  it('ignores a full-ID line before any requirement heading [R1.8]', () => {
+    expect(parseRequirements('1.1. Not a criterion.\n### Requirement 1: X\n1.1. A.\n', 'r.md')).toEqual([{ id: '1.1', title: 'A.' }]);
+  });
+});

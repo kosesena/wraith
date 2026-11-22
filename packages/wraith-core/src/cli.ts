@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // wraith scan | wraith gate. Exit codes: 0 ok, 1 gate failed, 2 operational error.
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { WraithError } from './errors.js';
 import { judgeGate, loadVerdicts, parseReqList, scan } from './pipeline.js';
@@ -60,7 +62,18 @@ export async function main(argv: string[], io: IO = { out: process.stdout, err: 
   }
 }
 
+/** true when this module is the script node was started with. npm runs bins through a symlink
+ *  (node_modules/.bin/wraith), so compare real paths, not the path as typed. */
+export function isEntry(argv1: string | undefined, moduleUrl: string): boolean {
+  if (!argv1) return false;
+  try {
+    return realpathSync(argv1) === realpathSync(fileURLToPath(moduleUrl));
+  } catch {
+    return false;
+  }
+}
+
 // run when executed as the bin, not when imported by tests
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (isEntry(process.argv[1], import.meta.url)) {
   main(process.argv.slice(2)).then((code) => process.exit(code));
 }
