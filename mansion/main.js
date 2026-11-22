@@ -768,7 +768,8 @@ const gtao = new GTAOPass(interior.scene, interior.camera, innerWidth, innerHeig
 gtao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.5, thickness: 1.0, scale: 1.2 });
 gtao.blendIntensity = 0.9;
 innerComposer.addPass(gtao);
-innerComposer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.45, 0.9));
+// threshold 1.0: the cream Crew hall must not bloom into a haze; lamps, candles and glows still do
+innerComposer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.45, 1.0));
 innerComposer.addPass(new OutputPass());
 window.__yard = yard; window.__door = () => doorZ; window.__scene = scene;
 $('specName').textContent = data.spec || 'unnamed';

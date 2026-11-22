@@ -28,14 +28,17 @@ export function createLightPool(scene, size = 10) {
     });
   }
 
-  // pick the lights whose reach covers the viewer best, fade them in, fade the rest out
-  function update(viewer) {
+  // pick the lights whose reach covers the viewer best, fade them in, fade the rest out. With a
+  // storey band [y0, y1], lights on other floors are skipped: there are no shadows, so a lamp just
+  // under the floor would otherwise light the room above through it.
+  function update(viewer, band) {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!sources.length) return;
     const scored = [];
     for (const s of sources) {
       if (s.intensity <= 0) continue;
       s.getWorldPosition(wp);
+      if (band && (wp.y < band[0] || wp.y > band[1])) continue;
       const d = wp.distanceTo(viewer);
       const reach = s.distance || 12;
       if (d > reach * 1.15) continue;

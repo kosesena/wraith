@@ -1910,10 +1910,10 @@ function meetingRoom(world, requirements, fx) {
     });
     ring.add(m);
   }).catch(() => {});
-  for (const dx of [-1.6, 1.6]) { const l = new THREE.PointLight(0xffe0b8, 9, 14, 1.2); l.position.set(HX + dx, STORY + 2.0, HZ); world.add(l); }
+  for (const dx of [-1.6, 1.6]) { const l = new THREE.PointLight(0xffe0b8, 2.7, 14, 1.2); l.position.set(HX + dx, STORY + 2.0, HZ); world.add(l); }
 
-  { const l = new THREE.PointLight(0xffe0b8, 7, 12, 1.2); l.position.set(HALL.x[1] - 1.6, STORY + 3.2, HZ); world.add(l); }
-  { const l = new THREE.PointLight(0xffe0b8, 6, 10, 1.2); l.position.set(MEET.cx, STORY + 3.2, -12.8); world.add(l); }
+  { const l = new THREE.PointLight(0xffe0b8, 2.4, 12, 1.2); l.position.set(HALL.x[1] - 1.6, STORY + 3.2, HZ); world.add(l); }
+  { const l = new THREE.PointLight(0xffe0b8, 1.8, 10, 1.2); l.position.set(MEET.cx, STORY + 3.2, -12.8); world.add(l); }
 
   // straight LED lines where the walls meet the ceiling and the floor, round the hall and the entrance
   const led = new THREE.MeshStandardMaterial({ color: 0xfff3e0, emissive: 0xffdcb0, emissiveIntensity: 3, toneMapped: false });
@@ -2030,7 +2030,7 @@ function meetingRoom(world, requirements, fx) {
     add(new THREE.TorusGeometry(0.15, 0.01, 8, 28), brass, dx, 0.28, 0.68, C).rotation.x = Math.PI / 2;
     add(new THREE.CylinderGeometry(0.18, 0.2, 0.02, 28), brass, dx, 0.01, 0.68, C);
   }
-  { const l = new THREE.PointLight(0xffe2b8, 3, 5, 1.6); l.position.set(HALL.x[1] - 0.9, STORY + 2.4, HZ); world.add(l); }
+  { const l = new THREE.PointLight(0xffe2b8, 1.8, 5, 1.6); l.position.set(HALL.x[1] - 0.9, STORY + 2.4, HZ); world.add(l); }
 
   // plants in the corners and by the entrance
   floorPlant(M, hx0 + 0.4, hz0 + 0.4, 0xc9a8f0);
@@ -2609,7 +2609,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     walker.update(dt, t);
     if (culler) culler.update(viewer.set(walker.pos.x, walker.floor + 1.0, walker.pos.z), camera.position);
     if (t - poolAdopted > 0.5) { poolAdopted = t; lightPool.adopt(); }   // lamps that loaded late join the pool
-    lightPool.update(viewer.set(walker.pos.x, walker.floor + 1.2, walker.pos.z));
+    lightPool.update(viewer.set(walker.pos.x, walker.floor + 1.2, walker.pos.z), [walker.floor - 0.05, walker.floor + STORY - 0.05]);
     cat.update(dt, t, walker.pos, walker.floor);
     void dt;
     const reg = regionAt(plan, walker.pos.x, walker.pos.z, walker.floor);
