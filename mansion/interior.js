@@ -1010,8 +1010,8 @@ function mattressWithQuilt(g, color, kind, w = 1.0, l = 1.9, y = 0.35) {
   const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); return o; };
   add(rbox(w, 0.2, l, 0.06), mat(0xfbf7f0, 0.9), 0, y, 0);
   add(rbox(w + 0.04, 0.06, l * 0.68, 0.03), new THREE.MeshStandardMaterial({ map: quiltTex(color, kind), roughness: 1 }), 0, y + 0.12, l * 0.15);
-  add(rbox(w * 0.42, 0.1, 0.3, 0.05), mat(0xffffff, 0.9), -w * 0.22, y + 0.15, -l / 2 + 0.25);
-  add(rbox(w * 0.42, 0.1, 0.3, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), w * 0.22, y + 0.15, -l / 2 + 0.25);
+  plumpPillow(g, -w * 0.22, y + 0.1, -l / 2 + 0.27, 0xffffff, 0.04);
+  plumpPillow(g, w * 0.22, y + 0.1, -l / 2 + 0.27, KIRO_VIOLET, -0.05);
 }
 function bedFor(g, b, fx) {
   const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); return o; };
@@ -1026,7 +1026,6 @@ function bedFor(g, b, fx) {
     add(rbox(1.1, 0.75, 0.08, 0.04), OAK, 0, 0.52, -0.98);
     add(rbox(1.1, 0.4, 0.08, 0.04), OAK, 0, 0.33, 0.98);
     mattressWithQuilt(g, c, 'stars');
-    add(rbox(0.36, 0.1, 0.26, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), 0, 0.53, -0.62);
   } else if (b.key === 'bughunter') {   // a camping tent with a sleeping bag rolled out in front
     const shape = new THREE.Shape(); shape.moveTo(-0.6, 0); shape.lineTo(0, 1.05); shape.lineTo(0.6, 0); shape.lineTo(-0.6, 0);
     const tent = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.3, bevelEnabled: false }), mat(pastel(c, 0.4), 0.85)); tent.position.set(0, 0, -1.0); g.add(tent);
@@ -1489,9 +1488,48 @@ const MIST_TEX = canvasTex(64, 64, (g, w, h) => {
 const botStates = {};
 const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 
-// one quilt model shared by every bed
-let quiltPromise = null;
-const quiltModel = (loader) => quiltPromise || (quiltPromise = loader.loadAsync('./assets/props/quilt.glb').then((g) => g.scene));
+// where each bot's painted eyes sit, in the bot's own space (found by rendering each model
+// head-on and locating its two dark eye ovals): [left x, right x, y, front z]
+const BOT_EYES = {
+  gardener: [-0.109, 0.016, 0.927, 0.068], watchman: [-0.084, 0.055, 0.846, 0.118],
+  butler: [-0.1, 0.031, 0.79, 0.12], scribe: [-0.06, 0.085, 0.857, 0.095],
+  warden: [-0.073, 0.048, 0.88, 0.129], bughunter: [0.017, 0.151, 0.798, 0.154],
+};
+// a sleep mask (Blender model: padded cups, piping, stitched closed eyes, elastic strap) in the bot's colour
+function sleepMask(key, color) {
+  const e = BOT_EYES[key]; if (!e) return null;
+  const [xl, xr, y, z] = e;
+  const g = new THREE.Group(); g.position.set((xl + xr) / 2, y + 0.006, z + 0.022); g.scale.setScalar((xr - xl) * 2.8); g.visible = false;
+  propModel('sleepmask.glb').then((src) => {
+    const m = src.clone(true);
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      const n = (o.material && o.material.name) || '';
+      o.material = n === 'mask' ? new THREE.MeshStandardMaterial({ color: pastel(color, 0.2), roughness: 0.35, metalness: 0.05 })
+        : n === 'strap' ? mat(new THREE.Color(color).multiplyScalar(0.6), 0.8)
+        : mat(0xfbf6ee, 0.6);
+    });
+    g.add(m);
+  }).catch(() => {});
+  return g;
+}
+
+// Blender-modelled soft furnishings (assets/props): loaded once, cloned per use
+let LOADER = null;
+const modelCache = {};
+const propModel = (file) => modelCache[file] || (modelCache[file] = LOADER.loadAsync(`./assets/props/${file}`).then((g) => g.scene));
+const quiltModel = () => propModel('quilt.glb');
+// a plump pillow with a sewn seam, ~0.46 x 0.15 x 0.3 m, its underside resting at y
+function plumpPillow(g, x, y, z, color, rotY = 0) {
+  const holder = new THREE.Group(); holder.position.set(x, y + 0.07, z); holder.rotation.y = rotY; holder.scale.set(0.46, 0.46, 0.48); g.add(holder);
+  if (!LOADER) return holder;
+  propModel('pillow.glb').then((src) => {
+    const m = src.clone(true);
+    m.traverse((o) => { if (o.isMesh) o.material = /seam/i.test(o.name + (o.material && o.material.name)) ? mat(0xf3ece2, 0.8) : soft(color, 0.15); });
+    holder.add(m);
+  }).catch(() => {});
+  return holder;
+}
 
 // three soft "z"s drifting up from a sleeping bot's head, in the bot's own space
 let zTex = null;
@@ -1524,6 +1562,7 @@ function sleepBubbles(bot) {
 }
 
 export function createInterior({ requirements, loader, input, onRoom }) {
+  LOADER = loader;
   const plan = buildPlan();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07060a);
@@ -1788,7 +1827,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     // room bots live a day: asleep in bed, at the desk while working, or idle in the middle
     // of the room. The state comes from Kiro Crew when connected (setBotState), otherwise from
     // a slow sample rhythm so the house never looks frozen.
-    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0;
+    let pose = null, from = null, to = null, moveT0 = 0, state = null, quilt = null, cover = 0, mask = null;
     const zzz = b.patrol ? null : sleepBubbles(bot);
     if (!b.patrol) {
       const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
@@ -1803,10 +1842,11 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         idle: P(...b.at, 0, b.rotY),
       };
       pose = { p: b.poses.idle.p.clone(), q: b.poses.idle.q.clone() };
+      mask = sleepMask(b.key, r.color); if (mask) bot.add(mask);
       // the quilt tucked over a sleeping bot, up to its chin (modelled in Blender: assets/props/quilt.glb,
       // origin on the mattress top, head end toward -z); it rises over the bot once it has lain down
       quilt = new THREE.Group(); quilt.position.set(bedX, 0.45, bedZ); quilt.visible = false; world.add(quilt);
-      quiltModel(loader).then((src) => {
+      quiltModel().then((src) => {
         const m = src.clone(true);
         m.traverse((o) => {
           if (!o.isMesh) return;
@@ -1859,6 +1899,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         zzz.update(t, asleep);
         cover += ((asleep ? 1 : 0) - cover) * 0.06;
         quilt.visible = cover > 0.02;
+        if (mask) mask.visible = cover > 0.5;
         quilt.scale.set(1, Math.max(0.001, cover), 1);
       }
       const dim = state === 'sleep' ? 0.25 : 1;

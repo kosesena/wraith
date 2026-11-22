@@ -59,3 +59,4 @@
 | Gardener bot (`assets/bots/gardener.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 
 - `assets/props/quilt.glb` — draped quilt with a folded sheet hem, modelled in Blender for this project (procedural shape over a side-lying body, no third-party assets).
+- `assets/props/sleepmask.glb` — sleep mask (padded cups, piping, stitched closed eyes, elastic strap) and `assets/props/pillow.glb` — plump pillow with a sewn seam; both modelled in Blender for this project.
