@@ -6,6 +6,8 @@ import { cornerWeb, candleCluster } from './halloween.js';
 import { createCat } from './companion.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createLightPool } from './lightpool.js';
 
 const STORY = 4.0;
 const ROOM_Z = [-8.3, 0];   // rooms span from the corridor wall to the front (window) wall
@@ -915,6 +917,7 @@ function bugJars(g, fx) {           // Bug Hunter: a low shelf of jars, each wit
     const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16), GLASS(0xe8fff0)); jar.position.set(x, 0.57, 0); g.add(jar);
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.025, 16), mat(0xc9b8e8, 0.5)); lid.position.set(x, 0.68, 0); g.add(lid);
     const bug = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mat([0x3f7fcf, 0x5aa86a, 0x9046ff][i], 0.3)); bug.scale.set(1, 0.5, 1.4); g.add(bug);
+    bug.userData.dynamic = true;
     fx.ticks.push((t) => { const a = t * (0.8 + i * 0.3) + i; bug.position.set(x + Math.cos(a) * 0.035, 0.48 + 0.005, Math.sin(a) * 0.035); bug.rotation.y = -a; });
   });
   const lens = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 20), mat(0xc9a25a, 0.3)); lens.position.set(0.38, 0.5, 0.04); lens.rotation.x = -1.2; g.add(lens);
@@ -966,6 +969,7 @@ function bigHourglass(g, fx) {    // Wraith Warden: a tall hourglass whose viole
   const top = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.16, 20), sandMat); top.rotation.x = Math.PI; g.add(top);
   const bottom = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.16, 20), sandMat); g.add(bottom);
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 6), sandMat); stream.position.y = 0.36; g.add(stream);
+  top.userData.dynamic = bottom.userData.dynamic = true;
   fx.ticks.push((t) => {
     const k = (t % 30) / 30;                      // thirty seconds to run through
     top.scale.setScalar(Math.max(0.05, 1 - k)); top.position.y = 0.6 + 0.08 * (1 - k);
@@ -1009,7 +1013,7 @@ function bedFor(g, b, fx) {
   } else if (b.key === 'watchman') {    // sleeps by day: a hammock slung between two posts
     [-0.95, 0.95].forEach((z) => add(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 10), OAK, 0, 0.7, z));
     const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.7, 24, 1, true, Math.PI * 0.6, Math.PI * 0.8), new THREE.MeshStandardMaterial({ map: quiltTex(c, 'stars'), side: THREE.DoubleSide, roughness: 1 }));
-    hm.rotation.x = Math.PI / 2; hm.position.set(0, 0.95, 0); g.add(hm);
+    hm.rotation.x = Math.PI / 2; hm.position.set(0, 0.95, 0); hm.userData.dynamic = true; g.add(hm);
     [-0.92, 0.92].forEach((z) => { const rope = add(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), mat(0xd9c2a5), 0, 1.18, z * 0.97); rope.rotation.x = z > 0 ? -0.6 : 0.6; });
     add(rbox(0.36, 0.1, 0.26, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), 0, 0.72, -0.62);
     fx.ticks.push((t) => { hm.rotation.z = Math.sin(t * 0.9) * 0.08; });
@@ -1053,6 +1057,72 @@ function characterProps(world, b, fx) {
   if (b.key === 'scribe') { at(lectern, A[0], 0, A[1] + 0.2, 0.3); at(scrollBasket, B[0], 0, B[1]); }
   if (b.key === 'gardener') { at((g) => plantShelf(g, b.color), A[0], 0, A[1]); at((g) => wateringCan(g, b.color), B[0], 0, B[1], -0.8); }
   if (b.key === 'warden') { at((g) => bigHourglass(g, fx), A[0], 0, A[1] + 0.1); at(lockedChest, B[0], 0, B[1] - 0.1, -Math.PI / 2); }
+}
+
+// ---------- baking: merge a group's plain, still meshes into one vertex-coloured mesh ----------
+// Thousands of little books, petals and legs are thousands of draw calls. Anything that is plain
+// (no texture, opaque, not metallic, not glowing, front-sided) and not marked dynamic is folded
+// into a single mesh; textured, glowing or animated parts stay as they are.
+const BAKED_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+function bakeStatic(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const parts = [], gone = [];
+  const isDynamic = (o) => { for (let p = o; p && p !== group; p = p.parent) if (p.userData.dynamic) return true; return false; };
+  group.traverse((o) => {
+    if (!o.isMesh || isDynamic(o)) return;
+    const m = o.material;
+    if (Array.isArray(m) || m.map || m.transparent || m.wireframe || m.side !== THREE.FrontSide || (m.metalness || 0) > 0.3) return;
+    if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.001 && (m.emissiveIntensity || 0) > 0) return;
+    if (!m.color) return;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = m.color.r; col[i * 3 + 1] = m.color.g; col[i * 3 + 2] = m.color.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(g); gone.push(o);
+  });
+  if (parts.length < 2) return 0;
+  const merged = mergeGeometries(parts, false);
+  if (!merged) return 0;
+  gone.forEach((o) => o.parent.remove(o));
+  group.add(new THREE.Mesh(merged, BAKED_MAT));
+  return gone.length;
+}
+
+// merge every still mesh that shares one of the given materials into one mesh per material
+// (walls, floors, ceilings, mouldings, panelling, code-drawn furniture). Hundreds of quads become a
+// handful of draw calls. Camera colliders keep pointing at the original quads, which stay valid
+// for raycasting after they leave the scene.
+function bakeByMaterial(root, allow) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map();
+  const isDynamic = (o) => { for (let p = o; p && p !== root; p = p.parent) if (p.userData.dynamic) return true; return false; };
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || Array.isArray(o.material) || !allow.has(o.material) || isDynamic(o)) return;
+    if (!groups.has(o.material)) groups.set(o.material, []);
+    groups.get(o.material).push(o);
+  });
+  let removed = 0;
+  for (const [material, meshes] of groups) {
+    if (meshes.length < 2) continue;
+    const geos = meshes.map((o) => {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      return g;
+    });
+    const keep = ['position', 'normal', 'uv', 'color'].filter((k) => geos.every((g) => g.attributes[k]));
+    geos.forEach((g) => { for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k); g.morphAttributes = {}; g.clearGroups(); });
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    meshes.forEach((o) => o.parent && o.parent.remove(o));
+    root.add(new THREE.Mesh(merged, material));
+    removed += meshes.length - 1;
+  }
+  return removed;
 }
 
 // ---------- furniture: Poly Haven models (CC0), a cloth-simulated dust sheet, Meshy paintings ----------
@@ -1661,24 +1731,26 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     hang(world, paintings[0], 2.94, 2.1, ZC + 0.6, -Math.PI / 2, 0.95);
     // Crew wing: the dashboard on the back wall, a white bookcase of memories, an oak table with glowing memory jars
     crewDash.forEach(({ b, cx, dash }) => { try {
+      // static furniture goes into its own group and is baked into one mesh at the end; pets stay live
+      const W = new THREE.Group(); world.add(W);
       const d = hang(world, dash, cx, 1.95, CREW_Z[0] + 0.05, 0, 3.0);
       if (d) { d.art.material.emissive = new THREE.Color(0xffffff); d.art.material.emissiveMap = dash; d.art.material.emissiveIntensity = 0.2; }
-      brightBookcase(world, b.x[0] + 0.22, crewCZ, Math.PI / 2, b.color);
+      brightBookcase(W, b.x[0] + 0.22, crewCZ, Math.PI / 2, b.color);
       // an armchair by the bookcase for visitors, a pair of grinning pumpkins, the bot's own portrait
       // somewhere soft to sit: a pastel sofa in the back corner, a violet armchair by the door, a pouf by the rug
-      cosySofa(world, b.x[0] + 0.45, CREW_Z[0] + 1.3, Math.PI / 2, b.color);
+      cosySofa(W, b.x[0] + 0.45, CREW_Z[0] + 1.3, Math.PI / 2, b.color);
       // and a big copy of the crew photo hanging above the sofa
       const big = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.98), new THREE.MeshStandardMaterial({ map: CREW_PHOTO, roughness: 0.5 }));
-      big.position.set(b.x[0] + 0.03, 1.75, CREW_Z[0] + 1.3); big.rotation.y = Math.PI / 2; world.add(big);
-      cosyArmchair(world, b.x[0] + 1.2, CREW_Z[1] - 1.3, 2.3, b.color);
-      pouf(world, (b.x[0] + b.x[1]) / 2 - 1.5, crewCZ + 2.0, b.color);
+      big.position.set(b.x[0] + 0.03, 1.75, CREW_Z[0] + 1.3); big.rotation.y = Math.PI / 2; W.add(big);
+      cosyArmchair(W, b.x[0] + 1.2, CREW_Z[1] - 1.3, 2.3, b.color);
+      pouf(W, (b.x[0] + b.x[1]) / 2 - 1.5, crewCZ + 2.0, b.color);
       // flowers: a vase on the round table and a flowering plant in the back corner
-      flowerVase(world, b.x[1] - 0.6, 0.755, crewCZ + 0.62, b.color);
-      floorPlant(world, (b.x[0] + b.x[1]) / 2 + 1.15, CREW_Z[0] + 0.4, b.color);
+      flowerVase(W, b.x[1] - 0.6, 0.755, crewCZ + 0.62, b.color);
+      floorPlant(W, (b.x[0] + b.x[1]) / 2 + 1.15, CREW_Z[0] + 0.4, b.color);
       // the bot's bed in the back-right corner, head against the back wall
-      { const bed = new THREE.Group(); bedFor(bed, b, fx); bed.position.set(b.x[1] - 0.68, 0, CREW_Z[0] + 1.08); world.add(bed); }
+      { const bed = new THREE.Group(); bedFor(bed, b, fx); bed.position.set(b.x[1] - 0.68, 0, CREW_Z[0] + 1.08); W.add(bed); }
       // the bot's own things
-      characterProps(world, b, fx);
+      characterProps(W, b, fx);
       // pets, scattered so that no two rooms are alike
       const cxr = (b.x[0] + b.x[1]) / 2;
       if (b.key === 'watchman') dog(world, cxr + 1.2, crewCZ + 2.4, -2.2, 0xf3e6d2, 0xc98a4b, fx);           // the night watchman's beagle
@@ -1687,23 +1759,24 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (b.key === 'gardener') petCat(world, cxr - 1.5, 0.39, crewCZ + 2.0, 0.6, 0xf0a052, 'curl', fx);       // a ginger cat asleep on the pouf
       if (b.key === 'scribe') budgie(world, b.x[1] - 1.5, 1.25, crewCZ - 2.4, -0.6, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
       if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.18, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
-      place(world, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
+      place(W, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
       texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
         pt.colorSpace = THREE.SRGBColorSpace;
         hang(world, pt, b.x[1] - 0.06, 2.05, crewCZ - 1.6, -Math.PI / 2, 1.0);
       }).catch(() => {});
       // the bot's work corner against the east wall, under its portrait
-      workDesk(world, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
       const tx = b.x[1] - 0.6, tz = crewCZ + 0.9;
-      roundTable(world, tx, tz);
-      place(world, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
+      roundTable(W, tx, tz);
+      place(W, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
       const jarMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, roughness: 0.2 });
       [[0.12, -0.12, 0.2], [0.3, 0.1, 0.15], [0.05, 0.16, 0.12]].forEach(([dx, dz, hgt]) => {
         const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, hgt, 14), jarMat);
-        jar.position.set(tx + dx, 0.75 + hgt / 2, tz + dz); world.add(jar);
+        jar.position.set(tx + dx, 0.75 + hgt / 2, tz + dz); W.add(jar);
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 14), MAT.brass);
-        lid.position.set(tx + dx, 0.75 + hgt + 0.012, tz + dz); world.add(lid);
+        lid.position.set(tx + dx, 0.75 + hgt + 0.012, tz + dz); W.add(lid);
       });
+      bakeStatic(W);
     } catch (e) { console.error(`Crew room ${b.key} could not be furnished:`, e); } });   // one broken room must not empty the others
     // corridors: a portrait between the doors on every floor, a chair under some
     [0, STORY, 2 * STORY].forEach((y, lv) => {
@@ -1713,10 +1786,21 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         if (k % 2 === 0) place(world, props, 'greenchair', x, y, COR_Z[0] + 0.45, 0, 0.95);
       });
     });
+    // fold the still architecture and code-drawn furniture into a few draw calls
+    const allow = new Set([MAT.wall, MAT.panel, MAT.floor, MAT.boards, MAT.ceiling, MAT.trim, MAT.darkWood, MAT.curtain,
+      MAT.cosyPanel, MAT.cosyFloor, MAT.cosyTrim, MAT.cosyCeiling, BAKED_MAT, PAINT, OAK, ...Object.values(COSY_WALLS)]);
+    const merged = bakeByMaterial(world, allow);
+    console.info(`baked ${merged} meshes into shared draw calls`);
   });
 
   // ---------- player ghost ----------
   const ghost = createGhost(loader);
+  // the player's own lantern stays a real light; every other lamp, candle and glow goes through a
+  // pool of the ten that matter most near the player (see lightpool.js)
+  ghost.lantern.userData.keep = true;
+  const lightPool = createLightPool(scene, 10);
+  const viewer = new THREE.Vector3();
+  let poolAdopted = -1;
   scene.add(ghost.group);
   const walker = new Walker({
     camera, ghost, input, colliders,
@@ -1730,6 +1814,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function update(dt, t) {
     walker.update(dt, t);
+    if (t - poolAdopted > 0.5) { poolAdopted = t; lightPool.adopt(); }   // lamps that loaded late join the pool
+    lightPool.update(viewer.set(walker.pos.x, walker.floor + 1.2, walker.pos.z));
     cat.update(dt, t, walker.pos, walker.floor);
     void dt;
     const reg = regionAt(plan, walker.pos.x, walker.pos.z, walker.floor);

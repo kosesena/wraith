@@ -14,6 +14,7 @@ import { startAudio, creak, thunder, cackle, setMuted, isMuted } from './audio.j
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { addBats, addLeaves, candleCluster, cornerWeb, addWitch, addWitchFlyby } from './halloween.js';
 import { createCat } from './companion.js';
+import { createLightPool } from './lightpool.js';
 
 // ---------- data ----------
 const params = new URLSearchParams(location.search);
@@ -719,6 +720,11 @@ const lightning = { next: 8 + Math.random() * 10, t: -1 };
 buildYard();
 
 const yardGhost = createGhost(loader);
+yardGhost.lantern.userData.keep = true;
+// the yard's lamps, pumpkins, windows and candles share a pool of the fourteen nearest lights
+const yardPool = createLightPool(scene, 14);
+const poolViewer = new THREE.Vector3();
+let yardPoolAdopted = -1;
 yardGhost.group.visible = false;
 scene.add(yardGhost.group);
 const yardCat = createCat(loader);
@@ -764,9 +770,32 @@ flyTo(HOME.pos.clone(), HOME.target.clone(), 3200);
 // ---------- loop ----------
 const clock = new THREE.Clock();
 let last = 0;
+// adaptive resolution: if frames run slow for two seconds, render fewer pixels (down to 1x);
+// if they run comfortably fast, take some back (up to the starting ratio)
+const quality = { ratio: Math.min(devicePixelRatio, 1.5), max: Math.min(devicePixelRatio, 1.5), acc: 0, n: 0 };
+renderer.setPixelRatio(quality.ratio);
+function applyRatio(r) {
+  quality.ratio = r;
+  renderer.setPixelRatio(r);
+  composer.setPixelRatio(r);
+  if (innerComposer) innerComposer.setPixelRatio(r);
+}
+applyRatio(quality.ratio);
+function adapt(frame) {
+  quality.acc += frame; quality.n++;
+  if (quality.acc < 2) return;
+  const avg = quality.acc / quality.n;
+  quality.acc = 0; quality.n = 0;
+  if (avg > 1 / 40 && quality.ratio > 1) applyRatio(Math.max(1, quality.ratio - 0.25));
+  else if (avg < 1 / 58 && quality.ratio < quality.max) applyRatio(Math.min(quality.max, quality.ratio + 0.25));
+}
+window.__quality = quality;
+
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
-  const dt = Math.min(0.05, t - last); last = t;
+  const frame = t - last;
+  const dt = Math.min(0.05, frame); last = t;
+  adapt(Math.min(frame, 0.2));
   if (mode === 'inside') {
     interior.update(dt, t);
     hint.classList.toggle('door', interior.atFrontDoor());
@@ -837,5 +866,7 @@ renderer.setAnimationLoop(() => {
     m.material.opacity = 0.25 + 0.1 * Math.sin(t * 0.3 + m.userData.phase);
   });
 
+  if (t - yardPoolAdopted > 0.5) { yardPoolAdopted = t; yardPool.adopt(); }
+  yardPool.update(mode === 'yard' ? poolViewer.set(yard.pos.x, yard.floor + 1.2, yard.pos.z) : controls.target);
   composer.render();
 });
