@@ -1012,6 +1012,17 @@ if (LIVE) {
     const phase = crew?.phase || warden?.phase;
     const say = { scanning: `Warden is scanning ${warden?.project || ''}…`, done: `Warden: ${warden?.tally?.guarded || 0} guarded · ${warden?.tally?.haunted || 0} haunted · gate ${warden?.gatePassed ? 'passed' : 'failed'}`, error: 'Warden: the scan failed' };
     pill.textContent = `Kiro Crew · ${crew?.status || say[phase] || 'idle'}`;
+    // the workshop delivered a product: a Play button opens it
+    if (crew?.product) {
+      let play = $('playBtn');
+      if (!play) {
+        play = document.createElement('a'); play.id = 'playBtn'; play.target = '_blank'; play.rel = 'noopener';
+        play.style.cssText = 'position:fixed;left:50%;top:112px;transform:translateX(-50%);padding:10px 20px;border-radius:999px;background:#ff8a2a;color:#1a0f08;font-weight:700;font-size:14px;text-decoration:none;z-index:20;box-shadow:0 0 24px rgba(255,138,42,.6)';
+        document.body.append(play);
+      }
+      play.href = crew.product.url;
+      play.textContent = `▶ Play ${crew.product.title} · ${crew.product.guarded}/${crew.product.total} requirements guarded`;
+    } else $('playBtn')?.remove();
     // the page already shows the last finished scan; redraw when a newer one lands
     const key = warden ? `${warden.phase}:${warden.updatedAt}` : '';
     if (stamp === '') stamp = key || 'none';
