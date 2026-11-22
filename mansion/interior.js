@@ -980,6 +980,67 @@ function lockedChest(g) {         // Wraith Warden: a chest with a brass lock, w
   const lock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), brass); lock.position.set(0, 0.33, 0.22); g.add(lock);
 }
 
+// ---------- a bed for each bot, each in its own style; built with the head at -z, foot towards +z ----------
+function quiltTex(color, kind) {
+  return canvasTex(256, 256, (g, w, h) => {
+    const base = `#${pastel(color, 0.55).getHexString()}`, line = `#${pastel(color, 0.2).getHexString()}`;
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    if (kind === 'plaid') { g.globalAlpha = 0.35; g.fillStyle = line; for (let k = 0; k < w; k += 64) { g.fillRect(k, 0, 18, h); g.fillRect(0, k, w, 18); } g.globalAlpha = 1; }
+    if (kind === 'leaves') { g.fillStyle = 'rgba(110,160,90,0.5)'; for (let i = 0; i < 26; i++) { g.save(); g.translate((i * 97) % w, (i * 57) % h); g.rotate(i); g.beginPath(); g.ellipse(0, 0, 6, 14, 0, 0, Math.PI * 2); g.fill(); g.restore(); } }
+    if (kind === 'stars') { g.fillStyle = 'rgba(255,235,170,0.9)'; for (let i = 0; i < 18; i++) { const x = (i * 83) % w, y = (i * 47) % h; g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 7, a = (k / 10) * Math.PI * 2; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); } }
+    if (kind === 'patch') { for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) { g.fillStyle = [base, line, '#fbf3e8', `#${pastel(KIRO_VIOLET, 0.6).getHexString()}`][((x + y) / 64) % 4]; g.fillRect(x, y, 64, 64); } }
+  }, true);
+}
+function mattressWithQuilt(g, color, kind, w = 1.0, l = 1.9, y = 0.35) {
+  const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); return o; };
+  add(rbox(w, 0.2, l, 0.06), mat(0xfbf7f0, 0.9), 0, y, 0);
+  add(rbox(w + 0.04, 0.06, l * 0.68, 0.03), new THREE.MeshStandardMaterial({ map: quiltTex(color, kind), roughness: 1 }), 0, y + 0.12, l * 0.15);
+  add(rbox(w * 0.42, 0.1, 0.3, 0.05), mat(0xffffff, 0.9), -w * 0.22, y + 0.15, -l / 2 + 0.25);
+  add(rbox(w * 0.42, 0.1, 0.3, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), w * 0.22, y + 0.15, -l / 2 + 0.25);
+}
+function bedFor(g, b, fx) {
+  const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); return o; };
+  const c = b.color;
+  if (b.key === 'butler') {             // tidy and proper: white frame, rounded headboard, plaid quilt
+    add(rbox(1.08, 0.25, 2.0, 0.04), PAINT, 0, 0.17, 0);
+    add(rbox(1.1, 0.9, 0.08, 0.04), PAINT, 0, 0.6, -0.98);
+    const arch = add(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 32, 1, false, -Math.PI / 2, Math.PI), PAINT, 0, 1.05, -0.98); arch.rotation.x = Math.PI / 2; arch.rotation.z = Math.PI / 2;
+    mattressWithQuilt(g, c, 'plaid');
+  } else if (b.key === 'watchman') {    // sleeps by day: a hammock slung between two posts
+    [-0.95, 0.95].forEach((z) => add(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 10), OAK, 0, 0.7, z));
+    const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.7, 24, 1, true, Math.PI * 0.6, Math.PI * 0.8), new THREE.MeshStandardMaterial({ map: quiltTex(c, 'stars'), side: THREE.DoubleSide, roughness: 1 }));
+    hm.rotation.x = Math.PI / 2; hm.position.set(0, 0.95, 0); g.add(hm);
+    [-0.92, 0.92].forEach((z) => { const rope = add(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), mat(0xd9c2a5), 0, 1.18, z * 0.97); rope.rotation.x = z > 0 ? -0.6 : 0.6; });
+    add(rbox(0.36, 0.1, 0.26, 0.05), mat(pastel(KIRO_VIOLET, 0.55), 0.9), 0, 0.72, -0.62);
+    fx.ticks.push((t) => { hm.rotation.z = Math.sin(t * 0.9) * 0.08; });
+  } else if (b.key === 'bughunter') {   // a camping tent with a sleeping bag rolled out in front
+    const shape = new THREE.Shape(); shape.moveTo(-0.6, 0); shape.lineTo(0, 1.05); shape.lineTo(0.6, 0); shape.lineTo(-0.6, 0);
+    const tent = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.3, bevelEnabled: false }), mat(pastel(c, 0.4), 0.85)); tent.position.set(0, 0, -1.0); g.add(tent);
+    const door = new THREE.Mesh(new THREE.ShapeGeometry((() => { const sh = new THREE.Shape(); sh.moveTo(-0.32, 0); sh.lineTo(0, 0.62); sh.lineTo(0.32, 0); return sh; })()), mat(0x5c4a3a, 0.9)); door.position.set(0, 0.001, 0.305); g.add(door);
+    add(new THREE.CylinderGeometry(0.012, 0.012, 1.2, 6), OAK, 0, 0.6, 0.32);
+    add(rbox(0.6, 0.1, 0.9, 0.05), new THREE.MeshStandardMaterial({ map: quiltTex(c, 'patch'), roughness: 1 }), 0, 0.05, 0.75);
+  } else if (b.key === 'scribe') {      // a low daybed buried in books
+    add(rbox(1.0, 0.2, 1.95, 0.05), OAK, 0, 0.1, 0);
+    mattressWithQuilt(g, c, 'stars', 0.95, 1.85, 0.28);
+    for (let i = 0; i < 4; i++) { const stack = new THREE.Group(); stack.position.set(-0.3 + (i % 2) * 0.55, 0.42, 0.2 + Math.floor(i / 2) * 0.45); g.add(stack);
+      for (let k = 0; k < 3 + i % 2; k++) { const bk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.16), mat(BOOK_COLS[(i * 3 + k) % BOOK_COLS.length])); bk.position.y = k * 0.045; bk.rotation.y = (k - 1) * 0.2; stack.add(bk); } }
+    for (let k = 0; k < 6; k++) { const bk = add(new THREE.BoxGeometry(0.24, 0.05, 0.17), mat(BOOK_COLS[k % BOOK_COLS.length]), 0.7, 0.025 + k * 0.05, -0.6); bk.rotation.y = k * 0.15; }
+  } else if (b.key === 'gardener') {    // a bed with a headboard of leaves and blooms
+    add(rbox(1.08, 0.25, 2.0, 0.04), OAK, 0, 0.17, 0);
+    mattressWithQuilt(g, c, 'leaves');
+    for (let i = 0; i < 22; i++) { const a = Math.PI * (i / 21); const r = 0.55;
+      const lf = add(new THREE.SphereGeometry(0.09, 10, 8), mat([0x86b874, 0x6fa35f, 0x9cc98a][i % 3], 0.8), Math.cos(a) * r, 0.55 + Math.sin(a) * r, -1.0); lf.scale.set(1, 1.3, 0.5);
+      if (i % 3 === 0) add(new THREE.SphereGeometry(0.045, 8, 6), mat(FLOWER_COLS[i % FLOWER_COLS.length]), Math.cos(a) * r, 0.55 + Math.sin(a) * r, -0.94); }
+  } else {                              // Warden: a four-poster with violet drapes
+    add(rbox(1.15, 0.25, 2.05, 0.04), OAK, 0, 0.17, 0);
+    mattressWithQuilt(g, KIRO_VIOLET, 'stars');
+    [[-0.55, -0.98], [0.55, -0.98], [-0.55, 0.98], [0.55, 0.98]].forEach(([x, z]) => add(new THREE.CylinderGeometry(0.035, 0.035, 2.1, 10), OAK, x, 1.05, z));
+    add(new THREE.BoxGeometry(1.2, 0.05, 2.06), mat(pastel(KIRO_VIOLET, 0.5), 0.9), 0, 2.1, 0);
+    const drape = new THREE.MeshStandardMaterial({ color: pastel(KIRO_VIOLET, 0.45), transparent: true, opacity: 0.8, side: THREE.DoubleSide, roughness: 1 });
+    [[-0.57, -0.75], [0.57, -0.75], [-0.57, 0.75], [0.57, 0.75]].forEach(([x, z]) => { const d = add(new THREE.PlaneGeometry(0.45, 1.6), drape, x, 1.3, z); d.rotation.y = Math.PI / 2; });
+  }
+}
+
 // place each bot's things in its room: spot A by the back wall, spot B in the corner by the door,
 // and wall decor on the east wall near the door
 function characterProps(world, b, fx) {
@@ -1613,7 +1674,9 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       pouf(world, (b.x[0] + b.x[1]) / 2 - 1.5, crewCZ + 2.0, b.color);
       // flowers: a vase on the round table and a flowering plant in the back corner
       flowerVase(world, b.x[1] - 0.6, 0.755, crewCZ + 0.62, b.color);
-      floorPlant(world, (b.x[0] + b.x[1]) / 2 + 1.75, CREW_Z[0] + 0.45, b.color);
+      floorPlant(world, (b.x[0] + b.x[1]) / 2 + 1.15, CREW_Z[0] + 0.4, b.color);
+      // the bot's bed in the back-right corner, head against the back wall
+      { const bed = new THREE.Group(); bedFor(bed, b, fx); bed.position.set(b.x[1] - 0.68, 0, CREW_Z[0] + 1.08); world.add(bed); }
       // the bot's own things
       characterProps(world, b, fx);
       // pets, scattered so that no two rooms are alike
@@ -1624,7 +1687,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (b.key === 'gardener') petCat(world, cxr - 1.5, 0.39, crewCZ + 2.0, 0.6, 0xf0a052, 'curl', fx);       // a ginger cat asleep on the pouf
       if (b.key === 'scribe') budgie(world, b.x[1] - 1.5, 1.25, crewCZ - 2.4, -0.6, 0x9fdc7a, 0x5e9e4a, true, fx);   // a green budgie in its cage
       if (b.key === 'bughunter') budgie(world, b.x[0] + 0.25, 2.18, crewCZ + 0.45, Math.PI / 2, 0x8cc8ff, 0x3f7fcf, false, fx);   // a blue budgie on the bookcase
-      place(world, props, 'pumpkins', b.x[1] - 0.7, 0, CREW_Z[0] + 0.7, -0.5, 0.55);
+      place(world, props, 'pumpkins', b.x[1] - 1.45, 0, CREW_Z[0] + 2.45, -0.5, 0.5);
       texLoader.loadAsync(`./assets/paintings/bot-${b.key}.jpg`).then((pt) => {
         pt.colorSpace = THREE.SRGBColorSpace;
         hang(world, pt, b.x[1] - 0.06, 2.05, crewCZ - 1.6, -Math.PI / 2, 1.0);
