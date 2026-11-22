@@ -160,8 +160,10 @@ composer.addPass(new OutputPass());
 
 // ---------- rooms ----------
 const VERDICT_STYLE = {
-  guarded: { glass: new THREE.Color(1.0, 0.56, 0.22).multiplyScalar(1.45), light: 0xffa04a, lightI: 9 },
-  haunted: { glass: new THREE.Color(0.32, 1.0, 0.6).multiplyScalar(1.2), light: 0x6dffa8, lightI: 5 },
+  // window glass takes the very colours of the verdict dots in the list (--guarded, --haunted), a
+  // little over 1 so the panes glow; brighter than that, guarded amber washed out to cream
+  guarded: { glass: new THREE.Color(0xffa24a).multiplyScalar(1.2), light: 0xffa04a, lightI: 9 },
+  haunted: { glass: new THREE.Color(0x6dffa8).multiplyScalar(1.1), light: 0x6dffa8, lightI: 5 },
   untested: { glass: new THREE.Color(0x05060b), light: null, lightI: 0 },
 };
 
