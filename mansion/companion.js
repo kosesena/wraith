@@ -1,41 +1,16 @@
-// The black cat that keeps the ghost company: it sits while we stand still and trots after us
-// along the path we floated (so it goes round corners and up stairs instead of through walls).
-// Meshy can only rig two-legged characters, so the trot is done in the vertex shader:
-// diagonal leg pairs swing in turn, paws lift, the body bobs.
+// The black cat that keeps the ghost company. It follows the path we floated (so it goes round
+// corners and up stairs instead of through walls) and plays real skeletal animations: the Meshy cat
+// was rigged in Blender for this project (spine, neck, head, four-bone tail, IK legs) and given
+// four clips, baked into assets/props/cat-rig.glb:
+//   walk  lateral-sequence walk, 1 s a cycle, ~0.18 m a cycle at this size
+//   trot  diagonal trot, 0.58 s a cycle, ~0.33 m a cycle
+//   idle  standing: breathing, a slow look round, a lazy tail
+//   sit   haunches down, tail wrapped round, the tip flicking
+// The clips run at the speed of the ground covered, so the paws do not skate, and cross-fade as
+// the cat speeds up, slows down, stands and sits; sitting, it turns its head to watch the ghost.
 import * as THREE from 'three';
 
-function gait(mesh, uniforms) {
-  const g = mesh.geometry;
-  g.computeBoundingBox();
-  const { min, max } = g.boundingBox;
-  const H = max.y - min.y, L = max.z - min.z;
-  mesh.material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, {
-      uMin: { value: min }, uMax: { value: max }, uH: { value: H }, uL: { value: L },
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        uniform float uPhase, uSpeed; uniform vec3 uMin, uMax; uniform float uH, uL;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float hy = (transformed.y - uMin.y) / uH;               // 0 paws .. 1 ears
-        float legTop = 0.46;
-        float inLeg = 1.0 - smoothstep(legTop - 0.08, legTop, hy);
-        float fromHip = clamp((legTop - hy) / legTop, 0.0, 1.0);
-        float front = step((uMin.z + uMax.z) * 0.5, transformed.z);
-        float left = step(0.0, transformed.x);
-        // diagonal pairs: front-left with back-right, front-right with back-left
-        float pair = abs(front - left);
-        float ph = uPhase + pair * 3.14159;
-        // a longer stride, and the paw lifts only while it swings forward
-        transformed.z += inLeg * fromHip * sin(ph) * uL * 0.2 * uSpeed;
-        transformed.y += inLeg * fromHip * max(0.0, cos(ph)) * uH * 0.1 * uSpeed;
-        // a little roll of the spine and a bob through the whole body
-        transformed.y += (1.0 - inLeg) * abs(sin(uPhase)) * uH * 0.035 * uSpeed;
-        transformed.x += (1.0 - inLeg) * sin(uPhase) * uH * 0.015 * uSpeed;   // the weight shifts side to side
-      `);
-  };
-  mesh.material.needsUpdate = true;
-}
+const WALK_M = 0.18, TROT_M = 0.33, TROT_S = 14 / 24;   // metres a cycle, trot cycle length in s
 
 function prepare(scene, height) {
   const box = new THREE.Box3().setFromObject(scene);
@@ -47,19 +22,24 @@ function prepare(scene, height) {
   return holder;
 }
 
-// groundAt(x, z, y) -> the height a paw stands on there (stair treads, not the smooth ramp the ghost
-// floats along), or null to follow the ghost's floor
 export function createCat(loader, groundAt = null) {
   const group = new THREE.Group();
-  const uniforms = { uPhase: { value: 0 }, uSpeed: { value: 0 } };
-  let sitting = null, walking = null;
-  loader.loadAsync('./assets/props/cat-sit.glb').then((g) => { sitting = prepare(g.scene, 0.42); group.add(sitting); }).catch(() => {});
-  loader.loadAsync('./assets/props/cat-walk.glb').then((g) => {
-    walking = prepare(g.scene, 0.34);
-    walking.traverse((o) => { if (o.isMesh) gait(o, uniforms); });
-    walking.visible = false;
-    group.add(walking);
-  }).catch(() => {});
+  let mixer = null, clips = {}, current = null, neck = null, lookYaw = 0;
+  loader.loadAsync('./assets/props/cat-rig.glb').then((g) => {
+    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } if (o.isBone && o.name === 'neck') neck = o; });
+    group.add(prepare(g.scene, 0.34));
+    mixer = new THREE.AnimationMixer(g.scene);
+    for (const c of g.animations) clips[c.name] = mixer.clipAction(c);
+    play('idle', 0);
+  }).catch((e) => console.error('cat could not load', e));
+  // cross-fade to another clip; the same clip only changes speed
+  function play(name, fade = 0.35) {
+    const a = clips[name];
+    if (!a || a === current) return;
+    a.reset().setEffectiveWeight(1).play();
+    if (current) current.crossFadeTo(a, fade, false); else a.fadeIn(fade);
+    current = a;
+  }
   // green eye-shine so the cat reads in the dark
   const eyes = new THREE.PointLight(0x9dff7a, 0.25, 1.2, 2);
   eyes.position.set(0, 0.32, 0.18);
@@ -110,13 +90,22 @@ export function createCat(loader, groundAt = null) {
       else pos.y += (target.y - pos.y) * Math.min(1, dt * 6);
       // drop the breadcrumbs we have already passed
       while (trail.length > 2 && trail[0].distanceTo(pos) < 0.3) trail.shift();
-      const moving = speed > 0.25;
+      const moving = speed > 0.12;
       idle = moving ? 0 : idle + dt;
-      if (walking) walking.visible = moving || idle < 0.6;
-      if (sitting) sitting.visible = !(walking && walking.visible);
-      uniforms.uSpeed.value = Math.min(1, speed / 2.5);
-      // the legs cycle with the ground covered, so the paws never skate: one stride per 0.32 m
-      uniforms.uPhase.value += (moved / 0.32) * Math.PI;
+      // pick the clip from the pace, and run it at the speed of the ground covered
+      const v = moved / Math.max(dt, 1e-4);
+      if (moving && v > 0.45) { play('trot', 0.25); if (current) current.timeScale = THREE.MathUtils.clamp(v * TROT_S / TROT_M, 0.8, 3.6); }
+      else if (moving) { play('walk', 0.3); if (current) current.timeScale = THREE.MathUtils.clamp(v / WALK_M, 0.6, 2.4); }
+      else if (idle < 1.2) { play('idle', 0.4); if (current) current.timeScale = 1; }
+      else { play('sit', 0.6); if (current) current.timeScale = 1; }
+      if (mixer) mixer.update(dt);
+      // standing or sitting, the cat turns its head to keep an eye on the ghost
+      if (neck) {
+        const toGhost = Math.atan2(ghostPos.x - pos.x, ghostPos.z - pos.z);
+        const want = moving ? 0 : THREE.MathUtils.clamp(Math.atan2(Math.sin(toGhost - facing), Math.cos(toGhost - facing)), -0.9, 0.9);
+        lookYaw += (want - lookYaw) * Math.min(1, dt * 3);
+        neck.rotateZ(lookYaw * 0.7);
+      }
       group.position.copy(pos);
       group.rotation.y = facing;
     },
