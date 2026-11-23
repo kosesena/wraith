@@ -773,6 +773,7 @@ function workDesk(group, x, z, rotY, b, reqs, fx) {
   add(new THREE.BoxGeometry(0.46, 0.45, 0.04), PAINT, 0, 0.72, 0.76);
   g.position.set(x, 0, z); g.rotation.y = rotY;
   group.add(g);
+  return g;
 }
 
 // ---------- soft seats for the Crew wing: plump, rounded, pastel, with Kiro-violet cushions ----------
@@ -1124,8 +1125,26 @@ function chairFor(group, b) {
   });
   const chair = new THREE.Group(); chair.position.set(at.x, 0, at.z); chair.rotation.y = at.rotY; group.add(chair);
   const stool = new THREE.Group(); stool.position.set(at.x + Math.sin(at.rotY) * 0.95, 0, at.z + Math.cos(at.rotY) * 0.95); stool.rotation.y = at.rotY; group.add(stool);
-  propModel('chair.glb').then((src) => { const m = src.clone(true); paint(m); chair.add(m); }).catch(() => {});
+  // the realistic cream armchair (Meshy community, CC0), sized to the old lounge chair's footprint so the
+  // bot's sleep pose still sinks into its seat; the old chair stays as a fallback if it fails to load
+  Promise.all([propModel('chair.glb'), propModel('cream-armchair.glb')]).then(([old, cream]) => {
+    const ob = new THREE.Box3().setFromObject(old), os = ob.getSize(new THREE.Vector3());
+    const m = cream.clone(true), cb = new THREE.Box3().setFromObject(m), cs = cb.getSize(new THREE.Vector3());
+    m.scale.setScalar(Math.min(os.x / cs.x, os.y / cs.y) * 1.02);
+    const nb = new THREE.Box3().setFromObject(m), nc = nb.getCenter(new THREE.Vector3()), oc = ob.getCenter(new THREE.Vector3());
+    m.position.set(oc.x - nc.x, ob.min.y - nb.min.y, oc.z - nc.z);
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    chair.add(m);
+  }).catch(() => propModel('chair.glb').then((src) => { const m = src.clone(true); paint(m); chair.add(m); }).catch(() => {}));
   propModel('footstool.glb').then((src) => { const m = src.clone(true); paint(m); stool.add(m); }).catch(() => {});
+  // a pile of folded waffle blankets on the footstool (Meshy community, CC0)
+  propModel('folded-blankets.glb').then((src) => {
+    const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+    m.scale.setScalar(0.46 / Math.max(sz.x, sz.z));
+    const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+    m.position.set(-c.x, 0.43 - nb.min.y, -c.z); m.rotation.y = 0.3;
+    stool.add(m);
+  }).catch(() => {});
   // a small cushion tucked in the corner of the seat
   plumpPillow(chair, 0.33, 0.37, 0.12, KIRO_VIOLET, -0.5, 1.2);
 }
@@ -2743,7 +2762,57 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         hang(world, pt, b.x[1] - 0.06, 2.05, crewCZ - 1.6, -Math.PI / 2, 1.0);
       }).catch(() => {});
       // the bot's work corner against the east wall, under its portrait
-      workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      // every bot has its own desk (Meshy community, CC0), so no two rooms look alike; the old oak desk
+      // with its terminal is the fallback if a model fails to load
+      const DESKS = { butler: ['desk-butler.glb', true], scribe: ['desk-scribe.glb', true], warden: ['desk-warden.glb', false], bughunter: ['desk-bughunter.glb', false], watchman: ['desk-watchman.glb', true] };
+      const own = DESKS[b.key];
+      if (own) {
+        propModel(own[0]).then((src) => {
+          const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+          m.scale.setScalar(1.5 / Math.max(sz.x, 1e-3));
+          const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+          m.position.set(-c.x, -nb.min.y, -c.z);
+          m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          const d = new THREE.Group(); d.add(m); d.position.set(b.x[1] - 0.42, 0, crewCZ - 0.7); d.rotation.y = -Math.PI / 2; W.add(d);
+          if (own[1]) propModel('work-chair.glb').then((cs) => {
+            const ch = cs.clone(true), cb = new THREE.Box3().setFromObject(ch), csz = cb.getSize(new THREE.Vector3());
+            ch.scale.setScalar(0.95 / Math.max(csz.y, 1e-3));
+            const nb2 = new THREE.Box3().setFromObject(ch), c2 = nb2.getCenter(new THREE.Vector3());
+            ch.position.set(-c2.x, -nb2.min.y, -c2.z);
+            const cg = new THREE.Group(); cg.add(ch); cg.position.set(0, 0, 0.62); cg.rotation.y = Math.PI; d.add(cg);
+          }).catch(() => {});
+        }).catch(() => workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx));
+      } else workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      // a figurine on each bot's desk, and a few bigger pieces (all Meshy community, CC0; see CREDITS.md)
+      const deskProp = (name, h, lx = -0.52, lz = -0.1, ry = 0.55) => propModel(name).then((src) => {
+        const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+        m.scale.setScalar(h / Math.max(sz.y, 1e-3));
+        const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+        m.position.set(-c.x, -nb.min.y, -c.z);
+        const holder = new THREE.Group(), top = new THREE.Group();
+        top.position.set(b.x[1] - 0.42, 0, crewCZ - 0.7); top.rotation.y = -Math.PI / 2;
+        holder.position.set(lx, 0.775, lz); holder.rotation.y = ry; holder.add(m); top.add(holder); W.add(top);
+      }).catch(() => {});
+      const roomProp = (name, h, x, z, ry, y = 0) => propModel(name).then((src) => {
+        const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+        m.scale.setScalar(h / Math.max(sz.y, 1e-3));
+        const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+        const g = new THREE.Group(); m.position.set(-c.x, -nb.min.y, -c.z); g.add(m);
+        g.position.set(x, y, z); g.rotation.y = ry;
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        W.add(g); return g;
+      }).catch(() => {});
+      const figurine = { butler: 'ghostie.glb', scribe: 'pumpkin-ghost.glb', bughunter: 'whimsy-boo.glb', watchman: 'witchy-ghost.glb' }[b.key];
+      if (figurine) roomProp(figurine, 0.24, b.x[1] - 0.42, crewCZ + 0.75, -Math.PI / 2 + 0.4, 0.755);   // on the round table, by the vase
+      if (b.key === 'scribe') roomProp('old-bookshelf.glb', 1.85, cx + 0.95, CREW_Z[0] + 0.32, 0);
+      if (b.key === 'gardener') {
+        // the Gardener writes its lessons at a flowered writing desk, a blue ghost keeping it company
+        roomProp('floral-desk.glb', 0.82, cx + 0.7, CREW_Z[0] + 0.45, 0).then((g) => {
+          if (!g) return;
+          const top = new THREE.Box3().setFromObject(g).max.y;
+          roomProp('blue-ghost.glb', 0.24, cx + 0.45, CREW_Z[0] + 0.42, 0.4, top - 0.01);
+        });
+      }
       if (b.key === 'warden') {
         // on the Warden's desk: a colour-coded anatomy skull, every bone its own colour, the way WRAITH
         // takes an app apart into requirements (CC0, by szgdgergo on Meshy; see CREDITS.md)

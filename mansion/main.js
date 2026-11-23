@@ -793,6 +793,61 @@ async function buildYard() {
   // floating witch hats, a jack-o'-lantern arch over the steps, lanterns and neon skeletons along
   // the path, and a skeleton hand on the front door (porch-decor.js)
   decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, yardZFront: YARD.zFront, yardTicks, yardLamps, obstacles });
+  // the garden from the Meshy community (all CC0; see CREDITS.md): a great tree, a mossy stone head,
+  // monsters and reapers among the graves, a picnic table with a skeleton passed out on it, a witch cat
+  // in her cauldron and a broom by the door, PumpKing rocking on his throne, a ghost breaking out of a
+  // window and the Violet Wraith on the roof
+  {
+    const houseBox = new THREE.Box3().setFromObject(gltf.scene);
+    const yardModel = (name, h, x, z, rot = 0, { y = null, block = 0, tick = null, tilt = null, glow = 0.35 } = {}) => loader.loadAsync(`./assets/props/${name}.glb`).then((g) => {
+      const m = g.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+      m.scale.setScalar(h / Math.max(sz.y, 1e-3));
+      const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+      m.position.set(-c.x, -nb.min.y, -c.z);
+      // the garden is dark: each figure gives off a little of its own colour so it reads at night
+      m.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        if (o.material?.map) { o.material.emissive = new THREE.Color(1, 1, 1); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = glow; o.material.needsUpdate = true; }
+      });
+      const holder = new THREE.Group(); holder.add(m);
+      holder.position.set(x, y ?? 0, z); holder.rotation.y = rot;
+      if (tilt) holder.rotation.set(tilt[0], rot, tilt[1]);
+      holder.userData.noCull = true;
+      scene.add(holder);
+      if (block) obstacles.push({ x, z, r: block });
+      if (tick) yardTicks.push((t) => tick(holder, t));
+      return { holder, model: m, gltf: g };
+    }).catch(() => null);
+    yardModel('big-tree', 10, -15.5, 6.5, 0.4, { block: 1.4 });
+    yardModel('stone-head', 3.2, 15.5, 13.5, -0.6, { block: 1.3 });
+    yardModel('maw-monster', 2.4, -10.5, 15.5, 0.7, { block: 0.7 });
+    yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, tick: (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; } });
+    yardModel('reaper', 2.5, 8.5, 17.0, -0.4, { block: 0.6 });
+    yardModel('harbinger-desolation', 2.3, -6.5, 18.0, 0.3, { block: 0.6 });
+    yardModel('swamp-witch', 2.2, 17.5, 7.5, -1.3, { block: 0.8 });
+    // PumpKing rocks on his throne
+    yardModel('pumpking', 2.2, -12.0, 11.0, 0.9, { block: 0.9, tick: (o, t) => { o.rotation.x = Math.sin(t * 1.1) * 0.06; } });
+    // a weathered picnic table with a skeleton passed out across it
+    yardModel('picnic-table', 0.85, -12.5, 1.0, 0.25, { block: 1.3 }).then((r) => {
+      if (!r) return;
+      const top = new THREE.Box3().setFromObject(r.holder).max.y;
+      yardModel('bench-skeleton', 1.75, -12.5, 1.0, 0.25 + Math.PI / 2, { y: top - 0.05, tilt: [-Math.PI / 2 + 0.08, 0.15] });
+    });
+    // by the front door: the witch cat in her cauldron, a broom leaning on the wall, a BOO sign
+    yardModel('cauldron-cat', 0.75, 1.75, doorZ + 1.4, -0.5, { y: porchAt(doorZ + 1.4), block: 0.4 });
+    yardModel('broom', 1.55, -1.45, doorZ + 0.35, 0.3, { y: porchAt(doorZ + 0.35), tilt: [0.25, 0.2] });
+    yardModel('boo-sign', 0.7, -1.8, doorZ + 1.5, 0.4, { y: porchAt(doorZ + 1.5) });
+    // a ghost breaking out of a first-floor window, and the Violet Wraith keeping watch on the roof
+    {
+      const rc = new THREE.Raycaster();
+      const hitAt = (x, y, z, dir) => { rc.set(new THREE.Vector3(x, y, z), dir); return rc.intersectObject(gltf.scene, true)[0]; };
+      const front = hitAt(4.2, 6.2, 30, new THREE.Vector3(0, 0, -1));
+      if (front) yardModel('wall-ghost', 1.5, 4.2, front.point.z + 0.15, 0, { y: 5.4 });
+      const roof = hitAt(-4.3, houseBox.max.y + 5, (houseBox.min.z + houseBox.max.z) / 2 + 1.5, new THREE.Vector3(0, -1, 0));
+      if (roof) yardModel('violet-wraith', 3.2, -4.3, (houseBox.min.z + houseBox.max.z) / 2 + 1.5, 0.2, { y: roof.point.y - 0.1, tick: (o, t) => { o.rotation.y = 0.2 + Math.sin(t * 0.4) * 0.25; } });
+    }
+  }
   // figures: a skeleton rocking on the porch with a pumpkin in its lap, a skull and a lantern by the door,
   // a raven watching the gate and a witch's cauldron bubbling among the graves
   const sk = put(skeleton, 3.5, doorZ + 4.9, -0.7, 1.15, 0.7);

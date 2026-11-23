@@ -6,6 +6,36 @@
 | Mutant specter (`assets/specter.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Lantern ghost (`assets/ghost.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Anatomy skull on the Warden's desk (`assets/props/anatomy-skull.glb`) | "Anatomy Skull (Skull's Bones)" from the Meshy community, simplified to 56k triangles with draco and WebP textures | szgdgergo (meshy.ai) | CC0 |
+| Timeless Comfort (each bot's armchair) (`assets/props/cream-armchair.glb`) | Meshy community, simplified with draco and WebP textures | ZangZera (meshy.ai) | CC0 |
+| Folded Blankets (on the footstools) (`assets/props/folded-blankets.glb`) | Meshy community, simplified with draco and WebP textures | amridder22 (meshy.ai) | CC0 |
+| Old Bookshelf (Scribe) (`assets/props/old-bookshelf.glb`) | Meshy community, simplified with draco and WebP textures | Bugzi (meshy.ai) | CC0 |
+| Whisperwood Writing Desk (Gardener) (`assets/props/floral-desk.glb`) | Meshy community, simplified with draco and WebP textures | m2gvf2f6rw (meshy.ai) | CC0 |
+| Curved Corner Desk (Butler) (`assets/props/desk-butler.glb`) | Meshy community, simplified with draco and WebP textures | inofom (meshy.ai) | CC0 |
+| Rolled Edge Wood Desk (Scribe) (`assets/props/desk-scribe.glb`) | Meshy community, simplified with draco and WebP textures | lea (meshy.ai) | CC0 |
+| Live Edge Desk with Office Chair (Warden) (`assets/props/desk-warden.glb`) | Meshy community, simplified with draco and WebP textures | raul_zro (meshy.ai) | CC0 |
+| Computer desk and chair (Bug Hunter) (`assets/props/desk-bughunter.glb`) | Meshy community, simplified with draco and WebP textures | pjkhellokitty (meshy.ai) | CC0 |
+| Modern Computer Desk setup (Night Watchman) (`assets/props/desk-watchman.glb`) | Meshy community, simplified with draco and WebP textures | cemeren8 (meshy.ai) | CC0 |
+| chair (desk chairs) (`assets/props/work-chair.glb`) | Meshy community, simplified with draco and WebP textures | idil.cubukgil (meshy.ai) | CC0 |
+| Ghostie (figurine) (`assets/props/ghostie.glb`) | Meshy community, simplified with draco and WebP textures | Arthur (meshy.ai) | CC0 |
+| Cute ghost (figurine) (`assets/props/pumpkin-ghost.glb`) | Meshy community, simplified with draco and WebP textures | robin.bergqvist (meshy.ai) | CC0 |
+| Whimsy Boo (figurine) (`assets/props/whimsy-boo.glb`) | Meshy community, simplified with draco and WebP textures | feral_larch302 (meshy.ai) | CC0 |
+| Witchy Ghost (figurine) (`assets/props/witchy-ghost.glb`) | Meshy community, simplified with draco and WebP textures | bzctoons (meshy.ai) | CC0 |
+| Happy Halloween! (figurine) (`assets/props/blue-ghost.glb`) | Meshy community, simplified with draco and WebP textures | chasuke (meshy.ai) | CC0 |
+| tree (garden) (`assets/props/big-tree.glb`) | Meshy community, simplified with draco and WebP textures | karelresl916 (meshy.ai) | CC0 |
+| mossy stone head (garden) (`assets/props/stone-head.glb`) | Meshy community, simplified with draco and WebP textures | samsoniuk.pasha (meshy.ai) | CC0 |
+| Harbinger of the Maw (garden) (`assets/props/maw-monster.glb`) | Meshy community, simplified with draco and WebP textures | shephard42 (meshy.ai) | CC0 |
+| Gelatinous Wraith (garden) (`assets/props/gelatinous-wraith.glb`) | Meshy community, simplified with draco and WebP textures | jurafjvs (meshy.ai) | CC0 |
+| Reaper with violet scythe (garden) (`assets/props/reaper.glb`) | Meshy community, simplified with draco and WebP textures | yahae97 (meshy.ai) | CC0 |
+| Harbinger of Desolation (garden) (`assets/props/harbinger-desolation.glb`) | Meshy community, simplified with draco and WebP textures | adamus.gornisiewicz (meshy.ai) | CC0 |
+| The Swamp Witch (garden) (`assets/props/swamp-witch.glb`) | Meshy community, simplified with draco and WebP textures | Arthur (meshy.ai) | CC0 |
+| PumpKing (garden) (`assets/props/pumpking.glb`) | Meshy community, simplified with draco and WebP textures | Arthur (meshy.ai) | CC0 |
+| Weathered Picnic Table (garden) (`assets/props/picnic-table.glb`) | Meshy community, simplified with draco and WebP textures | dividebytube (meshy.ai) | CC0 |
+| Anatomical Skeleton (on the picnic table) (`assets/props/bench-skeleton.glb`) | Meshy community, simplified with draco and WebP textures | G_i_A (meshy.ai) | CC0 |
+| Witch Cat in a Magical Cauldron (front door) (`assets/props/cauldron-cat.glb`) | Meshy community, simplified with draco and WebP textures | kjate (meshy.ai) | CC0 |
+| Ba-da-broom (front door) (`assets/props/broom.glb`) | Meshy community, simplified with draco and WebP textures | Arthur (meshy.ai) | CC0 |
+| Boo Ghost Holding Sign (porch) (`assets/props/boo-sign.glb`) | Meshy community, simplified with draco and WebP textures | Esme Pierce (meshy.ai) | CC0 |
+| Wall Crawler Ghost (window) (`assets/props/wall-ghost.glb`) | Meshy community, simplified with draco and WebP textures | MAXSIMO (meshy.ai) | CC0 |
+| Violet Wraith (roof) (`assets/props/violet-wraith.glb`) | Meshy community, simplified with draco and WebP textures | jeremieagee (meshy.ai) | CC0 |
 | Wraith Warden (`assets/bots/warden.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 | Butler bot (`assets/bots/butler.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 | Night Watchman bot (`assets/bots/watchman.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
