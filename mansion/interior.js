@@ -2784,25 +2784,36 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       // the bot's work corner against the east wall, under its portrait
       // every bot has its own desk (Meshy community, CC0), so no two rooms look alike; the old oak desk
       // with its terminal is the fallback if a model fails to load
-      const DESKS = { butler: ['desk-butler.glb', true], scribe: ['desk-scribe.glb', true], warden: ['desk-warden.glb', false], bughunter: ['desk-bughunter.glb', false], watchman: ['desk-watchman.glb', true] };
+      // each bot's own desk (Meshy community, CC0): [model, add a work chair, height of the whole model].
+      // Sized by height, so a plain desk is desk-high and one with a monitor stands taller, and pushed
+      // back until its rear edge meets the wall instead of a fixed distance that let deep desks into it
+      const DESKS = { butler: ['desk-butler.glb', true, 1.1], scribe: ['desk-scribe.glb', true, 1.32], warden: ['desk-warden.glb', false, 1.3],
+        bughunter: ['desk-bughunter.glb', false, 1.42], watchman: ['desk-watchman.glb', true, 1.32] };
       const own = DESKS[b.key];
-      if (own) {
-        propModel(own[0]).then((src) => {
-          const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
-          m.scale.setScalar(1.5 / Math.max(sz.x, 1e-3));
-          const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
-          m.position.set(-c.x, -nb.min.y, -c.z);
-          m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-          const d = new THREE.Group(); d.add(m); d.position.set(b.x[1] - 0.42, 0, crewCZ - 0.7); d.rotation.y = -Math.PI / 2; W.add(d);
-          if (own[1]) propModel('work-chair.glb').then((cs) => {
-            const ch = cs.clone(true), cb = new THREE.Box3().setFromObject(ch), csz = cb.getSize(new THREE.Vector3());
-            ch.scale.setScalar(0.95 / Math.max(csz.y, 1e-3));
-            const nb2 = new THREE.Box3().setFromObject(ch), c2 = nb2.getCenter(new THREE.Vector3());
-            ch.position.set(-c2.x, -nb2.min.y, -c2.z);
-            const cg = new THREE.Group(); cg.add(ch); cg.position.set(0, 0, 0.62); cg.rotation.y = Math.PI; d.add(cg);
-          }).catch(() => {});
-        }).catch(() => workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx));
-      } else workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      const deskReady = own ? propModel(own[0]).then((src) => {
+        const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+        m.scale.setScalar(own[2] / Math.max(sz.y, 1e-3));
+        const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3()), dsz = nb.getSize(new THREE.Vector3());
+        m.position.set(-c.x, -nb.min.y, -c.z);
+        m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        const d = new THREE.Group(); d.add(m); d.position.set(b.x[1] - 0.08 - dsz.z / 2, 0, crewCZ - 0.7); d.rotation.y = -Math.PI / 2; W.add(d);
+        if (own[1]) propModel('work-chair.glb').then((cs) => {
+          const ch = cs.clone(true), cb = new THREE.Box3().setFromObject(ch), csz = cb.getSize(new THREE.Vector3());
+          ch.scale.setScalar(1.0 / Math.max(csz.y, 1e-3));
+          const nb2 = new THREE.Box3().setFromObject(ch), c2 = nb2.getCenter(new THREE.Vector3());
+          ch.position.set(-c2.x, -nb2.min.y, -c2.z);
+          const cg = new THREE.Group(); cg.add(ch); cg.position.set(0, 0, dsz.z / 2 + 0.3); cg.rotation.y = Math.PI; d.add(cg);
+        }).catch(() => {});
+        return { d, depth: dsz.z, width: dsz.x };
+      }).catch(() => { workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx); return null; }) : Promise.resolve(null);
+      if (!own) workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      // the height of the desk's top at a point in front of the bot's seat, found by casting down onto it
+      const deskTopAt = (r, lx, lz) => {
+        r.d.updateMatrixWorld(true);
+        const from = new THREE.Vector3(lx, 3, lz).applyMatrix4(r.d.matrixWorld);
+        const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(r.d, true)[0];
+        return hit ? hit.point : null;
+      };
       // a figurine on each bot's desk, and a few bigger pieces (all Meshy community, CC0; see CREDITS.md)
       const deskProp = (name, h, lx = -0.52, lz = -0.1, ry = 0.55) => propModel(name).then((src) => {
         const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
@@ -2840,16 +2851,16 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (b.key === 'warden') {
         // on the Warden's desk: a colour-coded anatomy skull, every bone its own colour, the way WRAITH
         // takes an app apart into requirements (CC0, by szgdgergo on Meshy; see CREDITS.md)
-        loader.loadAsync('./assets/props/anatomy-skull.glb').then((gl) => {
+        Promise.all([loader.loadAsync('./assets/props/anatomy-skull.glb'), deskReady]).then(([gl, r]) => {
           const sk = gl.scene, box = new THREE.Box3().setFromObject(sk), size = box.getSize(new THREE.Vector3());
           sk.scale.setScalar(0.24 / Math.max(size.y, 1e-3));
           const b2 = new THREE.Box3().setFromObject(sk), c = b2.getCenter(new THREE.Vector3());
           sk.position.set(-c.x, -b2.min.y, -c.z);
           sk.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-          const holder = new THREE.Group(), deskTop = new THREE.Group();
-          deskTop.position.set(b.x[1] - 0.42, 0, crewCZ - 0.7); deskTop.rotation.y = -Math.PI / 2;
-          holder.position.set(-0.52, 0.775, -0.1); holder.rotation.y = 0.55;
-          holder.add(sk); deskTop.add(holder); W.add(deskTop);
+          const top = r && (deskTopAt(r, -r.width * 0.3, r.depth * 0.2) || deskTopAt(r, 0, r.depth * 0.25));
+          const holder = new THREE.Group(); holder.add(sk);
+          if (top) holder.position.copy(top); else holder.position.set(b.x[1] - 0.42, 0.775, crewCZ - 0.2);
+          holder.rotation.y = -Math.PI / 2 + 0.55; W.add(holder);
         }).catch(() => {});
       }
       const tx = b.x[1] - 0.6, tz = crewCZ + 0.9;
