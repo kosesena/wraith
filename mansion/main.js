@@ -894,7 +894,7 @@ async function buildYard() {
       const midZ = (houseBox.min.z + houseBox.max.z) / 2;
       // and a wraith breaking out through the window at the very top of the tower (T-1 in assets/rooms.json),
       // its broken bricks round the frame and its claws reaching down at whoever comes up the path
-      yardModel('wall-wraith', 1.9, 0, 3.641 + 1.15, 0, { y: 9.758 - 0.95, glow: 0.2 });
+      yardModel('wall-wraith', 1.9, 0, 3.641 + 1.15, 0, { y: 9.758 - 0.95, glow: 0, tint: [0.07, 0.075, 0.085] });   // very dark: the haunted window's light sits right in front of it
       const east = hitAt(30, 1.5, midZ - 1.5, new THREE.Vector3(-1, 0, 0));
       // the frost wraith dives head first into the east wall: head and shoulders already through, the rest
       // of it and its trailing rags still outside
