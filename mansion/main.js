@@ -844,7 +844,6 @@ async function buildYard() {
     yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, glow: 0.06, tint: [0.4, 0.44, 0.46], tick: (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; } });
     yardModel('reaper', 4.6, 8.5, 17.0, -0.4, { block: 0.9 });
     yardModel('harbinger-desolation', 4.2, -6.5, 18.0, 0.3, { block: 0.9 });
-    yardModel('swamp-witch', 2.2, 17.5, 7.5, -1.3, { block: 0.8 });
     // PumpKing rocks on his throne
     yardModel('pumpking', 2.2, -12.0, 11.0, 0.9, { block: 0.9, tick: (o, t) => { o.rotation.x = Math.sin(t * 1.1) * 0.06; } });
     // a weathered picnic table with a skeleton passed out across it
@@ -913,6 +912,25 @@ async function buildYard() {
       w.scale.setScalar(s); w.position.set(cx0 - 0.15, 0, cz0 - potR - 0.4 * s); w.rotation.y = 0.15;
       w.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (m.material.emissive && m.material.emissiveIntensity > 0) m.material.emissiveIntensity = 3; } });
       scene.add(w); obstacles.push({ x: w.position.x, z: w.position.z, r: 0.5 });
+      // her head is the swamp witch from the Meshy community (CC0): the Blender head and hat are hidden
+      // and the sculpted head, hat and all, sits on her shoulders and sways with her
+      w.updateMatrixWorld(true);
+      const hb = new THREE.Box3();
+      w.traverse((m) => {
+        if (!m.isMesh || /Hand|Ladle|Sleeve|Robe/.test(m.name)) return;
+        const b = new THREE.Box3().setFromObject(m);
+        if (b.getCenter(new THREE.Vector3()).y > 1.1) m.visible = false;   // head, chin, hair, eyes, hat
+        if (b.min.y > 1.28) hb.union(b);                                    // where the new head goes
+      });
+      if (!hb.isEmpty()) loader.loadAsync('./assets/props/swamp-witch.glb').then((hg) => {
+        const h = hg.scene, b0 = new THREE.Box3().setFromObject(h), sz = b0.getSize(new THREE.Vector3());
+        h.scale.setScalar((hb.max.y - hb.min.y) * 1.08 / sz.y);
+        const b1 = new THREE.Box3().setFromObject(h), c1 = b1.getCenter(new THREE.Vector3()), c = hb.getCenter(new THREE.Vector3());
+        h.position.set(c.x - c1.x, hb.min.y - 0.06 - b1.min.y, c.z - c1.z - 0.05);
+        h.rotation.y = 0.15;
+        h.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material.color?.setScalar(0.8); } });
+        scene.add(h); w.attach(h);
+      }).catch(() => {});
       const arm = w.getObjectByName('StirArm');
       // lean the stirring arm forward until the ladle's tip is down inside the pot, not beside it
       const ladle = w.getObjectByName('Ladle'), centre = pot.getCenter(new THREE.Vector3()), tip = new THREE.Vector3(), p = new THREE.Vector3();
