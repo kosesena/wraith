@@ -1,0 +1,74 @@
+{
+  "options": [
+    {
+      "id": "A",
+      "title": "Shop Window",
+      "pitch": "A warm, classic Halloween window: deep purple sky, a huge pale moon and a bright orange lantern, with gentle effects.",
+      "palette": ["#2a1148", "#ff8c1a", "#f5ecd0"],
+      "settings": {
+        "moonRadius": 90,
+        "starCount": 40,
+        "lanternGlowRadius": 80,
+        "lanternGlowPulsePerSecond": 1.0,
+        "batWingFlapsPerSecond": 4,
+        "catchSparkleCount": 6,
+        "catchSparkleSeconds": 0.4,
+        "hitFlashSeconds": 0.3,
+        "levelBannerSeconds": 1.5,
+        "hudFontSize": 20,
+        "streakPopupMinStreak": 5
+      },
+      "tradeoff": "Calm and easy to read, but with the fewest effects it feels the least exciting."
+    },
+    {
+      "id": "B",
+      "title": "Candy Frenzy",
+      "pitch": "A louder, sweeter night: big glowing candies, a pink-and-orange palette and lots of sparkle when you catch a streak.",
+      "palette": ["#3b1366", "#ff6a00", "#ff5fa2"],
+      "settings": {
+        "moonRadius": 110,
+        "starCount": 25,
+        "lanternGlowRadius": 100,
+        "lanternGlowPulsePerSecond": 1.5,
+        "batWingFlapsPerSecond": 6,
+        "catchSparkleCount": 14,
+        "catchSparkleSeconds": 0.6,
+        "hitFlashSeconds": 0.25,
+        "levelBannerSeconds": 2.0,
+        "hudFontSize": 22,
+        "streakPopupMinStreak": 3
+      },
+      "tradeoff": "Feels more rewarding and shareable, but the extra sparkle can distract on small phones."
+    },
+    {
+      "id": "C",
+      "title": "Spooky Midnight",
+      "pitch": "A darker, moodier garden where the moon and lantern glow stand out and the bats look properly creepy.",
+      "palette": ["#150826", "#ff7a00", "#c9b8ff"],
+      "settings": {
+        "moonRadius": 120,
+        "starCount": 70,
+        "lanternGlowRadius": 120,
+        "lanternGlowPulsePerSecond": 0.7,
+        "batWingFlapsPerSecond": 8,
+        "catchSparkleCount": 4,
+        "catchSparkleSeconds": 0.3,
+        "hitFlashSeconds": 0.4,
+        "levelBannerSeconds": 1.2,
+        "hudFontSize": 18,
+        "streakPopupMinStreak": 10
+      },
+      "tradeoff": "Most atmospheric and closest to a spooky night, but less bright and cheerful than the shop's warm window."
+    }
+  ],
+  "questions": [
+    "The spec fixes speeds (fall speed 120 + 30 per level, ghost 240), spawn rates (1.0 s down to 0.4 s, 70% sweets, 25% bats, 5% pumpkins) and points (10 per sweet, up to 50 on a long streak), so all three options share them. Is that pace and difficulty what you want?",
+    "Is the logical game size of 360 by 640 (a tall phone-shaped screen) fine on desktop, shown centred with purple on both sides?",
+    "Should the game show your shop name or logo anywhere, for example on the game-over screen? If so, please send the text or file.",
+    "Should the game-over screen include a share button or a line such as 'I scored N at Moonlit Sweets'? The request mentions sharing, but the spec has no share feature, so it would be an addition.",
+    "Is the best score meant to be per device (kept in the player's own browser)? A shared leaderboard across all players is not part of the spec.",
+    "Is there a sound or music wish? The spec has none, so the game would be silent.",
+    "Should the candies look like wrapped sweets in generic pink and orange, or like specific products from your shop?",
+    "Is English the right language for on-screen text such as 'Paused' and 'Game over'?"
+  ]
+}

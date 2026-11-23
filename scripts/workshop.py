@@ -90,7 +90,7 @@ def main():
     steps = ["order", "spec", "options", "build", "scan", "deliver"]
     spec_dir = app / ".kiro" / "specs" / name
     chosen_note = ""
-    todo = steps[steps.index(a.start):]
+    todo = [] if a.start == "change" else steps[steps.index(a.start):]   # --from change: straight to the change loop
 
     if "order" in todo:
         crew(f"New order: {first_line[:80]}", working=["butler"], meeting=True, phase="order", order=order, lines={

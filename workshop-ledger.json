@@ -1,0 +1,12 @@
+[
+  {
+    "app": "lantern-night",
+    "version": 1,
+    "at": "2026-11-23 15:09",
+    "lessonsAtStart": 0,
+    "requirements": 62,
+    "haunted": 13,
+    "survivors": 49,
+    "huntRounds": 3
+  }
+]
