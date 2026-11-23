@@ -145,21 +145,24 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
   const stemMat = new THREE.MeshStandardMaterial({ color: 0x4a5a22, roughness: 0.9 });
   const archZ = doorZ + 4.75, base = porchAt(archZ), W = 2.15, H = 3.25;
   const placed = [];
-  // the pumpkins are laid like bricks in a mould: three even rows round the arch, two deep, all the same
-  // size, every row staggered by half a pumpkin, each one resting on its neighbours, faces to the front
+  // a loose heap of jack-o'-lanterns heaped round the arch: mixed sizes, each turned its own way,
+  // packed close enough that every one rests on the ones around it
   const curve = new THREE.CatmullRomCurve3(Array.from({ length: 33 }, (_, i) => {
     const a = Math.PI * (i / 32);
     return new THREE.Vector3(Math.cos(a) * W, Math.max(0, Math.sin(a) * H), 0);
   }));
-  const L = curve.getLength(), S = 0.3, step = S * 0.92;
-  [-0.27, 0, 0.27].forEach((off, row) => [0.13, -0.13].forEach((dz, layer) => {
-    for (let d = ((row + layer) % 2) * step / 2 + S / 2; d < L - S / 2; d += step) {
+  const L = curve.getLength();
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const ring = (off, dz, size, gap) => {
+    for (let d = rnd() * gap; d < L; d += gap * (0.8 + rnd() * 0.3)) {
       const t = d / L, P = curve.getPointAt(t), T = curve.getTangentAt(t), N = new THREE.Vector3(-T.y, T.x, 0);
-      const y = P.y + N.y * off;
-      if (y < S * 0.4) continue;
-      placed.push({ x: P.x + N.x * off, y: base + y, z: archZ + dz, s: S, r: 0 });
+      const o = off + (rnd() - 0.5) * 0.1, y = P.y + N.y * o + (rnd() - 0.5) * 0.06;
+      if (y < 0.15) continue;
+      placed.push({ x: P.x + N.x * o + (rnd() - 0.5) * 0.06, y: base + y, z: archZ + dz + (rnd() - 0.5) * 0.1,
+        s: size * (0.8 + rnd() * 0.4), r: (rnd() - 0.5) * 0.8, tilt: (rnd() - 0.5) * 0.35 });
     }
-  }));
+  };
+  ring(0, 0.02, 0.36, 0.27); ring(0.3, -0.1, 0.3, 0.23); ring(-0.28, 0.12, 0.28, 0.22); ring(0.05, -0.28, 0.32, 0.3);
   // a pile at each foot
   [[-W - 0.2, 0.55], [W + 0.2, 0.55]].forEach(([x], k) => { for (let i = 0; i < 4; i++) placed.push({ x: x + (i % 2 ? 0.3 : -0.25) * (k ? -1 : 1), y: base + 0.17 + (i > 1 ? 0.3 : 0), z: archZ + 0.25 - i * 0.12, s: 0.42 - i * 0.04, r: i * 0.7 }); });
   const pumpkins = new THREE.InstancedMesh(body, mat, placed.length), stems = new THREE.InstancedMesh(stem, stemMat, placed.length);
