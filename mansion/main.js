@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { decoratePorch, windowSilhouette, modelShadow } from './porch-decor.js';
+import { decoratePorch } from './porch-decor.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -327,17 +327,6 @@ const ghostTex = (() => {
   return t;
 })();
 
-const windowCuts = [];
-let shadowFigures = [];
-const shadowCache = new Map();
-function paintCuts() {
-  if (!shadowFigures.length) return;
-  windowCuts.forEach((cut, i) => {
-    const k = i % shadowFigures.length;
-    if (!shadowCache.has(k)) { const [m, turn] = shadowFigures[k]; shadowCache.set(k, modelShadow(renderer, m, { turn })); }
-    cut.material.map = shadowCache.get(k); cut.material.needsUpdate = true;
-  });
-}   // the shadows behind the guarded panes; replaced by model shadows once the models load
 const rooms = [];        // { req, slot, center, glass, light, ghost }
 const pickables = [];
 
@@ -359,14 +348,6 @@ function buildRooms(slots, requirements) {
       light = new THREE.PointLight(style.light, style.lightI, 7, 1.6);
       light.position.copy(center).add(new THREE.Vector3(0, 0, 1.1));
       scene.add(light);
-    }
-    // guarded panes get a Halloween cut-out (a cat, a witch, a spider, bats); haunted panes already
-    // hold their ghost and untested panes are dark
-    if (req.verdict === 'guarded') {
-      const cut = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.92, s.h * 0.92), new THREE.MeshBasicMaterial({ map: windowSilhouette(i), transparent: true, depthWrite: false }));
-      cut.position.copy(center); cut.position.z += 0.012;
-      scene.add(cut);
-      windowCuts.push(cut);
     }
     let ghost = null;
     if (req.verdict === 'haunted') {
@@ -802,11 +783,6 @@ async function buildYard() {
       scene.add(l);
       yardLamps.push({ l, phase: x * 3.1, base: 3.5, fast: true });
     });
-  // shadows behind the guarded windows, rendered from the real figures in this garden
-  Promise.all(['witch', 'bat-skeleton'].map((n) => loader.loadAsync(`./assets/props/${n}.glb`).then((g) => g.scene).catch(() => null))).then(([witchM, skelM]) => {
-    shadowFigures = [[reaper, 0], [witchM, Math.PI / 2], [villain, 0.25], [skelM, 0], [scarecrow, 0], [witchM, -0.4], [reaper, -0.6]].filter(([m]) => m);
-    paintCuts();
-  });
   // floating witch hats, a jack-o'-lantern arch over the steps, lanterns and neon skeletons along
   // the path, and a skeleton hand on the front door (porch-decor.js)
   decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, yardZFront: YARD.zFront, yardTicks, yardLamps, obstacles });
@@ -916,8 +892,9 @@ async function buildYard() {
           tick: (o, t) => { const k = Math.max(0, Math.sin(t * 0.7)); o.position.z = fz + 0.35 + k * k * 0.8; o.rotation.x = 0.38 + k * 0.15; } });
       }
       const midZ = (houseBox.min.z + houseBox.max.z) / 2;
-      const west = hitAt(-30, 4.5, midZ, new THREE.Vector3(1, 0, 0));
-      if (west) yardModel('wall-wraith', 2.0, west.point.x - 0.2, midZ + 1.2, -Math.PI / 2, { y: 3.6, glow: 0.15 });
+      // and a wraith breaking out through the window at the very top of the tower (T-1 in assets/rooms.json),
+      // its broken bricks round the frame and its claws reaching down at whoever comes up the path
+      yardModel('wall-wraith', 1.9, 0, 3.641 + 1.15, 0, { y: 9.758 - 0.95, glow: 0.2 });
       const east = hitAt(30, 1.5, midZ - 1.5, new THREE.Vector3(-1, 0, 0));
       // the frost wraith dives head first into the east wall: head and shoulders already through, the rest
       // of it and its trailing rags still outside
@@ -1119,14 +1096,12 @@ function rebuildRooms(next) {
   for (const r of rooms) {
     [r.glass, r.light, r.ghost].forEach((o) => { if (o) { scene.remove(o); o.geometry?.dispose?.(); o.material?.dispose?.(); } });
   }
-  windowCuts.forEach((c) => { scene.remove(c); c.geometry.dispose(); c.material.dispose(); });
-  rooms.length = 0; pickables.length = 0; windowCuts.length = 0;
+  rooms.length = 0; pickables.length = 0;
   data.requirements = next.requirements; data.spec = next.spec;
   $('specName').textContent = next.spec || 'unnamed';
   $('sample').style.display = 'none';
   renderTally(next.requirements); renderList(next.requirements);
   buildRooms(slots.rooms, next.requirements);
-  paintCuts();
 }
 
 // talk to a Crew bot where it stands: the message goes to the workshop as feedback or a change
