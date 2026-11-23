@@ -145,20 +145,42 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
   const stemMat = new THREE.MeshStandardMaterial({ color: 0x4a5a22, roughness: 0.9 });
   const archZ = doorZ + 4.75, base = porchAt(archZ), W = 2.15, H = 3.25;
   const placed = [];
-  const arc = (r0, n, scale, dz) => {
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI * (i / (n - 1));                     // 0 right foot .. pi left foot
-      const jx = Math.sin(i * 12.9898) * 0.08, jy = Math.cos(i * 4.1414) * 0.07;
-      const x = Math.cos(a) * (W + r0) + jx, y = Math.max(0.18, Math.sin(a) * (H + r0)) + jy;
-      placed.push({ x, y: base + y, z: archZ + dz + Math.sin(i * 7.7) * 0.06, s: scale * (0.82 + 0.3 * Math.abs(Math.sin(i * 3.3))), r: Math.sin(i * 5.1) * 0.35 });
-    }
-  };
-  arc(0.0, 26, 0.34, 0); arc(0.38, 30, 0.27, -0.12); arc(-0.32, 20, 0.24, 0.1);
+  // the arch is a real frame (two posts and a bent iron hoop, wound with a vine) and the pumpkins are
+  // packed on it as a thick garland, so none of them hangs in the air
+  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 33 }, (_, i) => {
+    const a = Math.PI * (i / 32);
+    return new THREE.Vector3(Math.cos(a) * W, Math.max(0, Math.sin(a) * H), 0);
+  }));
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1c130d, roughness: 0.8, metalness: 0.3 });
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x23361a, roughness: 0.9 });
+  const frame = new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.075, 8), frameMat);
+  const vinePts = Array.from({ length: 241 }, (_, i) => { const t = i / 240, P = curve.getPointAt(t), T = curve.getTangentAt(t), N = new THREE.Vector3(-T.y, T.x, 0), w = t * Math.PI * 34;
+    return P.add(N.multiplyScalar(Math.cos(w) * 0.11)).add(new THREE.Vector3(0, 0, Math.sin(w) * 0.11)); });
+  const vine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vinePts), 480, 0.022, 5), vineMat);
+  [frame, vine].forEach((m) => { m.position.set(0, base, archZ); m.castShadow = true; scene.add(m); });
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const L = curve.getLength();
+  for (let d = 0.05; d < L - 0.05; d += 0.085) {
+    const t = d / L, P = curve.getPointAt(t), T = curve.getTangentAt(t), N = new THREE.Vector3(-T.y, T.x, 0);
+    const off = (rnd() - 0.5) * 0.5, dz = (rnd() - 0.5) * 0.36, s = 0.2 + rnd() * 0.17;
+    const y = P.y + N.y * off;
+    if (y < 0.12) continue;
+    placed.push({ x: P.x + N.x * off, y: base + y, z: archZ + dz, s, r: (rnd() - 0.5) * 1.6, tilt: (rnd() - 0.5) * 0.5 });
+  }
+  // leaves tucked between the pumpkins
+  const leafN = 140, leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4).scale(1.3, 0.25, 1), vineMat, leafN);
+  for (let i = 0; i < leafN; i++) {
+    const t = rnd(), P = curve.getPointAt(t), T = curve.getTangentAt(t), N = new THREE.Vector3(-T.y, T.x, 0), off = (rnd() - 0.5) * 0.6;
+    q.setFromEuler(e.set(rnd() * 3, rnd() * 3, rnd() * 3));
+    m4.compose(v.set(P.x + N.x * off, base + Math.max(0.1, P.y + N.y * off), archZ + (rnd() - 0.5) * 0.45), q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.6));
+    leaves.setMatrixAt(i, m4);
+  }
+  scene.add(leaves);
   // a pile at each foot
   [[-W - 0.2, 0.55], [W + 0.2, 0.55]].forEach(([x], k) => { for (let i = 0; i < 4; i++) placed.push({ x: x + (i % 2 ? 0.3 : -0.25) * (k ? -1 : 1), y: base + 0.17 + (i > 1 ? 0.3 : 0), z: archZ + 0.25 - i * 0.12, s: 0.42 - i * 0.04, r: i * 0.7 }); });
   const pumpkins = new THREE.InstancedMesh(body, mat, placed.length), stems = new THREE.InstancedMesh(stem, stemMat, placed.length);
   placed.forEach((p, i) => {
-    q.setFromEuler(e.set(0, -Math.PI / 2 + p.r, 0));
+    q.setFromEuler(e.set(p.tilt || 0, -Math.PI / 2 + p.r, (p.tilt || 0) * 0.6));
     m4.compose(v.set(p.x, p.y, p.z), q, new THREE.Vector3(p.s, p.s, p.s));
     pumpkins.setMatrixAt(i, m4); stems.setMatrixAt(i, m4);
   });
