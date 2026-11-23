@@ -1130,7 +1130,7 @@ function chairFor(group, b) {
   Promise.all([propModel('chair.glb'), propModel('cream-armchair.glb')]).then(([old, cream]) => {
     const ob = new THREE.Box3().setFromObject(old), os = ob.getSize(new THREE.Vector3());
     const m = cream.clone(true), cb = new THREE.Box3().setFromObject(m), cs = cb.getSize(new THREE.Vector3());
-    m.scale.setScalar(Math.min(os.x / cs.x, os.y / cs.y) * 1.02);
+    m.scale.setScalar(Math.min(os.x / cs.x, os.y / cs.y) * 1.3);   // a deep armchair, sized to the new desks
     const nb = new THREE.Box3().setFromObject(m), nc = nb.getCenter(new THREE.Vector3()), oc = ob.getCenter(new THREE.Vector3());
     m.position.set(oc.x - nc.x, ob.min.y - nb.min.y, oc.z - nc.z);
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -1757,6 +1757,7 @@ function createSpeech(camera) {
 
 // what each Crew bot is doing: 'sleep' | 'work' | 'idle'; empty means use the sample rhythm
 const botStates = {};
+const deskFrontX = {};   // x where a bot stands to work, in front of its own desk once that desk has loaded
 const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0), Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // where each bot's painted eyes sit, in the bot's own space (found by rendering each model
@@ -2613,7 +2614,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       const deskX = r.x[1] - 1.2, deskZ = crewCZ - 0.7;
       const P = (x, y, z, rx, ry) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
       // asleep in the armchair: sunk into the seat cushion, leaning back, head dropped to one side
-      const seat = new THREE.Vector3(0, 0, 0.2).applyAxisAngle(Y_AXIS, chair.rotY).add(new THREE.Vector3(chair.x, 0.4, chair.z));
+      const seat = new THREE.Vector3(0, 0, 0.12).applyAxisAngle(Y_AXIS, chair.rotY).add(new THREE.Vector3(chair.x, 0.5, chair.z));
       b.poses = {
         sleep: { p: seat, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, chair.rotY, 0.16, 'YXZ')) },
         work: P(deskX, 0.3, deskZ, 0, Math.PI / 2),
@@ -2664,6 +2665,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       } else {
         const want = botStates[b.key] || sampleState(t);
         if (want !== state) {
+          if (deskFrontX[b.key] !== undefined) b.poses.work.p.x = deskFrontX[b.key];
           state = want; from = { p: pose.p.clone(), q: pose.q.clone() }; to = b.poses[state] || b.poses.idle; moveT0 = t;
         }
         liveState[b.key] = state;
@@ -2804,6 +2806,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
           ch.position.set(-c2.x, -nb2.min.y, -c2.z);
           const cg = new THREE.Group(); cg.add(ch); cg.position.set(0, 0, dsz.z / 2 + 0.3); cg.rotation.y = Math.PI; d.add(cg);
         }).catch(() => {});
+        deskFrontX[b.key] = d.position.x - dsz.z / 2 - 0.45;
         return { d, depth: dsz.z, width: dsz.x };
       }).catch(() => { workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx); return null; }) : Promise.resolve(null);
       if (!own) workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
