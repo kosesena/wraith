@@ -1,0 +1,26 @@
+# Implementation Plan: shop
+
+- [x] 1. Cart
+  - [x] 1.1 Price adds up
+    - _Requirements: 1.1_
+  - [x] 1.2 Item limit
+    - _Requirements: 1.2_
+  - [x] 1.3 Total with two decimals
+    - _Requirements: 1.3_
+- [x] 2. Notes
+  - [x] 2.1 Write the readme
+- [x] 3. Checkout
+  - [x] 3.1 Price line
+    - _Requirements: 1.1_
+  - [x] 3.2 Limit line
+    - _Requirements: 1.1, 1.2_
+  - [ ] 3.10 Decimals line
+    - _Requirements: 1.3_
+- [x] 30. Elsewhere
+  - [x] 30.1 Unknown id
+    - _Requirements: 9.9_
+- [x] 4. Duplicates
+  - [x] 4.1 First
+    - _Requirements: 1.1_
+  - [x] 4.2 Second
+    - _Requirements: 1.1_

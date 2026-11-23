@@ -3,7 +3,10 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import type { Readable } from 'node:stream';
 import { WraithError } from './errors.js';
+import { runHook } from './hook.js';
+import { defaultContext, serve } from './mcp.js';
 import { judgeGate, loadVerdicts, parseReqList, scan } from './pipeline.js';
 import { renderProof } from './proof.js';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -15,17 +18,21 @@ const USAGE = `wraith — do the tests that claim to validate a Kiro requirement
   wraith scan [--spec <name>] [--report <mutation.json>] [--root <dir>] [--kiro <dir>] [--tests <dir>]
   wraith gate [--req 1.2,1.3] [--report <mutation.json>] [--spec <name>] [--root <dir>] [--kiro <dir>] [--tests <dir>]
   wraith proof [--out <file.html>] [--root <dir>]
+  wraith hook [--report <mutation.json>]   (hook input as JSON on STDIN)
+  wraith mcp                               (MCP server on stdio)
 `;
 
 export interface IO {
   out: { write(s: string): unknown; isTTY?: boolean };
   err: { write(s: string): unknown };
   env: Record<string, string | undefined>;
+  /** STDIN; defaults to process.stdin */
+  in?: Readable;
 }
 
 export async function main(argv: string[], io: IO = { out: process.stdout, err: process.stderr, env: process.env }): Promise<number> {
   const [cmd, ...rest] = argv;
-  if (cmd !== 'scan' && cmd !== 'gate' && cmd !== 'proof') {
+  if (cmd !== 'scan' && cmd !== 'gate' && cmd !== 'proof' && cmd !== 'hook' && cmd !== 'mcp') {
     io.out.write(USAGE);
     return cmd === undefined || cmd === '--help' || cmd === '-h' ? 0 : 2;
   }
@@ -35,6 +42,18 @@ export async function main(argv: string[], io: IO = { out: process.stdout, err: 
       options: { spec: { type: 'string' }, report: { type: 'string' }, root: { type: 'string' }, req: { type: 'string' }, kiro: { type: 'string' }, tests: { type: 'string' }, out: { type: 'string' } },
       strict: true,
     });
+    if (cmd === 'mcp') {
+      await serve(io.in ?? process.stdin, process.stdout, defaultContext());
+      return 0;
+    }
+    if (cmd === 'hook') {
+      let stdin = '';
+      for await (const chunk of io.in ?? process.stdin) stdin += chunk.toString();
+      const res = await runHook(stdin, undefined, { report: values.report });
+      io.out.write(res.stdout);
+      io.err.write(res.stderr);
+      return res.exit;
+    }
     const root = values.root ?? process.cwd();
     const colour = useColour(io.out, io.env);
 

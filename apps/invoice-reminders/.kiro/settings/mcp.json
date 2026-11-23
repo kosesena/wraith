@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "wraith": {
+      "command": "npx",
+      "args": ["wraith", "mcp"],
+      "autoApprove": ["wraith_gate", "wraith_survivors"]
+    }
+  }
+}

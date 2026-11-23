@@ -97,3 +97,57 @@ Every test is named with `[R x.y]` or `[infra]`. A task is done only when `npx w
     - _Requirements: 10.2, 10.3_
   - [ ] 12.3 Run `npx wraith gate` on the wraith-core spec; it must exit 0. Report the verdict table
     - _Requirements: 10.3_
+
+- [x] 13. `wraith hook`
+  - [x] 13.1 Add hand-written fixtures under `test/fixtures/hook/`: a `tasks.md` with sub-tasks, a task without requirements, `3`, `30.1` and `3.10` entries; a hook input for each case; a Stryker report with one guarded and one haunted requirement
+    - _Requirements: 12.6, 12.7, 12.9_
+  - [x] 13.2 Write failing tests for `parseHookInput`: empty STDIN, invalid JSON, non-object, each missing string field, absent `task_success`
+    - _Requirements: 12.1, 12.2_
+  - [x] 13.3 Implement `parseHookInput`
+    - _Requirements: 12.1, 12.2_
+  - [x] 13.4 Write failing tests for `parseTasks` and `taskRequirements`: sub-task, whole-number task, `3` versus `30.1` and `3.10`, duplicates, no requirement line, unknown task
+    - _Requirements: 12.6, 12.7, 12.8, 12.9_
+  - [x] 13.5 Implement `parseTasks` and `taskRequirements`
+    - _Requirements: 12.6, 12.7, 12.8, 12.9_
+  - [x] 13.6 Property test: task requirement resolution (Property 15)
+    - _Requirements: 12.6, 12.7, 12.9_
+  - [x] 13.7 Write failing tests for `checkTask` skip paths: other event name, `task_success: false`, no requirements; each prints one line, exits 0 and does not call the scan (spy on the scan dependency)
+    - _Requirements: 12.3, 12.4, 12.9_
+  - [x] 13.8 Write failing tests for `checkTask` errors: missing `tasks.md`, missing `requirements.md`, unknown task, failed scan; each exits 2 with a one-line stderr
+    - _Requirements: 12.5, 12.8, 12.14_
+  - [x] 13.9 Write failing tests for `checkTask` verdicts on the hook fixtures: all guarded exits 0 with the table; haunted and untested exit 1 with task name, IDs, and survivor file, line, original and mutated code; unknown ID fails
+    - _Requirements: 12.10, 12.11, 12.12_
+  - [x] 13.10 Implement `checkTask` in `src/hook.ts`, reusing the scan entry, gate, `renderTable` and `renderSurvivors`
+    - _Requirements: 12.3, 12.4, 12.5, 12.8, 12.9, 12.10, 12.11, 12.12, 12.14, 12.16_
+  - [x] 13.11 Property tests: hook exit code (Property 16), failure report completeness (Property 17), hook equals scan then gate (Property 18)
+    - _Requirements: 12.2, 12.3, 12.4, 12.8, 12.9, 12.10, 12.11, 12.12, 12.13, 12.15_
+  - [x] 13.12 Write failing CLI tests (built binary, temp project, hook input piped to STDIN): `--report` runs without Stryker, a stub `stryker` runs without `--report`, `.wraith/verdicts.json` is written, exit codes 0, 1 and 2
+    - _Requirements: 12.10, 12.13, 12.15_
+  - [x] 13.13 Add the `hook` command to `cli.ts`: read STDIN, call `checkTask`, print, set the exit code
+    - _Requirements: 12.1, 12.13, 12.15, 12.16_
+  - [x] 13.14 Export `parseHookInput`, `parseTasks`, `taskRequirements` and `checkTask` from `src/index.ts`
+    - _Requirements: 12.16_
+
+- [x] 14. `wraith mcp`
+  - [x] 14.1 Write failing tests for `handleMessage` protocol: `initialize` (name `wraith`, package version, `tools` capability, protocol version), notification gets no response, unknown method gives `-32601`, invalid JSON gives `-32700` with `id: null`, unlisted tool gives `-32602`
+    - _Requirements: 13.2, 13.3, 13.4, 13.5, 13.12_
+  - [x] 14.2 Write failing tests for `tools/list`: the three names, and for each an `inputSchema` of type `object` with the required and optional properties of 13.7
+    - _Requirements: 13.6, 13.7_
+  - [x] 14.3 Implement `handleMessage` and the tool definitions in `src/mcp.ts` (no new dependency)
+    - _Requirements: 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.12, 13.15_
+  - [x] 14.4 Write failing tests for the tools on the demo fixture, with expected text written by hand: `wraith_scan` tally and one line per requirement and `verdicts.json` written; `wraith_gate` pass, blocked, unknown ID, `structuredContent`; `wraith_survivors` for a haunted, a guarded and an unknown requirement
+    - _Requirements: 13.8, 13.9, 13.10_
+  - [x] 14.5 Write failing tests for tool errors: root that is not a directory, no `verdicts.json`, sample data, unknown `req`, failed scan, missing and wrongly typed arguments; each returns `isError: true` with a plain message
+    - _Requirements: 13.11_
+  - [x] 14.6 Implement `wraith_scan`, `wraith_gate` and `wraith_survivors` over the library, with argument checks and error wrapping, and no printing
+    - _Requirements: 13.8, 13.9, 13.10, 13.11, 13.13, 13.16_
+  - [x] 14.7 Implement `serve` (line reader, ordered responses, exit at end of input) and write a test that runs it over in-memory streams for a full session: initialize, notification, list, call, EOF
+    - _Requirements: 13.1, 13.14_
+  - [x] 14.8 Property tests: one response per request (Property 19), tool failures never end the server (Property 20), tools agree with the CLI (Property 21)
+    - _Requirements: 13.1, 13.3, 13.4, 13.5, 13.9, 13.10, 13.11, 13.13_
+  - [x] 14.9 Write a CLI test with the built binary: spawn `wraith mcp`, send a scan call that runs a stub `stryker` which prints to stdout, and check that every line on stdout parses as a JSON-RPC message, that the stub's text arrives on stderr, and that closing STDIN exits 0
+    - _Requirements: 13.1, 13.13, 13.14_
+  - [x] 14.10 Add the `mcp` command to `cli.ts`, and a test that `package.json` lists no new runtime dependency
+    - _Requirements: 13.1, 13.15, 13.16_
+  - [x] 14.11 Export `handleMessage` and `serve` from `src/index.ts`
+    - _Requirements: 13.16_

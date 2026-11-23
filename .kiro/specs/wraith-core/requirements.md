@@ -175,3 +175,51 @@ Non-goals: writing a mutation engine, and languages other than TypeScript/JavaSc
 5. THE SYSTEM SHALL escape every text taken from the spec, the tests and the code as HTML.
 6. IF the verdicts file holds sample data, THEN THE SYSTEM SHALL fail with exit code 2 and write no page.
 7. WHEN the same verdicts file is given twice, THE SYSTEM SHALL write byte-identical pages.
+
+### Requirement 12: `wraith hook`, the gate on every finished spec task
+
+**User Story:** As a developer working with a Kiro agent, I want WRAITH to run by itself when the agent finishes a spec task, so that the agent cannot call a task done while the requirements it lists are not guarded.
+
+Definitions for this requirement: the **hook input** is the JSON object Kiro writes to STDIN for a `PostTaskExec` hook, with the fields `session_id`, `hook_event_name`, `cwd`, `spec_name`, `task_name` and `task_success`. A **task line** is a line of `.kiro/specs/<spec_name>/tasks.md` of the form `- [ ] 3.2 Implement ...` or `- [x] 3.2 Implement ...` (any indentation). The **requirement line** of a task is the `_Requirements: 1.2, 4.1_` line that follows its task line before the next task line.
+
+#### Acceptance Criteria
+
+1. WHEN `wraith hook` is run, THE SYSTEM SHALL read the hook input as one JSON object from STDIN.
+2. IF STDIN is empty, is not valid JSON, is not a JSON object, or lacks a string `hook_event_name`, `cwd`, `spec_name` or `task_name`, THEN THE SYSTEM SHALL write a one-line reason to stderr, write nothing to stdout, and exit with code 2.
+3. WHEN `hook_event_name` is not `PostTaskExec`, THE SYSTEM SHALL print one line to stdout that states nothing was checked and names the event, exit with code 0, and SHALL NOT read the spec or run the scan.
+4. WHEN `task_success` is `false`, THE SYSTEM SHALL print one line to stdout that states nothing was checked because the task did not succeed, exit with code 0, and SHALL NOT run the scan.
+5. THE SYSTEM SHALL read the task list from `<cwd>/.kiro/specs/<spec_name>/tasks.md`, and IF that file or the spec's `requirements.md` does not exist, THEN THE SYSTEM SHALL write a one-line reason naming the missing path to stderr and exit with code 2.
+6. WHEN `task_name` equals the number of a task line, THE SYSTEM SHALL take the IDs in that task's requirement line as the task's requirements, read as IDs separated by commas with optional spaces.
+7. WHEN `task_name` is a whole number `N` (no dot), THE SYSTEM SHALL take as the task's requirements the union of the IDs of the task `N` itself and of every sub-task `N.x`, without duplicates, and SHALL NOT include the sub-tasks of any other number (`3` does not cover `30.1`, and `3.1` does not cover `3.10`).
+8. IF no task line carries `task_name` and no sub-task `N.x` exists for it, THEN THE SYSTEM SHALL write a one-line reason naming the task to stderr and exit with code 2.
+9. WHEN the task's requirements are empty, THE SYSTEM SHALL print one line to stdout that states nothing was checked because the task lists no requirements, exit with code 0, and SHALL NOT run the scan.
+10. WHEN the event is `PostTaskExec`, `task_success` is not `false` and the task lists at least one requirement, THE SYSTEM SHALL run the scan for `spec_name` with `cwd` as the project root, exactly as `wraith scan --spec <spec_name>` does (including writing `.wraith/verdicts.json`), and then run the gate for exactly the task's requirement IDs.
+11. WHEN every listed requirement is `guarded`, THE SYSTEM SHALL print the verdict table of the listed requirements to stdout and exit with code 0.
+12. WHEN any listed requirement is `haunted` or `untested`, or is absent from the verdicts, THE SYSTEM SHALL exit with code 1 and write to stderr the task name, each requirement that is not `guarded` with its verdict (`unknown requirement` for an absent one), and for each survivor of a `haunted` requirement its `file`, `line`, `original` code and `mutated` code.
+13. WHEN `--report <path>` is given, THE SYSTEM SHALL judge that existing Stryker report instead of running Stryker; OTHERWISE it SHALL run Stryker as `wraith scan` does.
+14. IF the scan fails (Stryker missing, no report produced, or an input that cannot be parsed), THEN THE SYSTEM SHALL write a one-line reason to stderr and exit with code 2.
+15. THE SYSTEM SHALL use exit code 0 only when nothing needed checking or every listed requirement is `guarded`, exit code 1 only for a failed check, and exit code 2 only for an unreadable input or operational error.
+16. THE SYSTEM SHALL keep the hook logic (reading the input, resolving the task's requirements, composing the verdict text) in the library, and the CLI layer SHALL only read STDIN, call the library, print and set the exit code.
+
+### Requirement 13: `wraith mcp`, WRAITH as tools for any Kiro agent
+
+**User Story:** As a developer using a Kiro agent, I want the agent to call WRAITH as tools, so that it can scan, gate and read survivors without a person running a command.
+
+#### Acceptance Criteria
+
+1. WHEN `wraith mcp` is run, THE SYSTEM SHALL serve the Model Context Protocol on stdio as JSON-RPC 2.0, reading one JSON message per line from STDIN and writing each response as one line of JSON to STDOUT.
+2. WHEN it receives `initialize`, THE SYSTEM SHALL answer with the request's `id`, `serverInfo.name` equal to `wraith`, `serverInfo.version` equal to the package version, a `capabilities` object containing `tools`, and a `protocolVersion`.
+3. WHEN it receives a message without an `id` (a notification, such as `notifications/initialized`), THE SYSTEM SHALL write no response and SHALL NOT fail.
+4. WHEN it receives a request with a method other than `initialize`, `tools/list` and `tools/call`, THE SYSTEM SHALL answer with the request's `id` and a JSON-RPC error with code `-32601`.
+5. IF a line is not valid JSON, THEN THE SYSTEM SHALL answer with a JSON-RPC error with code `-32700` and `id` null, and SHALL keep serving the next line.
+6. WHEN it receives `tools/list`, THE SYSTEM SHALL answer with exactly the tools `wraith_scan`, `wraith_gate` and `wraith_survivors`, each with `name`, `description` and an `inputSchema` that is a JSON Schema of `type` `object` listing its `properties` and `required`.
+7. THE SYSTEM SHALL declare as input `root` (string, required) and `spec` and `report` (strings, optional) for `wraith_scan`; `root` (required) and `req` (optional) for `wraith_gate`; and `root` and `req` (both required) for `wraith_survivors`.
+8. WHEN `wraith_scan` is called, THE SYSTEM SHALL run the scan for `root` (with `spec` and `report` as `wraith scan --spec` and `--report` do, including writing `.wraith/verdicts.json`) and return a text result holding the tally line of Guarded, Haunted and Untested counts and one line per requirement with its ID, verdict and mutants killed out of total.
+9. WHEN `wraith_gate` is called, THE SYSTEM SHALL read `.wraith/verdicts.json` under `root`, check the IDs in `req` (or every requirement when `req` is omitted) as `wraith gate` does, and return whether the gate passes and the ID and verdict of each requirement that blocks it, both as text and as `structuredContent` with `passed` and `blocking`.
+10. WHEN `wraith_survivors` is called, THE SYSTEM SHALL return, from `.wraith/verdicts.json` under `root`, the survivors of requirement `req`, each with `file`, `line`, `original`, `mutated` and `tests`, and an empty list for a requirement that is not `haunted`.
+11. IF a tool fails (a `root` that is not a directory, no `verdicts.json` yet, a `verdicts.json` with sample data, a `req` not in the verdicts file, a failed scan, or a missing or wrongly typed argument), THEN THE SYSTEM SHALL answer the `tools/call` request with a result whose `isError` is `true` and whose content is a plain-text message, and SHALL keep serving.
+12. IF `tools/call` names a tool that is not listed, THEN THE SYSTEM SHALL answer with a JSON-RPC error with code `-32602`.
+13. THE SYSTEM SHALL write nothing to STDOUT except protocol messages, and SHALL send any diagnostic text to STDERR, including while a tool runs the scan or Stryker.
+14. WHEN STDIN reaches its end, THE SYSTEM SHALL finish pending responses and exit with code 0.
+15. THE SYSTEM SHALL implement the protocol without adding a runtime dependency to `package.json`.
+16. THE SYSTEM SHALL keep tool logic (argument checking, calling the library, composing results) in the library, and the CLI layer SHALL only connect STDIN and STDOUT to it and set the exit code.

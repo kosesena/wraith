@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "wraith-gate-on-task",
+      "description": "No spec task is done without evidence: when Kiro finishes a task, WRAITH plants bugs in the code and checks that the tests of every requirement the task lists catch them. A haunted requirement goes back to the agent with its surviving bugs.",
+      "trigger": "PostTaskExec",
+      "action": { "type": "command", "command": "npx wraith hook" },
+      "timeout": 900
+    }
+  ]
+}

@@ -32,6 +32,9 @@ packages/wraith-core/
     output.ts             buildVerdictsFile, writeVerdicts (atomic), serialize
     table.ts              renderTable, renderSurvivors
     stryker.ts            runStryker (child process)
+    tasks.ts              parseTasks, taskRequirements (tasks.md reader)
+    hook.ts               parseHookInput, checkTask (Req 12)
+    mcp.ts                handleMessage, serve, tool definitions (Req 13)
     cli.ts                argument parsing, exit codes
   test/
     fixtures/demo/        requirements.md, tests, report.json, expected-verdicts.json
@@ -142,8 +145,85 @@ Compatible with `mansion/sample/verdicts.sample.json`. Key order: `spec`, `gener
 |---|---|---|
 | `wraith scan [--spec n] [--report p] [--root dir]` | table + file written | 0 ok, 2 error |
 | `wraith gate [--req a,b] [--report p] [--root dir]` | silent pass line | 0 pass, 1 haunted/untested/unknown id, 2 error |
+| `wraith hook [--report p]` (hook input on STDIN) | table, or one line saying nothing was checked | 0 guarded or nothing to check, 1 not guarded, 2 bad input/operational error |
+| `wraith mcp` | JSON-RPC on stdio | 0 at end of STDIN |
 
 Exit code 1 is reserved for a failed gate, and 2 for operational errors, so scripts can tell them apart. `WraithError` carries a message; `cli.ts` is the only place that calls `process.exit`.
+
+## `wraith hook` (Requirement 12)
+
+Kiro runs the hook from a `.kiro/hooks/*.json` file with `"trigger": "PostTaskExec"` and a `command` action. Exit 0 puts stdout into the agent's context; any other code puts stderr there. The exit codes of the table above are chosen for that: 1 hands the agent the survivors, 2 hands it a one-line fault.
+
+```ts
+interface HookInput { hook_event_name: string; cwd: string; spec_name: string; task_name: string; task_success?: boolean; session_id?: string }
+interface TaskEntry { name: string; text: string; requirements: string[] }
+
+parseHookInput(stdin: string): HookInput                       // throws WraithError (exit 2)
+parseTasks(markdown: string): TaskEntry[]                      // document order
+taskRequirements(tasks: TaskEntry[], name: string): string[]   // throws WraithError "unknown task"
+checkTask(input: HookInput, deps: { scan(spec, root, report?): Promise<VerdictsFile> }): Promise<{ exit: 0|1|2; stdout: string; stderr: string }>
+```
+
+Flow of `checkTask`, in this order, each step ending the run when it applies:
+
+1. Invalid input: exit 2 (12.1, 12.2).
+2. Event is not `PostTaskExec`: one line, exit 0 (12.3). `task_success === false`: one line, exit 0 (12.4). Both checks come before any file is read, so a failed task with a broken `tasks.md` still exits 0.
+3. Read `tasks.md` and `requirements.md` under `cwd`; missing file: exit 2 (12.5). Resolve the task: unknown: exit 2 (12.8). No requirements: one line, exit 0 (12.9).
+4. Scan through the same library entry `wraith scan` uses (with `--report` when given, Stryker otherwise; failure: exit 2, 12.13, 12.14), then gate over the resolved IDs (12.10).
+5. All guarded: verdict table of the listed IDs on stdout, exit 0. Otherwise exit 1 with the stderr text of 12.12.
+
+`parseTasks`: a task line matches `^\s*- \[[ xX]\] (\d+(?:\.\d+)*)\.?\s+(.*)$`. The requirement line is the first line after it, before the next task line, matching `^\s*_Requirements:\s*(.+?)_\s*$`; its IDs are split on commas, trimmed, and kept when they match `^\d+\.\d+$`. Task `N` without a dot covers its own IDs plus those of every entry whose name starts with `N.` (a string-prefix test on `N + "."`, so `3` does not cover `30.1` and `3.1` does not cover `3.10`). The result is de-duplicated and sorted numerically.
+
+Stderr on exit 1 is plain text, for example:
+
+```
+wraith: task 3.2 of spec lantern-night is not proven
+1.2 haunted
+  src/a.ts:4  n > 10  ->  n >= 10
+4.1 untested
+```
+
+The scan runs even when `verdicts.json` already exists, because the hook runs after the agent changed code or tests; a stale file would prove nothing. The verdicts text reuses `renderTable` and `renderSurvivors` filtered to the listed IDs.
+
+## `wraith mcp` (Requirement 13)
+
+A newline-delimited JSON-RPC 2.0 server written by hand (about 150 lines), so that `package.json` gains no dependency (13.15).
+
+```ts
+handleMessage(line: string, ctx: McpContext): Promise<string | undefined>   // undefined = no response
+serve(input: Readable, output: Writable, ctx: McpContext): Promise<void>
+interface McpContext { version: string; scan: ...; readVerdicts: ...; log(text: string): void }  // log writes to stderr
+```
+
+`handleMessage` is a function of one line to at most one line, and does all the work. `serve` reads lines, awaits `handleMessage` for each in order, writes the response plus `\n`, and resolves at the end of input. The CLI passes `process.stdin`, `process.stdout` and `process.exit`'s code, and holds nothing else (13.16).
+
+| Input line | Output |
+|---|---|
+| not JSON | error `-32700`, `id: null` (13.5) |
+| no `id` (notification) | none (13.3) |
+| `initialize` | `{protocolVersion, capabilities:{tools:{}}, serverInfo:{name:"wraith", version}}` (13.2). The protocol version echoes the client's when it is one of `2025-06-18`, `2025-03-26`, `2024-11-05`, and is `2025-06-18` otherwise |
+| `tools/list` | the three tool definitions (13.6, 13.7) |
+| `tools/call`, listed tool | result with `content:[{type:"text", text}]`, plus `structuredContent` for `wraith_gate`; `isError:true` on any tool failure (13.8 to 13.11) |
+| `tools/call`, unlisted tool | error `-32602` (13.12) |
+| any other method | error `-32601` (13.4) |
+
+Tool schemas (13.7):
+
+```json
+{ "name": "wraith_scan", "inputSchema": { "type": "object",
+  "properties": { "root": {"type":"string"}, "spec": {"type":"string"}, "report": {"type":"string"} }, "required": ["root"] } }
+{ "name": "wraith_gate", "inputSchema": { "type": "object",
+  "properties": { "root": {"type":"string"}, "req": {"type":"string", "description": "IDs separated by commas"} }, "required": ["root"] } }
+{ "name": "wraith_survivors", "inputSchema": { "type": "object",
+  "properties": { "root": {"type":"string"}, "req": {"type":"string"} }, "required": ["root", "req"] } }
+```
+
+Result formats:
+- `wraith_scan`: first line `Guarded: 2, Haunted: 1, Untested: 0`, then one line per requirement `1.2 haunted 1/2`.
+- `wraith_gate`: text `gate passed` or `gate blocked by 1.2 (haunted), 1.3 (untested)`; `structuredContent` is `{ "passed": boolean, "blocking": [{ "id": string, "verdict": string }] }`. An ID not in the file blocks with verdict `unknown`.
+- `wraith_survivors`: text one line per survivor `file:line original -> mutated [tests]`, and `structuredContent.survivors` with the five fields; `no survivors` when empty.
+
+Stdout discipline (13.13): the tools call library functions that return values and never print. The scan's console table is not used. Stryker's child process gets `stdio: ["ignore", "pipe", "pipe"]` and its output is forwarded to stderr, never inherited. Each tool body is wrapped so that any thrown `WraithError` or unexpected error becomes `isError: true` with the message (13.11); a type check of the arguments against the declared schema happens first, using a small hand check, not a validator dependency.
 
 ## Error handling
 
@@ -155,6 +235,9 @@ Exit code 1 is reserved for a failed gate, and 2 for operational errors, so scri
 | Stryker missing or no report produced | error with command and stderr tail; exit 2 |
 | Unknown cited ID, dynamic test title, citing test absent from report | warning in output and `warnings[]`; run continues |
 | Sample file passed to gate | exit 2 |
+| Hook input unreadable, spec or tasks file missing, unknown task | one line on stderr; exit 2 |
+| MCP tool failure | result with `isError: true`; server keeps running |
+| MCP line that is not JSON | JSON-RPC error `-32700`; server keeps running |
 | Write failure | temp file removed; previous `verdicts.json` untouched |
 
 ## Testing strategy
@@ -209,3 +292,24 @@ Validates: Requirements 6.2, 6.3, 6.6
 
 **Property 14: Failed run keeps the previous file.** If a scan fails at any stage before the write, an existing `verdicts.json` is byte-identical afterwards.
 Validates: Requirements 6.7, 7.7
+
+**Property 15: Task requirement resolution.** For any generated `tasks.md` and any whole-number task `N`, `taskRequirements` returns exactly the de-duplicated, numerically sorted union of the IDs of `N` and of every `N.x`, and no ID of another number; for a sub-task name it returns exactly that line's IDs.
+Validates: Requirements 12.6, 12.7, 12.9
+
+**Property 16: Hook exit code.** For any hook input, `tasks.md` and verdicts, the hook exits 2 exactly for unreadable input, a missing file or an unknown task or a failed scan; otherwise 0 exactly when the event is not `PostTaskExec`, or `task_success` is `false`, or the task lists no requirement, or every listed ID is `guarded`; otherwise 1. The scan is not run on the 0 paths that skip it.
+Validates: Requirements 12.2, 12.3, 12.4, 12.5, 12.8, 12.9, 12.11, 12.12, 12.14, 12.15
+
+**Property 17: Hook failure report completeness.** On exit 1, stderr names the task, every listed ID that is not `guarded`, and for each survivor of a listed `haunted` requirement its file, line, original and mutated code; it names no ID outside the task's list.
+Validates: Requirements 12.12
+
+**Property 18: Hook equals scan then gate.** The verdict the hook acts on equals the one `wraith scan` writes for the same spec and report, and the exit code equals that of `wraith gate --req <task IDs>` on it, except for the 0 and 2 paths of Property 16.
+Validates: Requirements 12.10, 12.13
+
+**Property 19: One response per request.** For any sequence of lines made of valid requests, notifications and invalid JSON, `serve` writes exactly one line for each request and each invalid line and none for a notification; every line is a JSON object with `jsonrpc: "2.0"` and the `id` of its request, and carries either `result` or `error`.
+Validates: Requirements 13.1, 13.3, 13.4, 13.5, 13.13
+
+**Property 20: Tool failures never end the server.** For any arguments, including missing, wrongly typed, a root that does not exist, or a verdicts file missing or holding sample data, `tools/call` for a listed tool answers with a result, and a following `tools/list` is still answered; a failed call has `isError: true` and a non-empty text.
+Validates: Requirements 13.11, 13.14
+
+**Property 21: Tools agree with the CLI.** For any `verdicts.json` and `req` selection, `wraith_gate` reports `passed` exactly when `wraith gate` exits 0 and its `blocking` list holds exactly the IDs the gate prints as failing; `wraith_survivors` returns exactly the survivors stored in the file for that requirement.
+Validates: Requirements 13.9, 13.10, 8.3, 8.4, 8.5

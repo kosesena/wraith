@@ -14,7 +14,9 @@ export async function runStryker(root: string, opts: { command?: string; args?: 
   const reportPath = join(root, opts.reportPath ?? DEFAULT_REPORT);
   const tail: string[] = [];
   const code = await new Promise<number>((resolve, reject) => {
-    const child = spawn(command, args, { cwd: root, stdio: ['ignore', 'inherit', 'pipe'] });
+    const child = spawn(command, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Stryker's stdout goes to our stderr: stdout belongs to the hook's verdict text and to the MCP protocol (13.13)
+    child.stdout.on('data', (d: Buffer) => { process.stderr.write(d); });
     child.stderr.on('data', (d: Buffer) => { tail.push(d.toString()); if (tail.length > 40) tail.shift(); process.stderr.write(d); });
     child.on('error', (err) => reject(new WraithError(`could not start "${command} ${args.join(' ')}": ${err.message}`)));
     child.on('close', (c) => resolve(c ?? 1));
