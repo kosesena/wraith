@@ -1,0 +1,62 @@
+[
+  {
+    "file": "./scans/v1-scan1.json",
+    "version": 1,
+    "scan": 1,
+    "last": false,
+    "guarded": 49,
+    "haunted": 13,
+    "untested": 0,
+    "total": 62,
+    "bugs": 49,
+    "hauntedRooms": 4
+  },
+  {
+    "file": "./scans/v1-scan2.json",
+    "version": 1,
+    "scan": 2,
+    "last": false,
+    "guarded": 49,
+    "haunted": 13,
+    "untested": 0,
+    "total": 62,
+    "bugs": 30,
+    "hauntedRooms": 4
+  },
+  {
+    "file": "./scans/v1-scan3.json",
+    "version": 1,
+    "scan": 3,
+    "last": false,
+    "guarded": 49,
+    "haunted": 13,
+    "untested": 0,
+    "total": 62,
+    "bugs": 30,
+    "hauntedRooms": 4
+  },
+  {
+    "file": "./scans/v1-scan4.json",
+    "version": 1,
+    "scan": 4,
+    "last": true,
+    "guarded": 62,
+    "haunted": 0,
+    "untested": 0,
+    "total": 62,
+    "bugs": 0,
+    "hauntedRooms": 0
+  },
+  {
+    "file": "./scans/v2-scan1.json",
+    "version": 2,
+    "scan": 1,
+    "last": true,
+    "guarded": 67,
+    "haunted": 0,
+    "untested": 0,
+    "total": 67,
+    "bugs": 0,
+    "hauntedRooms": 0
+  }
+]

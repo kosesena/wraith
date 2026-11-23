@@ -83,6 +83,28 @@
   #walkIn { all: unset; margin-top: 14px; cursor: pointer; font-size: 13px; color: #ffd2a6; border: 1px solid rgba(255,162,74,0.4); border-radius: 8px; padding: 7px 12px; display: inline-block; }
   body:has(#detail[style*="block"]) #enterBtn { display: none; }
 
+
+  /* first visit: a welcome card, a plain legend, and the room list only on demand */
+  body:not(.showlist) #rooms { display: none; }
+  #listBtn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); backdrop-filter: blur(8px); font-size: 13px; color: var(--text); }
+  #listBtn:hover { background: rgba(255,255,255,0.08); }
+  #legend { margin-top: 14px; font-size: 13px; line-height: 1.7; color: var(--text); max-width: 300px; }
+  #legend .lead { color: var(--muted); margin-bottom: 2px; }
+  #legend .dot { display: inline-block; vertical-align: middle; margin-right: 8px; }
+  #welcome { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 90vw); z-index: 50; background: rgba(14, 10, 22, 0.94); border: 1px solid rgba(255, 170, 90, 0.35); border-radius: 18px; padding: 24px 26px; text-align: center; box-shadow: 0 20px 80px rgba(0,0,0,0.6); }
+  #welcome h2 { margin: 0 0 10px; font-family: "Cormorant Garamond", serif; font-size: 28px; font-weight: 600; }
+  #welcome p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: #e8dccf; }
+  #welcome .rows { text-align: left; margin: 14px auto 18px; display: inline-block; font-size: 15px; line-height: 2; }
+  #welcome .dot { display: inline-block; vertical-align: middle; margin-right: 10px; }
+  #welcome button { all: unset; cursor: pointer; padding: 10px 22px; border-radius: 999px; background: #ff8a2a; color: #1a0f08; font-weight: 700; font-size: 14px; }
+  #timeline { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(560px, 92vw); z-index: 15; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(8px); padding: 10px 14px; font-size: 13px; }
+  #timeline .row { display: flex; align-items: center; gap: 10px; }
+  #timeline input[type=range] { flex: 1; accent-color: #ff8a2a; }
+  #timeline button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,0.08); font-size: 12px; }
+  #timeline .say { margin-top: 6px; color: var(--text); }
+  #timeline .say b { color: #ffb070; }
+  body.inside #timeline, body:has(#detail[style*="block"]) #timeline { display: none; }
+
   @media (max-width: 820px) {
     #rooms { top: auto; height: 34vh; left: 16px; right: 16px; width: auto; bottom: 16px; }
     #tally { right: 16px; top: 76px; left: 16px; }
@@ -103,11 +125,18 @@
     <div class="spec">spec <b id="specName">—</b></div>
     <div id="sample">sample data</div>
     <button id="muteBtn" type="button">Sound off</button>
+    <div id="legend">
+      <div class="lead">Each window is one promise the app makes.</div>
+      <div><span class="dot guarded"></span>Warm light: the promise is kept</div>
+      <div><span class="dot haunted"></span>Green: haunted, a bug is hiding</div>
+      <div><span class="dot untested"></span>Dark: nobody has checked it</div>
+    </div>
   </div>
   <div id="tally" class="hud">
-    <div class="chip"><span class="dot guarded"></span><b id="nGuarded">0</b> guarded</div>
+    <div class="chip"><span class="dot guarded"></span><b id="nGuarded">0</b> kept</div>
     <div class="chip"><span class="dot haunted"></span><b id="nHaunted">0</b> haunted</div>
-    <div class="chip"><span class="dot untested"></span><b id="nUntested">0</b> untested</div>
+    <div class="chip"><span class="dot untested"></span><b id="nUntested">0</b> unchecked</div>
+    <button id="listBtn" type="button">All rooms</button>
   </div>
   <nav id="rooms" class="hud" aria-label="Requirements"></nav>
   <section id="detail" class="hud" aria-live="polite">
@@ -125,6 +154,17 @@
   <div id="fade"></div>
   <div id="credit" class="hud">Mansion model created with Meshy · CC BY 4.0</div>
   <div id="loading" class="hud">SUMMONING…</div>
+  <div id="welcome" hidden>
+    <h2>The haunted mansion</h2>
+    <p>Robots built an app. Every app makes promises: <i>"the ghost moves when you press the arrow"</i>.</p>
+    <p>This house checks whether each promise is really kept. Every window is one promise.</p>
+    <div class="rows">
+      <div><span class="dot guarded"></span>Warm light: kept</div>
+      <div><span class="dot haunted"></span>Green: haunted, a bug is hiding</div>
+      <div><span class="dot untested"></span>Dark: nobody checked</div>
+    </div>
+    <div><button id="welcomeGo" type="button">Show me the house</button></div>
+  </div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

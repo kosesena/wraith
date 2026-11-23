@@ -388,12 +388,22 @@ function renderList(reqs) {
     b.type = 'button';
     const dot = document.createElement('span'); dot.className = `dot ${req.verdict}`;
     const id = document.createElement('span'); id.className = 'rid'; id.textContent = `R${req.id}`;
-    const t = document.createElement('span'); t.className = 'rt'; t.textContent = req.title;
+    // a plain line for people who have never heard of a mutant: how many promises, how many with a bug
+    const t = document.createElement('span'); t.className = 'rt'; t.textContent = plainRoom(req);
     b.append(dot, id, t);
     b.title = req.title;
     b.addEventListener('click', () => (mode === 'overview' ? select(i) : toInside(i)));
     nav.append(b);
   });
+}
+
+function plainRoom(req) {
+  const list = req.criteria || [req];
+  const n = (v) => list.filter((r) => r.verdict === v).length;
+  const head = list.length > 1 ? `${list.length} promises` : 'one promise';
+  if (n('haunted')) return `${head} · ${n('haunted')} haunted`;
+  if (n('untested')) return `${head} · ${n('untested')} nobody checked`;
+  return `${head} · all kept`;
 }
 
 function renderTally(reqs) {
@@ -1114,6 +1124,7 @@ if (LIVE) {
       play.href = crew.product.url;
       play.textContent = `▶ Play ${crew.product.title}${crew.product.version ? ` v${crew.product.version}` : ''} · ${crew.product.guarded}/${crew.product.total} requirements guarded`;
       showDelivery(crew.product, crew.phase === 'delivered');
+      showTimeline(crew.product.url.replace(/[^/]*$/, 'scans.json'));
     } else { $('playBtn')?.remove(); $('deliveryBox')?.remove(); }
     // the page already shows the last finished scan; redraw when a newer one lands
     const key = warden ? `${warden.phase}:${warden.updatedAt}` : '';
@@ -1126,6 +1137,67 @@ if (LIVE) {
   };
   poll();
 }
+
+// the room list only when asked for; a first visit starts with a welcome card instead of text everywhere
+$('listBtn').addEventListener('click', () => {
+  document.body.classList.toggle('showlist');
+  $('listBtn').textContent = document.body.classList.contains('showlist') ? 'Hide rooms' : 'All rooms';
+});
+{
+  let seen = false;
+  try { seen = localStorage.getItem('wraith-welcomed') === '1'; } catch { /* storage blocked: show the card */ }
+  if (!seen && !params.has('nowelcome')) {
+    $('welcome').hidden = false;
+    $('welcomeGo').addEventListener('click', () => {
+      $('welcome').remove();
+      try { localStorage.setItem('wraith-welcomed', '1'); } catch { /* fine */ }
+    });
+  } else $('welcome').remove();
+}
+
+// the timeline: every scan of a delivered product, from the first check to the delivery, so the house
+// can be replayed: green windows turn warm one hunt at a time
+let timelineKey = '';
+async function showTimeline(manifestUrl, fromStart = false) {
+  if (timelineKey === manifestUrl) return;
+  const steps = await fetch(manifestUrl, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!Array.isArray(steps) || steps.length < 2) return;
+  timelineKey = manifestUrl;
+  const base = manifestUrl.slice(0, manifestUrl.lastIndexOf('/') + 1);
+  const say = (st, i) => {
+    const prev = steps[i - 1];
+    const what = st.scan === 1 ? (st.version === 1 ? 'First check' : `Version ${st.version}, after the customer's change: first check`)
+      : `After bug hunt ${st.scan - 1}`;
+    const found = st.bugs ? `<b>${st.bugs} bugs</b> hiding in ${st.hauntedRooms} ${st.hauntedRooms === 1 ? 'room' : 'rooms'}`
+      : '<b>no bugs hiding</b>, every promise kept';
+    const shipped = st.last && !st.bugs ? ` · version ${st.version} delivered` : '';
+    return `${what}: ${found}${shipped}`;
+  };
+  let bar = $('timeline');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'timeline'; bar.className = 'hud'; document.body.append(bar); }
+  bar.innerHTML = `<div class="row"><button id="tlPlay" type="button">▶ Replay</button><input id="tlRange" type="range" min="0" max="${steps.length - 1}" value="${steps.length - 1}" step="1" aria-label="Scan"></div><div class="say" id="tlSay"></div>`;
+  const range = $('tlRange');
+  const go = async (i) => {
+    range.value = String(i);
+    $('tlSay').innerHTML = `${i + 1} of ${steps.length} · ${say(steps[i], i)}`;
+    const v = await fetch(base + steps[i].file.replace(/^\.\//, ''), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (v && Number(range.value) === i) rebuildRooms(groupByRequirement(v));
+  };
+  range.addEventListener('input', () => go(Number(range.value)));
+  let playing = null;
+  $('tlPlay').addEventListener('click', () => {
+    if (playing) { clearInterval(playing); playing = null; $('tlPlay').textContent = '▶ Replay'; return; }
+    let i = 0; go(i); $('tlPlay').textContent = '■ Stop';
+    playing = setInterval(() => {
+      i += 1;
+      if (i >= steps.length) { clearInterval(playing); playing = null; $('tlPlay').textContent = '▶ Replay'; return; }
+      go(i);
+    }, 2200);
+  });
+  if (fromStart) go(0);
+  else $('tlSay').innerHTML = `${steps.length} of ${steps.length} · ${say(steps[steps.length - 1], steps.length - 1)}`;
+}
+if (params.get('scans')) showTimeline(params.get('scans'), true);   // a replay link starts at the first check
 
 $('loading').style.opacity = 0;
 setTimeout(() => $('loading').remove(), 900);

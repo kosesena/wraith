@@ -173,6 +173,31 @@ You are the Builder of a Kiro Crew. Work only in {app}. Implement the open tasks
         deliver(app, name, order, version, text)
 
 
+def publish_scans(app, name):
+    """Copy every scan of every version next to the product, with a manifest the mansion's timeline reads:
+    the house can then be replayed from the first check to the delivery."""
+    out = PRODUCTS / name / "scans"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    files = sorted((app / ".kiro" / "history").glob("v*-scan*.json"),
+                   key=lambda f: tuple(int(x) for x in f.stem[1:].split("-scan")))
+    by_version = Counter(f.stem.split("-")[0] for f in files)
+    steps = []
+    for f in files:
+        ver, k = f.stem[1:].split("-scan")
+        v = json.loads(f.read_text())
+        t = Counter(r["verdict"] for r in v["requirements"])
+        last = int(k) == by_version[f"v{ver}"]
+        bugs = {(sv["file"], sv["line"], sv["original"][:30], sv["mutated"][:30]) for r in v["requirements"] for sv in r["survivors"]}
+        rooms = {str(r["id"]).split(".")[0] for r in v["requirements"] if r["verdict"] == "haunted"}
+        shutil.copyfile(f, out / f.name)
+        steps.append({"file": f"./scans/{f.name}", "version": int(ver), "scan": int(k), "last": last,
+                      "guarded": t.get("guarded", 0), "haunted": t.get("haunted", 0), "untested": t.get("untested", 0),
+                      "total": len(v["requirements"]), "bugs": len(bugs), "hauntedRooms": len(rooms)})
+    (PRODUCTS / name / "scans.json").write_text(json.dumps(steps, indent=2) + "\n")
+
+
 def read_versions(name):
     f = PRODUCTS / name / "versions.json"
     return json.loads(f.read_text()) if f.exists() else []
@@ -283,6 +308,7 @@ def deliver(app, name, order, version, change):
     versions.append({"version": version, "at": time.strftime("%Y-%m-%d %H:%M"), "change": change, "guarded": tally.get("guarded", 0),
                      "total": n, "url": f"./products/{name}/v{version}/index.html", "proof": f"./products/{name}/v{version}/proof.html"})
     (out / "versions.json").write_text(json.dumps(versions, indent=2) + "\n")
+    publish_scans(app, name)
     crew(f"Delivered v{version}: {n} of {n} requirements guarded", meeting=True, phase="delivered", order=order,
          product={"title": name.replace("-", " ").title(), "version": version, "url": f"./products/{name}/index.html",
                   "proof": f"./products/{name}/proof.html", "guarded": tally.get("guarded", 0), "total": n, "versions": versions},
