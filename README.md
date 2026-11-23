@@ -53,9 +53,11 @@ Crew. Here is each Kiro feature the project uses, where to find it, and what it 
 | **Custom agent** | `crew/wraith/agents/wraith-warden.json` | The Warden's role: runs WRAITH, explains the verdicts, hands haunted requirements to the Bug Hunter, and never decides a verdict itself. |
 | **Skill** | `crew/wraith/skills/wraith/SKILL.md` | How to run `wraith scan`, `wraith gate` and read the verdicts, loaded when an agent needs it. |
 | **Script cron** | `app.json` → `crons` (`warden.py:scan`, every night at 03:00) | Runs the scan and the gate with no model call and writes the result for the mansion, which relights the house when it lands. |
+| **Agent hook** (`PostTaskExec`) | `skeleton/.kiro/hooks/wraith-gate.json`, the same in both apps; `wraith hook` in `packages/wraith-core/src/hook.ts` | When Kiro finishes a spec task, WRAITH gates exactly the requirements that task lists. A haunted requirement goes back to the agent with its surviving bugs (file, line, original and mutated code), so no task is done without evidence. |
+| **MCP server** | `.kiro/settings/mcp.json` in the skeleton and both apps; `wraith mcp` in `packages/wraith-core/src/mcp.ts` | Any Kiro agent can call `wraith_scan`, `wraith_gate` and `wraith_survivors` as tools instead of reading terminal output. |
 | **One-shot chat** (`kirocrew chat -m`) | `scripts/talk-relay.py` | Walk up to a bot in the mansion and press E: your message goes to Kiro Crew in that bot's role, and the answer floats over its head. A change request goes on to the workshop. |
 
-Not used yet: agent hooks, MCP servers and Kiro powers. Kiro IDE and Kiro Web were not part of the build.
+Not used yet: Kiro powers (a `power/wraith` package is started). Kiro IDE and Kiro Web were not part of the build.
 
 ## wraith-core
 

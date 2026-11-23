@@ -40,8 +40,9 @@ right bound) and said so in the spec, instead of quietly rewriting it.
 
 **23 Nov: hooks and MCP, written by the agent.** `wraith hook` (gate on every finished spec task, a
 `PostTaskExec` agent hook) and `wraith mcp` (WRAITH as tools for any Kiro agent) were specified as
-Requirements 12 and 13 and built by the agent (`.kiro/prompt-core-12-13-*.txt`). Not yet reviewed or
-committed; next step.
+Requirements 12 and 13 and built by the agent (`.kiro/prompt-core-12-13-*.txt`). Reviewed and committed
+the same evening: 181 tests pass; run by hand on lantern-night, the hook gated task 2's five requirements
+(all Guarded, exit 0) and the MCP server answered initialize, tools/list and wraith_gate.
 
 ## Still to record
 
