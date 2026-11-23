@@ -36,14 +36,26 @@ WRAITH supplies the evidence, and a gate turns that evidence into the definition
            the Kiro agent strengthens the tests from the survivor list, then scans again
 ```
 
-## How Kiro is used
+## Kiro features used
 
-| Kiro feature | In WRAITH |
-|---|---|
-| **Steering** (`.kiro/steering/`) | Three rules every Kiro session follows: tests cite the requirement they protect, tests must be able to fail, and no task is done without `wraith gate` passing. Kiro generated the product, tech and structure docs from the repository. |
-| **Specs** (`.kiro/specs/wraith-core/`) | WRAITH's own engine was specified in Kiro: 10 requirements in EARS form, a design with 14 correctness properties, and a 12-step task plan. The code implements that spec, and WRAITH judges itself against it. |
-| **Kiro agent** | Kiro's agent writes the steering and the spec, and plays the Bug Hunter: given WRAITH's survivor list, it adds the assertions that catch each planted bug. |
-| **Kiro Crew** | The six Crew bots live in the mansion. The Wraith Warden ships as a Crew app (`crew/wraith`): an agent that explains verdicts and hands haunted requirements to the Bug Hunter, a `wraith` skill, and a nightly script cron that runs `wraith scan` and `wraith gate` with no model call. The mansion opened with `?live` follows the Warden as it works and relights the house when a scan lands; walk up to a bot and press E to talk to it in Kiro Crew. |
+Every spec, line of product code and test in `apps/` was written by the Kiro agent, run through Kiro
+Crew. Here is each Kiro feature the project uses, where to find it, and what it does here.
+
+| Kiro feature | Where | What it does in WRAITH |
+|---|---|---|
+| **Kiro agent, run in Kiro Crew** (`kirocrew chat`) | `scripts/kiro-drive.py`; every prompt kept in `apps/*/.kiro/prompt-*.txt` (20 so far) | Wrote the specs, the code and the tests of both apps, and played each workshop role: Scribe, Builder, Bug Hunter, Gardener. The wraith-core spec was generated the same way from `.kiro/specs/wraith-core/brief.md`. |
+| **Specs** (requirements, design, tasks) | `.kiro/specs/wraith-core/`, `apps/invoice-reminders/.kiro/specs/`, `apps/lantern-night/.kiro/specs/` | Every product starts as a Kiro spec with EARS acceptance criteria. WRAITH's verdicts are per criterion, so the spec is exactly what gets proven. A customer's change request becomes new criteria in the same spec, and the Scribe marks any criterion it amends. |
+| **Steering, always included** | `.kiro/steering/`, `skeleton/.kiro/steering/` | Two rules every session follows (tests must be able to fail; no task is done until `wraith gate` passes), plus the product, tech and structure docs Kiro generated from the repository. |
+| **Steering, included by file match** | `tests-cite-requirements.md` (`fileMatchPattern: "**/*.test.ts"`) | Loaded only when Kiro works on a test: every test name ends with the criteria it protects, `[R1.2]`. This citation is what WRAITH checks. |
+| **Steering that learns** | `skeleton/.kiro/steering/lessons-learned.md` | After each order the Gardener writes general test-writing rules from the bugs that slipped past the first tests. Every new app copied from the skeleton starts with them. |
+| **Property-based testing** | wraith-core's design lists 14 correctness properties; fast-check tests in `packages/wraith-core/test/`, `apps/invoice-reminders/test/` (13), `apps/lantern-night/test/` (10) | Properties are checked against an independent oracle, and WRAITH shows which criteria they really guard: a property can be green and still let planted bugs through. |
+| **Kiro Crew app** | `crew/wraith/` (`app.json`) | The Wraith Warden, packaged as a Crew app: installed and enabled in Kiro Crew with the owner's trust. |
+| **Custom agent** | `crew/wraith/agents/wraith-warden.json` | The Warden's role: runs WRAITH, explains the verdicts, hands haunted requirements to the Bug Hunter, and never decides a verdict itself. |
+| **Skill** | `crew/wraith/skills/wraith/SKILL.md` | How to run `wraith scan`, `wraith gate` and read the verdicts, loaded when an agent needs it. |
+| **Script cron** | `app.json` → `crons` (`warden.py:scan`, every night at 03:00) | Runs the scan and the gate with no model call and writes the result for the mansion, which relights the house when it lands. |
+| **One-shot chat** (`kirocrew chat -m`) | `scripts/talk-relay.py` | Walk up to a bot in the mansion and press E: your message goes to Kiro Crew in that bot's role, and the answer floats over its head. A change request goes on to the workshop. |
+
+Not used yet: agent hooks, MCP servers and Kiro powers. Kiro IDE and Kiro Web were not part of the build.
 
 ## wraith-core
 
