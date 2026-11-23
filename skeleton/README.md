@@ -23,4 +23,5 @@ npm run scan            # Stryker plants bugs, WRAITH traces survivors to requir
 npm run gate -- --req 1.1,1.2
 ```
 
-`apps/invoice-reminders` was built this way, start to finish, by the Kiro agent.
+`apps/invoice-reminders` and `apps/lantern-night` were built this way by the Kiro agent. The main
+README's Customization Guide lists what to change and what to keep.

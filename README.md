@@ -123,6 +123,51 @@ The mansion shows the run: open `http://localhost:4410/?verdicts=./demo/invoice-
 (mid-hunt) and `.../invoice-reminders.final.json` (gate passed). A spec with more criteria than the
 house has windows gets one room per requirement.
 
+## Customization Guide: your own app from the skeleton
+
+WRAITH is entered in Kiroween's **Skeleton Crew** category. The skeleton is `skeleton/`: a Kiro project
+template where "done" needs evidence. Two distinct applications were built from it, each in its own folder:
+
+| | `apps/invoice-reminders` | `apps/lantern-night` |
+|---|---|---|
+| What it is | a business library: which overdue-invoice reminders to send today | a browser game ordered by a sweet shop for its Halloween window |
+| Who built it | the Kiro agent, driven one prompt at a time | the Kiro Crew workshop: order, spec, three options for the customer, build, prove, deliver |
+| Changed from the skeleton | the package name | a `web/` page, a build step, and `web/ui.ts` added to the mutated files |
+| Spec | 8 requirements, 27 criteria | 12 requirements, 62 criteria |
+
+### Start an app
+
+```bash
+(cd packages/wraith-core && npm install && npm run build)   # the skeleton depends on it by path
+cp -r skeleton apps/my-app && cd apps/my-app
+# set "name" in package.json, then
+npm install
+```
+
+1. Write `REQUEST.md`: what the customer wants, in their own words.
+2. Open the folder in Kiro and ask for a spec in `.kiro/specs/<name>/`, with EARS acceptance criteria
+   numbered `1.1`, `1.2`, ... The steering already tells Kiro how to write the tests.
+3. Let Kiro implement the tasks. Every test ends with the criteria it protects, `[R1.2]`, or `[infra]`.
+4. `npm test`, then `npm run scan` for the verdicts and `npm run gate -- --req 1.1,1.2` before calling a
+   task done. Hand the survivor list back to Kiro until the gate passes.
+
+Or let the crew run the whole order: write `REQUEST.md`, start the mansion (`python3 mansion/serve.py 4410`,
+open `?live`) and run `python3 scripts/workshop.py apps/my-app`.
+
+### What to change and what to keep
+
+| Setting | Where | Guidance |
+|---|---|---|
+| Files WRAITH judges | `stryker.config.json` → `mutate` | Default `src/**/*.ts`. Add any other file that holds logic (lantern-night adds `web/ui.ts`). Leave out code that only draws, and check it by eye: a planted bug in a colour is not a requirement. |
+| Tests | `vitest.config.ts` → `include` | Default `test/**/*.test.ts`. Keep tests where Vitest finds them; WRAITH reads the same files. |
+| Build | `package.json` → `scripts.build` | None by default. Add one when the app ships something (lantern-night compiles with `tsconfig.build.json` and copies the page into `dist/`). |
+| Steering | `.kiro/steering/` | Keep the three rules: they make the evidence possible. Add your own project rules beside them. |
+| Lessons | `.kiro/steering/lessons-learned.md` | Written by the workshop's Gardener after each order: general test-writing rules learned from the bugs that slipped past the first tests. Every new copy of the skeleton starts with them. |
+| Per-test coverage | `stryker.config.json` → `coverageAnalysis: "perTest"` | Keep. WRAITH needs to know which test ran which planted bug. |
+| No bail | `stryker.config.json` → `disableBail: true` | Keep. WRAITH credits every test that caught a bug, not only the first. |
+| Speed | `stryker.config.json` → `concurrency` | Raise it on a bigger machine. |
+| Several specs | `npm run scan -- --spec <name>` | Name the spec when `.kiro/specs/` holds more than one. |
+
 ## The haunted mansion
 
 `mansion/` is the results viewer, built with Three.js: every requirement is a room in a Victorian
@@ -155,6 +200,7 @@ the armchair, footstool, lap throw and pillow were modelled in Blender for this 
 | Kiro Crew app | `crew/wraith` installed in Kiro Crew; the Warden's scan runs, the mansion follows it live (`?live`) |
 | Skeleton template | done: `skeleton/` |
 | Demo app built from it | done: `apps/invoice-reminders`, gate passed |
+| Second app, built by the Crew workshop | in progress: `apps/lantern-night`, the Bug Hunter is closing the last survivors |
 
 ## Layout
 
@@ -162,8 +208,8 @@ the armchair, footstool, lap throw and pillow were modelled in Blender for this 
 .kiro/                 steering and the wraith-core spec (generated with Kiro)
 packages/wraith-core/  the engine and the wraith CLI
 mansion/               the haunted-mansion results viewer
-skeleton/              the WRAITH kit: a Kiro project template with steering, hooks and MCP pre-wired
-apps/                  applications built from the skeleton (invoice-reminders)
+skeleton/              the WRAITH kit: a Kiro project template with steering, Stryker and the wraith scripts pre-wired
+apps/                  applications built from the skeleton (invoice-reminders, lantern-night)
 crew/wraith/           the Wraith Warden as a Kiro Crew app (agent, skill, nightly scan cron)
 scripts/kiro-drive.py  drives the Kiro agent inside Kiro Crew through a terminal, one prompt per run
 ```
