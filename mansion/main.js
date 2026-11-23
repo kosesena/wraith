@@ -826,6 +826,14 @@ async function buildYard() {
       if (tick) yardTicks.push((t) => tick(holder, t));
       return { holder, model: m, gltf: g };
     }).catch(() => null);
+    // reapers and monsters slowly turn to watch the ghost while it is near, then look back to the path
+    const watch = (x, z, rest, range = 14) => { let f = rest; return (o) => {
+      if (!yard) return;
+      const dx = yard.pos.x - x, dz = yard.pos.z - z;
+      const want = Math.hypot(dx, dz) < range ? Math.atan2(dx, dz) : rest;
+      f += Math.atan2(Math.sin(want - f), Math.cos(want - f)) * 0.02;
+      o.rotation.y = f;
+    }; };
     yardModel('big-tree', 10, -15.5, 6.5, 0.4, { block: 1.4, glow: 0, tint: [0.42, 0.46, 0.55] });
     // a dark wood behind the house: the great tree loaded once and cloned at different sizes, with
     // bare dead trees between them, so the mansion stands against a forest
@@ -839,11 +847,11 @@ async function buildYard() {
           scene.add(c);
         });
     });
-    yardModel('stone-head', 3.2, 15.5, 13.5, -0.6, { block: 1.3 });
-    yardModel('maw-monster', 2.4, -10.5, 15.5, 0.7, { block: 0.7 });
-    yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, glow: 0.06, tint: [0.4, 0.44, 0.46], tick: (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; } });
-    yardModel('reaper', 4.6, 8.5, 17.0, -0.4, { block: 0.9 });
-    yardModel('harbinger-desolation', 4.2, -6.5, 18.0, 0.3, { block: 0.9 });
+    yardModel('stone-head', 3.2, 15.5, 13.5, -0.6, { block: 1.3, tick: watch(15.5, 13.5, -0.6, 12) });
+    yardModel('maw-monster', 2.4, -10.5, 15.5, 0.7, { block: 0.7, tick: watch(-10.5, 15.5, 0.7) });
+    yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, glow: 0.06, tint: [0.4, 0.44, 0.46], tick: ((look) => (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; look(o); })(watch(13.5, 3.5, -1.0)) });
+    yardModel('reaper', 4.6, 8.5, 17.0, -0.4, { block: 0.9, tick: watch(8.5, 17.0, -0.4) });
+    yardModel('harbinger-desolation', 4.2, -6.5, 18.0, 0.3, { block: 0.9, tick: watch(-6.5, 18.0, 0.3) });
     // PumpKing rocks on his throne
     yardModel('pumpking', 2.2, -12.0, 11.0, 0.9, { block: 0.9, tick: (o, t) => { o.rotation.x = Math.sin(t * 1.1) * 0.06; } });
     // a weathered picnic table with a skeleton passed out across it
