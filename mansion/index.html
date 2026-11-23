@@ -104,7 +104,10 @@
   #intro #introGo { padding: 12px 34px; border-radius: 999px; background: #ff8a2a; color: #1a0f08; font-weight: 700; font-size: 16px; box-shadow: 0 0 30px rgba(255,138,42,0.5); }
   #intro .skip, #tourCard .skip { font-size: 13px; color: var(--muted); }
   #intro .skip:hover, #tourCard .skip:hover { color: var(--text); }
-  #tourCard { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); z-index: 55; background: rgba(14, 10, 22, 0.92); border: 1px solid rgba(255, 170, 90, 0.35); border-radius: 18px; padding: 16px 20px; backdrop-filter: blur(8px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  /* the tour speaks in subtitles: one sentence at a time, in step with the voice, low and centred like a
+     film's, with the step and speaker above it and the buttons small in the corner */
+  #tourCard { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(900px, calc(100vw - 32px)); z-index: 55; text-align: center; pointer-events: none; }
+  #tourCard button { pointer-events: auto; }
   #tourCard.in { animation: cardIn 0.55s cubic-bezier(.2,.8,.2,1); }
   #tourCard.in .t { animation: lineIn 0.6s 0.08s both cubic-bezier(.2,.8,.2,1); }
   #tourCard.in .say { animation: lineIn 0.7s 0.18s both cubic-bezier(.2,.8,.2,1); }
@@ -115,16 +118,20 @@
   #intro:not([hidden]) #introGo, #intro:not([hidden]) .skip { animation: lineIn 0.9s 1s both; }
   @keyframes titleIn { from { opacity: 0; letter-spacing: 0.6em; filter: blur(8px); } to { opacity: 1; letter-spacing: 0.2em; filter: none; } }
   #fade { z-index: 58; }
-  #tourCard .top { display: flex; justify-content: space-between; align-items: center; }
-  #tourCard .kick { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb070; }
-  #tourCard .t { font-weight: 700; font-size: 19px; margin: 6px 0 4px; }
-  #tourCard .say { font-size: 15px; line-height: 1.55; color: #e8dccf; }
-  #tourCard .say b { color: #ffb070; }
-  #tourCard .say .aside { display: block; margin-top: 6px; color: #b9ad9f; font-size: 14px; }
-  #tourCard .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-  #tourCard .row button { padding: 8px 18px; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 14px; }
+  #tourCard .top { display: flex; justify-content: center; }
+  #tourCard .kick { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #ffb070; text-shadow: 0 1px 4px #000; }
+  #tourCard .t { font-weight: 600; font-size: 14px; margin: 3px 0 10px; color: #f3e6d6; text-shadow: 0 1px 5px #000; }
+  #tourCard .say { display: inline-block; max-width: 820px; font-size: 23px; line-height: 1.45; color: #fff; padding: 7px 16px; border-radius: 10px; background: rgba(8, 6, 14, 0.58); text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+  #tourCard .say b { color: #ffc27e; }
+  #tourCard .say i { color: #f0e2ff; }
+  #tourCard .say .line { display: inline-block; animation: lineIn 0.45s both cubic-bezier(.2,.8,.2,1); }
+  #tourCard .say .aside { display: block; margin-top: 6px; color: #d8cbbb; font-size: 17px; }
+  #tourCard .row { position: fixed; right: 26px; bottom: 26px; display: flex; gap: 8px; }
+  #tourCard .row button { padding: 8px 18px; border-radius: 999px; background: rgba(20, 14, 30, 0.78); color: #f3e6d6; font-size: 14px; backdrop-filter: blur(6px); }
   #tourCard .row button.go { background: #ff8a2a; color: #1a0f08; font-weight: 700; }
   #tourCard .row button[disabled] { opacity: 0.35; cursor: default; }
+  #tourCard #tourSkip { position: fixed; right: 30px; bottom: 74px; text-shadow: 0 1px 4px #000; }
+  @media (max-width: 700px) { #tourCard { bottom: 86px; } #tourCard .say { font-size: 17px; } #tourCard .row { left: 50%; right: auto; transform: translateX(-50%); bottom: 22px; } #tourCard #tourSkip { right: 16px; bottom: auto; top: 16px; } }
   #timeline { position: fixed; left: 28px; bottom: 28px; width: min(440px, calc(100vw - 32px)); z-index: 15; background: rgba(14, 10, 22, 0.9); border: 1px solid rgba(255, 170, 90, 0.3); border-radius: 16px; backdrop-filter: blur(8px); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
   #timeline .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   #timeline .kick { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb070; }

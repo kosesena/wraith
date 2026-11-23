@@ -2936,6 +2936,8 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   tourRing.renderOrder = 999; tourRing.visible = false; scene.add(tourRing);
   const crewBot = (key) => seatTakers.find((g) => g.userData.crew?.key === key);
   function tourShot(key, part) {
+    // the tour's camera frames the crew: Kiro is the narrator, so its own ghost stays out of the shot
+    ghost.group.visible = false;
     if (key === 'meeting') {   // the meeting room on the first floor: the crew round the table
       for (const k of Object.keys(replies)) delete replies[k];
       // the hall runs x 3.2..14.6, z -20..-13.7: stand inside it, in a corner, looking across the table
@@ -2996,7 +2998,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     void ring; tourRing.visible = false;   // the camera frames the plate; a ring read as clutter
     return { name: b.name, role: b.role };
   }
-  function tourEnd() { cinema = null; tourRing.visible = false; }
+  function tourEnd() { cinema = null; tourRing.visible = false; ghost.group.visible = true; }
 
   function update(dt, t) {
     walker.update(dt, t);

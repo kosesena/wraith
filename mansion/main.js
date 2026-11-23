@@ -919,7 +919,9 @@ async function buildYard() {
       const west = hitAt(-30, 4.5, midZ, new THREE.Vector3(1, 0, 0));
       if (west) yardModel('wall-wraith', 2.0, west.point.x - 0.2, midZ + 1.2, -Math.PI / 2, { y: 3.6, glow: 0.15 });
       const east = hitAt(30, 1.5, midZ - 1.5, new THREE.Vector3(-1, 0, 0));
-      if (east) yardModel('frost-wraith', 2.6, east.point.x + 0.55, midZ - 1.5, Math.PI / 2, { tilt: [0, 0.16], glow: 0.3 });
+      // the frost wraith dives head first into the east wall: head and shoulders already through, the rest
+      // of it and its trailing rags still outside
+      if (east) yardModel('frost-wraith', 2.6, east.point.x + 0.2, midZ - 1.5, 0, { y: 1.3, glow: 0.3 });
       const roofE = hitAt(4.3, houseBox.max.y + 5, midZ + 1.5, new THREE.Vector3(0, -1, 0));
       if (roofE) yardModel('emberjack', 2.4, 4.3, midZ + 1.5, -0.2, { y: roofE.point.y - 0.1, glow: 0.3 });
     }
@@ -1328,6 +1330,32 @@ const tour = (() => {
   // once by scripts/voice-tour.py into assets/voice/tour/<id>.mp3)
   const voice = new Audio(); voice.preload = 'auto';
   const speak = (id) => { voice.pause(); if (!id) return; voice.src = `./assets/voice/tour/${id}.mp3`; voice.currentTime = 0; voice.play().catch(() => {}); };
+  // subtitles: the caption shows one sentence at a time, moving on as the voice reaches it (each
+  // sentence gets a share of the clip in proportion to its length). Without sound, the whole text shows
+  let subRaf = 0;
+  const subtitles = (html) => {
+    cancelAnimationFrame(subRaf); voice.pause();   // the last step's voice must not drive this step's lines
+    const el = $('tourSay');
+    const parts = html.split(/(?<=[.!?:])\s+(?=[A-Z<"])/);
+    const lens = parts.map((p) => p.replace(/<[^>]+>/g, '').length), total = lens.reduce((a, b) => a + b, 0);
+    const t0 = performance.now();
+    let shown = -2;
+    const put = (k) => { if (k === shown) return; shown = k; el.innerHTML = k < 0 ? html : `<span class="line">${parts[k]}</span>`; };
+    put(parts.length > 1 ? 0 : -1);
+    if (parts.length < 2) return;
+    const tick = () => {
+      const playing = !voice.paused && isFinite(voice.duration) && voice.duration > 0;
+      if (playing) {
+        const f = (voice.currentTime / voice.duration) * total;
+        let acc = 0, k = 0;
+        while (k < parts.length - 1 && acc + lens[k] <= f) { acc += lens[k]; k += 1; }
+        put(k);
+      } else if (voice.ended) put(parts.length - 1);
+      else if (performance.now() - t0 > 2500) { put(-1); return; }   // no voice: read it all at once
+      subRaf = requestAnimationFrame(tick);
+    };
+    subRaf = requestAnimationFrame(tick);
+  };
   const woken = new Set();   // bots the tour woke up; they go back to their own rhythm afterwards
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // through a short fade to black: from the garden into the house, or back out
@@ -1343,7 +1371,7 @@ const tour = (() => {
     card.classList.remove('in'); void card.offsetWidth;   // replay the entrance animation
     $('tourStep').textContent = `${st.speaker || 'Kiro'} · ${i + 1} of ${steps.length}`;
     $('tourTitle').textContent = st.title;
-    $('tourSay').innerHTML = st.say;
+    subtitles(st.say);
     $('tourBack').disabled = i === 0;
     $('tourNext').textContent = i === steps.length - 1 ? 'Explore' : 'Next';
     document.body.classList.toggle('show-tally', !!st.tally);
@@ -1373,7 +1401,7 @@ const tour = (() => {
     busy = false;
   };
   const end = async () => {
-    speak(null);
+    speak(null); cancelAnimationFrame(subRaf);
     $('tourCard').hidden = true; $('intro').hidden = true;
     if (mode === 'inside') await cut(goOutside);
     document.body.classList.remove('touring', 'show-tally');
