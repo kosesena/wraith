@@ -96,3 +96,5 @@
 - `assets/props/chair.glb`, `footstool.glb`, `lapblanket.glb` — lounge armchair, footstool and knitted lap throw the Crew bots nap in; modelled in Blender for this project (they replace the earlier bed and quilt models).
 - `assets/props/ring-chandelier.glb` — oak ring chandelier wound with greenery and an opal LED band; modelled in Blender by the author for the SAPi project and reused here.
 - `assets/props/sapi-leather-chair.glb` — tan tufted leather office chair; modelled in Blender by the author for the SAPi project and reused here. The premium team table it stands at (`premium-table.js`: oval oak top, cable trough with twelve sockets under a hinged lid, terracotta rug) is ported from the same project's code.
+
+Tour narration (`assets/voice/tour/*.mp3`): generated with ElevenLabs text-to-speech (premade voices Jessica, Daniel, Alice, Bill, Callum, Harry and Brian) by `scripts/voice-tour.py`.
