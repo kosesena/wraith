@@ -2411,6 +2411,16 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     world.add(g);
   }).catch(() => {});
+  // across the hall from it, a tall sheet ghost with glowing eyes keeps it company (Meshy, CC0)
+  propModel('sheet-ghost.glb').then((src) => {
+    const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+    m.scale.setScalar(1.45 / Math.max(sz.y, 1e-3));
+    const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+    m.position.set(-c.x, -nb.min.y, -c.z);
+    const g = new THREE.Group(); g.add(m); g.position.set(1.2, 0, -3.3); g.rotation.y = -0.35; g.userData.noCull = true;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    world.add(g);
+  }).catch(() => {});
   const plateStatus = [];
   const crewDash = [];
   CREW.forEach((b, k) => {
@@ -2814,6 +2824,10 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       }).catch(() => {});
       const figurine = { butler: 'ghostie.glb', scribe: 'pumpkin-ghost.glb', bughunter: 'whimsy-boo.glb', watchman: 'witchy-ghost.glb' }[b.key];
       if (figurine) roomProp(figurine, 0.24, b.x[1] - 0.42, crewCZ + 0.75, -Math.PI / 2 + 0.4, 0.755);   // on the round table, by the vase
+      // and a witch or ghost of its own on the other side of the table
+      const witchFig = { butler: ['fig-granny-witch.glb', 0.4], scribe: ['fig-witch-cat.glb', 0.42], gardener: ['fig-pumpkin-patch.glb', 0.36],
+        warden: ['fig-witchy-grin.glb', 0.38], bughunter: ['fig-hat-ghost.glb', 0.36] }[b.key];
+      if (witchFig) roomProp(witchFig[0], witchFig[1], b.x[1] - 0.55, crewCZ + 1.0, 0.5, 0.755);   // at the table's front edge, facing the door
       if (b.key === 'scribe') roomProp('old-bookshelf.glb', 1.85, cx + 0.95, CREW_Z[0] + 0.32, 0);
       if (b.key === 'gardener') {
         // the Gardener writes its lessons at a flowered writing desk, a blue ghost keeping it company

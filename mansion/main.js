@@ -213,6 +213,8 @@ const witchTex = silhouette((g, w, h) => {
 });
 const flyer = new THREE.Sprite(new THREE.SpriteMaterial({ map: witchTex, fog: false, depthWrite: false, transparent: true }));
 flyer.scale.set(10, 5, 1); flyer.renderOrder = 2; flyer.visible = false; scene.add(flyer);
+let broomWitch = null;   // the sculpted witch on her broomstick replaces the flat silhouette once loaded
+const BROOM_YAW = Math.PI / 2;   // broadside to the camera, flying left to right
 const batTex = silhouette((g, w, h) => {
   const x = w / 2, y = h / 2, s = h / 40;
   g.beginPath(); g.moveTo(x, y);
@@ -229,8 +231,10 @@ function moonTick(t) {
   const m = moonSprite.position;
   // the witch crosses every 26 s, rising slightly, bobbing on her broom
   const k = (t % 26) / 9;
-  flyer.visible = k < 1;
-  if (flyer.visible) flyer.position.set(m.x - 48 + k * 96, m.y - 8 + k * 12 + Math.sin(t * 3) * 0.6, m.z + 26);
+  const fly = broomWitch || flyer;
+  fly.visible = k < 1; if (broomWitch) flyer.visible = false;
+  if (fly.visible) fly.position.set(m.x - 48 + k * 96, m.y - 8 + k * 12 + Math.sin(t * 3) * 0.6, m.z + 26);
+  if (broomWitch) broomWitch.rotation.z = Math.sin(t * 3) * 0.06;
   moonBats.forEach((b) => {
     const { r, sp, ph, s } = b.userData, a = t * sp + ph;
     b.position.set(m.x + Math.cos(a) * r, m.y + Math.sin(a * 1.3) * r * 0.5, m.z + 24 + (b.userData.ph % 3));
@@ -674,6 +678,18 @@ function yardBlocked(x, z) {
 // ---------- load ----------
 const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
 const loader = new GLTFLoader().setDRACOLoader(draco);
+// the witch on a broomstick who crosses the moon (Meshy community, CC0): an unpainted sculpt, so she is
+// drawn as a dark silhouette with a faint rim, like the moon lighting her from behind
+loader.loadAsync('./assets/props/broom-witch.glb').then((g) => {
+  const w = g.scene, bb = new THREE.Box3().setFromObject(w), sz = bb.getSize(new THREE.Vector3());
+  w.scale.setScalar(11 / Math.max(sz.x, sz.z));
+  const nb = new THREE.Box3().setFromObject(w), c = nb.getCenter(new THREE.Vector3());
+  w.position.sub(c);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0b0812, fog: false });
+  w.traverse((o) => { if (o.isMesh) { o.material = mat; o.renderOrder = 2; } });
+  const h = new THREE.Group(); h.add(w); h.rotation.y = BROOM_YAW; h.visible = false;
+  scene.add(h); broomWitch = h;
+}).catch(() => {});
 
 const [gltf, slots, data] = await Promise.all([
   loader.loadAsync('./assets/mansion.glb'),
@@ -852,6 +868,14 @@ async function buildYard() {
     yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, glow: 0.06, tint: [0.4, 0.44, 0.46], tick: ((look) => (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; look(o); })(watch(13.5, 3.5, -1.0)) });
     yardModel('reaper', 4.6, 8.5, 17.0, -0.4, { block: 0.9, tick: watch(8.5, 17.0, -0.4) });
     yardModel('harbinger-desolation', 4.2, -6.5, 18.0, 0.3, { block: 0.9, tick: watch(-6.5, 18.0, 0.3) });
+    // a coven in the garden: each witch turns to watch the ghost (all Meshy community, CC0)
+    [['lantern-witch', 2.4, 3.4, 17.6, -0.3], ['magenta-witch', 2.3, 17.5, 16.0, -2.4], ['hollow-witch', 2.2, 5.2, 11.5, -0.6],
+      ['robed-witch', 2.3, -17.0, 13.0, 2.2], ['hooded-cauldron-witch', 2.0, -16.5, 4.0, 1.6], ['three-witches', 2.3, 16.0, -1.5, -1.4],
+      ['cat-witch', 2.2, -4.5, 13.8, 0.5], ['harvest-witch', 2.6, 18.6, 3.0, -1.6], ['skull-staff-witch', 2.3, -18.8, 8.5, 1.6],
+      ['pumpkin-bearer-witch', 2.3, 9.8, 9.0, -0.9], ['pumpkin-trio', 2.1, -14.5, -9.5, 1.0], ['barovian-witch', 2.3, 11.5, 13.0, -0.8]]
+      .forEach(([n, h, x, z, r]) => yardModel(n, h, x, z, r, { block: 0.6, glow: 0.12, tick: watch(x, z, r) }));
+    // the bony witch keeps the door, across the porch from the cat
+    yardModel('skeleton-witch', 1.9, -1.8, doorZ + 1.5, 0.3, { y: porchAt(doorZ + 1.5), block: 0.4, glow: 0.12 });
     // PumpKing rocks on his throne
     yardModel('pumpking', 2.2, -12.0, 11.0, 0.9, { block: 0.9, tick: (o, t) => { o.rotation.x = Math.sin(t * 1.1) * 0.06; } });
     // a weathered picnic table with a skeleton passed out across it
@@ -883,6 +907,21 @@ async function buildYard() {
       if (front) yardModel('wall-ghost', 1.5, 4.2, front.point.z + 0.15, 0, { y: 5.4 });
       const roof = hitAt(-4.3, houseBox.max.y + 5, (houseBox.min.z + houseBox.max.z) / 2 + 1.5, new THREE.Vector3(0, -1, 0));
       if (roof) yardModel('violet-wraith', 3.2, -4.3, (houseBox.min.z + houseBox.max.z) / 2 + 1.5, 0.2, { y: roof.point.y - 0.1, tick: (o, t) => { o.rotation.y = 0.2 + Math.sin(t * 0.4) * 0.25; } });
+      // a green-faced witch reaching out of a window, a ragged ghost lunging out of another, a wraith
+      // breaking through the west wall, a frost wraith leaning on the east wall, Emberjack on the roof
+      if (front) {
+        const fz = front.point.z;
+        yardModel('emerald-witch', 2.5, -5.3, fz + 0.5, 0, { y: 4.4, glow: 0.3 });
+        yardModel('window-ghost', 2.2, -3.2, fz + 0.4, 0, { y: 0.9, glow: 0.2,
+          tick: (o, t) => { const k = Math.max(0, Math.sin(t * 0.7)); o.position.z = fz + 0.4 + k * k * 0.9; } });
+      }
+      const midZ = (houseBox.min.z + houseBox.max.z) / 2;
+      const west = hitAt(-30, 4.5, midZ, new THREE.Vector3(1, 0, 0));
+      if (west) yardModel('wall-wraith', 2.0, west.point.x - 0.2, midZ + 1.2, -Math.PI / 2, { y: 3.6, glow: 0.15 });
+      const east = hitAt(30, 1.5, midZ - 1.5, new THREE.Vector3(-1, 0, 0));
+      if (east) yardModel('frost-wraith', 2.6, east.point.x + 0.55, midZ - 1.5, Math.PI / 2, { tilt: [0, 0.16], glow: 0.3 });
+      const roofE = hitAt(4.3, houseBox.max.y + 5, midZ + 1.5, new THREE.Vector3(0, -1, 0));
+      if (roofE) yardModel('emberjack', 2.4, 4.3, midZ + 1.5, -0.2, { y: roofE.point.y - 0.1, glow: 0.3 });
     }
   }
   // figures: a skeleton rocking on the porch with a pumpkin in its lap, a skull and a lantern by the door,
@@ -905,6 +944,7 @@ async function buildYard() {
     });
   }
   const cx0 = -10.5, cz0 = 9.0;
+  const WITCH_OFF = [0, 0, 0];   // the model's offset from the pot, so her cauldron sits where the old one stood
   const cauldronObj = put(cauldron, cx0, cz0, 0.6, 1.0, 1.0);
   if (cauldronObj) {
     const fire = new THREE.PointLight(0xff7a2a, 5, 6, 1.8); fire.position.set(cx0, 0.25, cz0); scene.add(fire);
@@ -912,52 +952,20 @@ async function buildYard() {
     yardLamps.push({ l: fire, phase: 1.3, base: 5, fast: true }, { l: brew, phase: 2.9, base: 3, fast: true });
     // the witch who keeps the brew: on the far side of the pot, facing the path, stirring with a
     // long ladle while her other claw hovers over the steam (modelled in Blender for WRAITH)
-    loader.loadAsync('./assets/props/witch.glb').then((g) => {
+    // the witch who keeps the brew: a sculpted witch stirring her own black cauldron (Meshy community,
+    // CC0; see CREDITS.md). Her cauldron takes the place of the old pot, so the fire, the green light and
+    // the rising bubbles still come from it
+    loader.loadAsync('./assets/props/cauldron-witch.glb').then((g) => {
       const w = g.scene, box = new THREE.Box3().setFromObject(w);
-      const pot = new THREE.Box3().setFromObject(cauldronObj), potR = Math.max(pot.max.x - pot.min.x, pot.max.z - pot.min.z) / 2;
-      // on the house side of the pot, seen in profile from the path: hooked nose over the steam
-      const s = 2.35 / (box.max.y - box.min.y);
-      w.scale.setScalar(s); w.position.set(cx0 - 0.15, 0, cz0 - potR - 0.4 * s); w.rotation.y = 0.15;
-      w.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (m.material.emissive && m.material.emissiveIntensity > 0) m.material.emissiveIntensity = 3; } });
-      scene.add(w); obstacles.push({ x: w.position.x, z: w.position.z, r: 0.5 });
-      // her head is the swamp witch from the Meshy community (CC0): the Blender head and hat are hidden
-      // and the sculpted head, hat and all, sits on her shoulders and sways with her
-      w.updateMatrixWorld(true);
-      const hb = new THREE.Box3();
-      w.traverse((m) => {
-        if (!m.isMesh || /Hand|Ladle|Sleeve|Robe/.test(m.name)) return;
-        const b = new THREE.Box3().setFromObject(m);
-        if (b.getCenter(new THREE.Vector3()).y > 1.1) m.visible = false;   // head, chin, hair, eyes, hat
-        if (b.min.y > 1.28) hb.union(b);                                    // where the new head goes
-      });
-      if (!hb.isEmpty()) loader.loadAsync('./assets/props/swamp-witch.glb').then((hg) => {
-        const h = hg.scene, b0 = new THREE.Box3().setFromObject(h), sz = b0.getSize(new THREE.Vector3());
-        h.scale.setScalar((hb.max.y - hb.min.y) * 1.08 / sz.y);
-        const b1 = new THREE.Box3().setFromObject(h), c1 = b1.getCenter(new THREE.Vector3()), c = hb.getCenter(new THREE.Vector3());
-        h.position.set(c.x - c1.x, hb.min.y - 0.06 - b1.min.y, c.z - c1.z - 0.05);
-        h.rotation.y = 0.15;
-        h.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material.color?.setScalar(0.8); } });
-        scene.add(h); w.attach(h);
-      }).catch(() => {});
-      const arm = w.getObjectByName('StirArm');
-      // lean the stirring arm forward until the ladle's tip is down inside the pot, not beside it
-      const ladle = w.getObjectByName('Ladle'), centre = pot.getCenter(new THREE.Vector3()), tip = new THREE.Vector3(), p = new THREE.Vector3();
-      const tipOf = () => {
-        w.updateMatrixWorld(true); let low = Infinity;
-        ladle.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (p.y < low) { low = p.y; tip.copy(p); } } });
-        return Math.hypot(tip.x - centre.x, tip.z - centre.z);
-      };
-      if (arm && ladle) {
-        // the tip as near the middle of the pot as the arm allows, and down in the brew, not on the bottom
-        let best = [Infinity, 0];
-        for (let k = 0; k <= 1.2; k += 0.04) { arm.rotation.x = -k; const d = tipOf(); if (tip.y > 0.55 && tip.y < 0.82 && d < best[0]) best = [d, k]; }
-        arm.rotation.x = -best[1];
-      }
-      const base = arm ? arm.rotation.clone() : null;
-      yardTicks.push((t) => {
-        if (arm) { arm.rotation.set(base.x + Math.sin(t * 2.2) * 0.06, base.y + Math.cos(t * 2.2) * 0.3, base.z); }
-        w.rotation.z = Math.sin(t * 1.1) * 0.025;               // she sways over the pot
-      });
+      w.scale.setScalar(2.3 / (box.max.y - box.min.y));
+      const nb = new THREE.Box3().setFromObject(w), c = nb.getCenter(new THREE.Vector3());
+      const holder = new THREE.Group(); w.position.set(-c.x, -nb.min.y, -c.z); holder.add(w);
+      holder.position.set(cx0 + WITCH_OFF[0], 0, cz0 + WITCH_OFF[1]); holder.rotation.y = WITCH_OFF[2];
+      w.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (m.material?.map) { m.material.emissive = new THREE.Color(1, 1, 1); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.12; } } });
+      scene.add(holder); obstacles.push({ x: holder.position.x, z: holder.position.z, r: 0.9 });
+      cauldronObj?.traverse((m) => { if (m.isMesh) m.visible = false; });
+      yardTicks.push((t) => { holder.rotation.z = Math.sin(t * 1.1) * 0.015; });   // she sways over the pot
+      window.__witch = holder;
     }).catch(() => {});
     // green steam curling up out of the pot
     const tex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(160,255,140,0.8)'); gr.addColorStop(1, 'rgba(160,255,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());

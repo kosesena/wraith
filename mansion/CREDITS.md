@@ -27,7 +27,32 @@
 | Gelatinous Wraith (garden) (`assets/props/gelatinous-wraith.glb`) | Meshy community, simplified with draco and WebP textures | jurafjvs (meshy.ai) | CC0 |
 | Reaper with violet scythe (garden) (`assets/props/reaper.glb`) | Meshy community, simplified with draco and WebP textures | yahae97 (meshy.ai) | CC0 |
 | Harbinger of Desolation (garden) (`assets/props/harbinger-desolation.glb`) | Meshy community, simplified with draco and WebP textures | adamus.gornisiewicz (meshy.ai) | CC0 |
-| The Swamp Witch (garden) (`assets/props/swamp-witch.glb`) | Meshy community, simplified with draco and WebP textures | Arthur (meshy.ai) | CC0 |
+| The witch at the cauldron (`assets/props/cauldron-witch.glb`) | "Haloween witch", Meshy community, simplified with draco and WebP textures | giacomo.taddei30 (meshy.ai) | CC0 |
+| The witch on a broomstick crossing the moon (`assets/props/broom-witch.glb`) | "Witch on a Broomstick", Meshy community, simplified with draco and WebP textures | 1markusklein (meshy.ai) | CC0 |
+| Witch with a lantern by the gate (`assets/props/lantern-witch.glb`) | "Halloween Witch", Meshy community, simplified with draco and WebP textures | Ghostface (meshy.ai) | CC0 |
+| Barovian Witch (garden) (`assets/props/barovian-witch.glb`) | "Barovian Witch", Meshy community, simplified with draco and WebP textures | johaniashivclaw (meshy.ai) | CC0 |
+| Magenta Moon Witch (garden) (`assets/props/magenta-witch.glb`) | "Magenta Moon Witch", Meshy community, simplified with draco and WebP textures | Atelier Wren 35 (meshy.ai) | CC0 |
+| Mistress of the Hollow (garden) (`assets/props/hollow-witch.glb`) | "Mistress of the Hollow", Meshy community, simplified with draco and WebP textures | coral_boulder764 (meshy.ai) | CC0 |
+| Robed witch (garden) (`assets/props/robed-witch.glb`) | "A 3D model of a witch", Meshy community, simplified with draco and WebP textures | joshuaallenerb (meshy.ai) | CC0 |
+| Hunched witch at her pot (garden) (`assets/props/hooded-cauldron-witch.glb`) | "Hunched witch", Meshy community, simplified with draco and WebP textures | Ghostpen (meshy.ai) | CC0 |
+| Three witches round a cauldron (garden) (`assets/props/three-witches.glb`) | "#Halloween2025", Meshy community, simplified with draco and WebP textures | blu82fan (meshy.ai) | CC0 |
+| Witch with a black cat (garden) (`assets/props/cat-witch.glb`) | "#Halloween2025", Meshy community, simplified with draco and WebP textures | nefaiah (meshy.ai) | CC0 |
+| Harvest Witch (garden) (`assets/props/harvest-witch.glb`) | "Harvest Witch of Twin Pines", Meshy community, simplified with draco and WebP textures | mintcinder (meshy.ai) | CC0 |
+| Skull-staff witch (garden) (`assets/props/skull-staff-witch.glb`) | "Pumpkin Witch", Meshy community, simplified with draco and WebP textures | Luna Ines (meshy.ai) | CC0 |
+| Witch carrying two pumpkins (garden) (`assets/props/pumpkin-bearer-witch.glb`) | "Witch's Forest Lantern", Meshy community, simplified with draco and WebP textures | Ghostface (meshy.ai) | CC0 |
+| Three witches with pumpkins (garden) (`assets/props/pumpkin-trio.glb`) | "Three witches", Meshy community, simplified with draco and WebP textures | diannalrodriguez (meshy.ai) | CC0 |
+| Skeleton witch by the door (`assets/props/skeleton-witch.glb`) | "#Halloween2025 Skeleton", Meshy community, simplified with draco and WebP textures | k.nomura31 (meshy.ai) | CC0 |
+| Emberjack on the roof (`assets/props/emberjack.glb`) | "Emberjack the Pumpkin", Meshy community, simplified with draco and WebP textures | Zyri (meshy.ai) | CC0 |
+| Green witch reaching out of a window (`assets/props/emerald-witch.glb`) | "The Emerald Curse", Meshy community, simplified with draco and WebP textures | hyperotter914 (meshy.ai) | CC0 |
+| Ghost lunging out of a window (`assets/props/window-ghost.glb`) | "Ghost", Meshy community, simplified with draco and WebP textures | pl4st1cr0b0t (meshy.ai) | CC0 |
+| Wraith breaking through the west wall (`assets/props/wall-wraith.glb`) | "GHOST", Meshy community, simplified with draco and WebP textures | jorgemag1 (meshy.ai) | CC0 |
+| Frost Wraith on the east wall (`assets/props/frost-wraith.glb`) | "Frost Wraith Halberdier", Meshy community, simplified with draco and WebP textures | LARZER (meshy.ai) | CC0 |
+| Sheet ghost in the hall (`assets/props/sheet-ghost.glb`) | "ghost", Meshy community, simplified with draco and WebP textures | wildcatjat (meshy.ai) | CC0 |
+| Figurine: granny witch at her pot (Butler) (`assets/props/fig-granny-witch.glb`) | "La Bruja Informática", Meshy community, simplified with draco and WebP textures | Marlowe Barlow (meshy.ai) | CC0 |
+| Figurine: little witch with her cat (Scribe) (`assets/props/fig-witch-cat.glb`) | "Cute little Witch girl", Meshy community, simplified with draco and WebP textures | RAVENSPRITE (meshy.ai) | CC0 |
+| Figurine: Pumpkin Patch Witch (Gardener) (`assets/props/fig-pumpkin-patch.glb`) | "Pumpkin Patch Witch", Meshy community, simplified with draco and WebP textures | CosmicCricket911 (meshy.ai) | CC0 |
+| Figurine: Witchy Grin (Warden) (`assets/props/fig-witchy-grin.glb`) | "Witchy Grin", Meshy community, simplified with draco and WebP textures | jadeotter251 (meshy.ai) | CC0 |
+| Figurine: witch-hat ghost (Bug Hunter) (`assets/props/fig-hat-ghost.glb`) | "Witch Hat Ghost", Meshy community, simplified with draco and WebP textures | static_quartz772 (meshy.ai) | CC0 |
 | PumpKing (garden) (`assets/props/pumpking.glb`) | Meshy community, simplified with draco and WebP textures | Arthur (meshy.ai) | CC0 |
 | Weathered Picnic Table (garden) (`assets/props/picnic-table.glb`) | Meshy community, simplified with draco and WebP textures | dividebytube (meshy.ai) | CC0 |
 | Anatomical Skeleton (on the picnic table) (`assets/props/bench-skeleton.glb`) | Meshy community, simplified with draco and WebP textures | G_i_A (meshy.ai) | CC0 |
