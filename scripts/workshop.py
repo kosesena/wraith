@@ -174,29 +174,55 @@ You are the Builder of a Kiro Crew. Work only in {app}. Implement the open tasks
 
 
 def publish_scans(app, name):
-    """Copy every scan of every version next to the product, with a manifest the mansion's timeline reads:
-    the house can then be replayed from the first check to the delivery."""
+    """Copy every scan of every version next to the product, with the story the mansion's replay tells:
+    who did what at each step, which promise was broken and by which hidden bug, what the customer
+    changed, and what the crew learned. Promises are told with the spec's own user stories."""
+    import re
     out = PRODUCTS / name / "scans"
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    spec = (app / ".kiro" / "specs" / name / "requirements.md").read_text()
+    promises = {}
+    for m in re.finditer(r"^### Requirement (\d+): (.+?)\n(.*?)(?=^### Requirement|\Z)", spec, re.S | re.M):
+        story = re.search(r"\*\*User story:\*\*\s*(.+)", m.group(3))
+        promises[m.group(1)] = {"name": m.group(2).strip(), "story": story.group(1).strip() if story else ""}
+    changes = {v["version"]: v.get("change") for v in read_versions(name)}
+    lessons, cur = {}, None
+    if LESSONS.exists():
+        for line in LESSONS.read_text().splitlines():
+            h = re.match(rf"## {re.escape(name)} v(\d+)", line)
+            if h:
+                cur = int(h.group(1)); lessons[cur] = []
+            elif cur and line.startswith("- "):
+                lessons[cur].append(line[2:].strip())
     files = sorted((app / ".kiro" / "history").glob("v*-scan*.json"),
                    key=lambda f: tuple(int(x) for x in f.stem[1:].split("-scan")))
     by_version = Counter(f.stem.split("-")[0] for f in files)
     steps = []
     for f in files:
-        ver, k = f.stem[1:].split("-scan")
+        ver, k = (int(x) for x in f.stem[1:].split("-scan"))
         v = json.loads(f.read_text())
         t = Counter(r["verdict"] for r in v["requirements"])
-        last = int(k) == by_version[f"v{ver}"]
+        last = k == by_version[f"v{ver}"]
         bugs = {(sv["file"], sv["line"], sv["original"][:30], sv["mutated"][:30]) for r in v["requirements"] for sv in r["survivors"]}
-        rooms = {str(r["id"]).split(".")[0] for r in v["requirements"] if r["verdict"] == "haunted"}
+        haunted = [r for r in v["requirements"] if r["verdict"] == "haunted"]
+        rooms = sorted({str(r["id"]).split(".")[0] for r in haunted}, key=int)
+        example = None
+        if haunted:
+            r = max(haunted, key=lambda r: len(r["survivors"]))
+            sv = r["survivors"][0]
+            major = str(r["id"]).split(".")[0]
+            example = {"room": major, "criterion": r["id"], "text": r["title"], **promises.get(major, {}),
+                       "file": sv["file"], "line": sv["line"], "original": sv["original"][:80], "mutated": sv["mutated"][:80]}
         shutil.copyfile(f, out / f.name)
-        steps.append({"file": f"./scans/{f.name}", "version": int(ver), "scan": int(k), "last": last,
+        steps.append({"file": f"./scans/{f.name}", "version": ver, "scan": k, "last": last,
                       "guarded": t.get("guarded", 0), "haunted": t.get("haunted", 0), "untested": t.get("untested", 0),
-                      "total": len(v["requirements"]), "bugs": len(bugs), "hauntedRooms": len(rooms)})
-    (PRODUCTS / name / "scans.json").write_text(json.dumps(steps, indent=2) + "\n")
-
+                      "total": len(v["requirements"]), "bugs": len(bugs), "hauntedRooms": len(rooms), "rooms": rooms,
+                      "example": example, "change": changes.get(ver) if k == 1 else None,
+                      "lessonsBefore": len([l for vv, ls in lessons.items() if vv < ver for l in ls]),
+                      "lessonsAfter": lessons.get(ver, []) if last else []})
+    (PRODUCTS / name / "scans.json").write_text(json.dumps({"app": name, "promises": promises, "steps": steps}, indent=2) + "\n")
 
 def read_versions(name):
     f = PRODUCTS / name / "versions.json"

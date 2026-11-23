@@ -97,13 +97,24 @@
   #welcome .rows { text-align: left; margin: 14px auto 18px; display: inline-block; font-size: 15px; line-height: 2; }
   #welcome .dot { display: inline-block; vertical-align: middle; margin-right: 10px; }
   #welcome button { all: unset; cursor: pointer; padding: 10px 22px; border-radius: 999px; background: #ff8a2a; color: #1a0f08; font-weight: 700; font-size: 14px; }
-  #timeline { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(560px, 92vw); z-index: 15; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(8px); padding: 10px 14px; font-size: 13px; }
-  #timeline .row { display: flex; align-items: center; gap: 10px; }
-  #timeline input[type=range] { flex: 1; accent-color: #ff8a2a; }
-  #timeline button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,0.08); font-size: 12px; }
-  #timeline .say { margin-top: 6px; color: var(--text); }
+  #timeline { position: fixed; left: 28px; bottom: 28px; width: min(440px, calc(100vw - 32px)); z-index: 15; background: rgba(14, 10, 22, 0.9); border: 1px solid rgba(255, 170, 90, 0.3); border-radius: 16px; backdrop-filter: blur(8px); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+  #timeline .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  #timeline .kick { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb070; }
+  #timeline .dots { display: flex; gap: 6px; }
+  #timeline .dots button { all: unset; cursor: pointer; width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+  #timeline .dots button.on { background: #ff8a2a; }
+  #timeline .t { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+  #timeline .say { color: #e8dccf; }
   #timeline .say b { color: #ffb070; }
-  body.inside #timeline, body:has(#detail[style*="block"]) #timeline { display: none; }
+  #timeline .ex { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(109, 255, 168, 0.07); border: 1px solid rgba(109, 255, 168, 0.25); font-size: 13px; }
+  #timeline .exh { font-weight: 700; color: #7dffb0; margin-bottom: 2px; }
+  #timeline .exc { color: #b9ad9f; margin-top: 4px; font-size: 12px; }
+  #timeline code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; background: rgba(0,0,0,0.35); padding: 1px 4px; border-radius: 4px; color: #f2e8dc; }
+  #timeline .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  #timeline .row button { all: unset; cursor: pointer; padding: 7px 16px; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 13px; }
+  #timeline .row button.go { background: #ff8a2a; color: #1a0f08; font-weight: 700; }
+  #timeline .row button:disabled { opacity: 0.35; cursor: default; }
+  body.inside #legend, body.inside #timeline, body:has(#detail[style*="block"]) #timeline { display: none; }
 
   @media (max-width: 820px) {
     #rooms { top: auto; height: 34vh; left: 16px; right: 16px; width: auto; bottom: 16px; }

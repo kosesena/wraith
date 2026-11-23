@@ -17,11 +17,13 @@ function clothify(mesh, uniforms, hold = null) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         uniform float uTime, uSpeed, uTurn, uTop, uBottom, uHeight, uHoldR;
-        uniform vec3 uHold;`)
+        uniform vec3 uHold;
+        varying float vCloth;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float h = clamp((uTop - transformed.y) / (uTop - uBottom), 0.0, 1.0);
         float w = smoothstep(0.22, 1.0, h) * smoothstep(uHoldR * 0.6, uHoldR * 2.6, distance(transformed, uHold));   // a wide, soft hand-off: a narrow one tore the cloth by the lantern
         float w2 = w * w;
+        vCloth = w;
         float A = uHeight;
         float phase = uTime * (2.4 + uSpeed * 3.5) - h * 7.0;
         float ripple = sin(phase + transformed.x / A * 6.0) * (0.055 + 0.05 * uSpeed)
@@ -34,10 +36,21 @@ function clothify(mesh, uniforms, hold = null) {
     // the inside of the shell, seen where the hem lifts, is plain cloth: the outer texture stretched
     // across it read as stripes
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vCloth;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.80, 0.78, 0.82);`)
+        float clothFix = 0.0;
+        if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.80, 0.78, 0.82);
+        // the texture is a patchwork atlas with black gaps between the islands; where the cloth moves,
+        // those gaps bled through its edges as dark scribbles, so dark texels there become plain cloth
+        else if (vCloth > 0.02) {
+          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          clothFix = smoothstep(0.16, 0.04, lum) * smoothstep(0.02, 0.2, vCloth);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.83, 0.87), clothFix);
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.05);`);
+        if (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.05);
+        else totalEmissiveRadiance = mix(totalEmissiveRadiance, emissive * vec3(0.86, 0.83, 0.87), clothFix);`);
   };
   mesh.material.needsUpdate = true;
 }

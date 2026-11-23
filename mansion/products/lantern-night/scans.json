@@ -1,74 +1,214 @@
-[
-  {
-    "file": "./scans/v1-scan1.json",
-    "version": 1,
-    "scan": 1,
-    "last": false,
-    "guarded": 49,
-    "haunted": 13,
-    "untested": 0,
-    "total": 62,
-    "bugs": 49,
-    "hauntedRooms": 4
+{
+  "app": "lantern-night",
+  "promises": {
+    "1": {
+      "name": "Ghost movement",
+      "story": "As a player, I want to float left and right along the bottom of the garden."
+    },
+    "2": {
+      "name": "Falling items",
+      "story": "As a player, I want sweets, bats and pumpkins to fall from the sky."
+    },
+    "3": {
+      "name": "Catching sweets",
+      "story": "As a player, I want to score points by catching sweets."
+    },
+    "4": {
+      "name": "Bats",
+      "story": "As a player, I want bats to be a danger I must avoid."
+    },
+    "5": {
+      "name": "Golden pumpkins",
+      "story": "As a player, I want a rare pumpkin to give me a life back."
+    },
+    "6": {
+      "name": "Streaks",
+      "story": "As a player, I want to be rewarded for catching sweets without a miss."
+    },
+    "7": {
+      "name": "Levels",
+      "story": "As a player, I want the night to get faster as I score."
+    },
+    "8": {
+      "name": "Pause",
+      "story": "As a player, I want to pause the game."
+    },
+    "9": {
+      "name": "Game over and best score",
+      "story": "As a player, I want to see my score and the best score when I lose."
+    },
+    "10": {
+      "name": "Touch and keyboard input",
+      "story": "As a phone player, I want to tap the left or right half of the screen to move."
+    },
+    "11": {
+      "name": "Determinism and purity",
+      "story": "As the shop's developer, I want the game to be reproducible so it can be tested."
+    },
+    "12": {
+      "name": "Halloween look",
+      "story": "As the shop owner, I want the game to look like our Halloween window."
+    },
+    "13": {
+      "name": "Ghost and lantern stay on screen",
+      "story": "As a player, I want the ghost and its lantern fully visible at both edges of the screen."
+    },
+    "14": {
+      "name": "Sharp drawing at the screen's real resolution",
+      "story": "As a player on a big or high-resolution (Retina) screen, I want the game drawn sharp at the screen's real pixel resolution, at every window size, without any change to how the game plays."
+    }
   },
-  {
-    "file": "./scans/v1-scan2.json",
-    "version": 1,
-    "scan": 2,
-    "last": false,
-    "guarded": 49,
-    "haunted": 13,
-    "untested": 0,
-    "total": 62,
-    "bugs": 30,
-    "hauntedRooms": 4
-  },
-  {
-    "file": "./scans/v1-scan3.json",
-    "version": 1,
-    "scan": 3,
-    "last": false,
-    "guarded": 49,
-    "haunted": 13,
-    "untested": 0,
-    "total": 62,
-    "bugs": 30,
-    "hauntedRooms": 4
-  },
-  {
-    "file": "./scans/v1-scan4.json",
-    "version": 1,
-    "scan": 4,
-    "last": true,
-    "guarded": 62,
-    "haunted": 0,
-    "untested": 0,
-    "total": 62,
-    "bugs": 0,
-    "hauntedRooms": 0
-  },
-  {
-    "file": "./scans/v2-scan1.json",
-    "version": 2,
-    "scan": 1,
-    "last": true,
-    "guarded": 67,
-    "haunted": 0,
-    "untested": 0,
-    "total": 67,
-    "bugs": 0,
-    "hauntedRooms": 0
-  },
-  {
-    "file": "./scans/v3-scan1.json",
-    "version": 3,
-    "scan": 1,
-    "last": true,
-    "guarded": 77,
-    "haunted": 0,
-    "untested": 0,
-    "total": 77,
-    "bugs": 0,
-    "hauntedRooms": 0
-  }
-]
+  "steps": [
+    {
+      "file": "./scans/v1-scan1.json",
+      "version": 1,
+      "scan": 1,
+      "last": false,
+      "guarded": 49,
+      "haunted": 13,
+      "untested": 0,
+      "total": 62,
+      "bugs": 49,
+      "hauntedRooms": 4,
+      "rooms": [
+        "8",
+        "9",
+        "10",
+        "12"
+      ],
+      "example": {
+        "room": "9",
+        "criterion": "9.4",
+        "text": "WHEN the game is over, THE page SHALL display the final score and the best score.",
+        "name": "Game over and best score",
+        "story": "As a player, I want to see my score and the best score when I lose.",
+        "file": "web/ui.ts",
+        "line": 22,
+        "original": "storage?.getItem",
+        "mutated": "storage.getItem"
+      },
+      "change": null,
+      "lessonsBefore": 0,
+      "lessonsAfter": []
+    },
+    {
+      "file": "./scans/v1-scan2.json",
+      "version": 1,
+      "scan": 2,
+      "last": false,
+      "guarded": 49,
+      "haunted": 13,
+      "untested": 0,
+      "total": 62,
+      "bugs": 30,
+      "hauntedRooms": 4,
+      "rooms": [
+        "8",
+        "9",
+        "10",
+        "12"
+      ],
+      "example": {
+        "room": "9",
+        "criterion": "9.4",
+        "text": "WHEN the game is over, THE page SHALL display the final score and the best score.",
+        "name": "Game over and best score",
+        "story": "As a player, I want to see my score and the best score when I lose.",
+        "file": "web/ui.ts",
+        "line": 24,
+        "original": "!/^\\d+$/.test(String(raw))",
+        "mutated": "false"
+      },
+      "change": null,
+      "lessonsBefore": 0,
+      "lessonsAfter": []
+    },
+    {
+      "file": "./scans/v1-scan3.json",
+      "version": 1,
+      "scan": 3,
+      "last": false,
+      "guarded": 49,
+      "haunted": 13,
+      "untested": 0,
+      "total": 62,
+      "bugs": 30,
+      "hauntedRooms": 4,
+      "rooms": [
+        "8",
+        "9",
+        "10",
+        "12"
+      ],
+      "example": {
+        "room": "9",
+        "criterion": "9.4",
+        "text": "WHEN the game is over, THE page SHALL display the final score and the best score.",
+        "name": "Game over and best score",
+        "story": "As a player, I want to see my score and the best score when I lose.",
+        "file": "web/ui.ts",
+        "line": 24,
+        "original": "!/^\\d+$/.test(String(raw))",
+        "mutated": "false"
+      },
+      "change": null,
+      "lessonsBefore": 0,
+      "lessonsAfter": []
+    },
+    {
+      "file": "./scans/v1-scan4.json",
+      "version": 1,
+      "scan": 4,
+      "last": true,
+      "guarded": 62,
+      "haunted": 0,
+      "untested": 0,
+      "total": 62,
+      "bugs": 0,
+      "hauntedRooms": 0,
+      "rooms": [],
+      "example": null,
+      "change": null,
+      "lessonsBefore": 0,
+      "lessonsAfter": [
+        "When code parses or validates an outside value (storage, input, network), test each rule with a value that breaks only that rule: junk before and after, whitespace, a newline, a sign, a decimal, an exponent, a hex prefix, empty, and a number just inside and just past the largest accepted one. Assert the exact result for each.",
+        "For every dependency that can be missing, null, undefined or throwing, write a separate test per case and assert the exact fallback; one test for the happy path leaves each null guard and optional chain unproven.",
+        "Give each test a literal title and loop over cases inside the test body, so a dynamic title never leaves it unable to cite its requirement."
+      ]
+    },
+    {
+      "file": "./scans/v2-scan1.json",
+      "version": 2,
+      "scan": 1,
+      "last": true,
+      "guarded": 67,
+      "haunted": 0,
+      "untested": 0,
+      "total": 67,
+      "bugs": 0,
+      "hauntedRooms": 0,
+      "rooms": [],
+      "example": null,
+      "change": "When the ghost is at the right edge, its lantern sticks out of the screen. Keep the ghost and its lantern fully visible at both edges.",
+      "lessonsBefore": 3,
+      "lessonsAfter": []
+    },
+    {
+      "file": "./scans/v3-scan1.json",
+      "version": 3,
+      "scan": 1,
+      "last": true,
+      "guarded": 77,
+      "haunted": 0,
+      "untested": 0,
+      "total": 77,
+      "bugs": 0,
+      "hauntedRooms": 0,
+      "rooms": [],
+      "example": null,
+      "change": "The game looks blurry on big and high-resolution (Retina) screens. Draw it sharp at the screen's real pixel resolution, at every size, without changing how the game plays.",
+      "lessonsBefore": 3,
+      "lessonsAfter": []
+    }
+  ]
+}

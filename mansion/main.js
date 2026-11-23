@@ -1155,47 +1155,89 @@ $('listBtn').addEventListener('click', () => {
   } else $('welcome').remove();
 }
 
-// the timeline: every scan of a delivered product, from the first check to the delivery, so the house
-// can be replayed: green windows turn warm one hunt at a time
+// the story: every scan of a delivered product, told step by step for someone who has never heard of
+// mutation testing. Each step says who did what, which promise was broken and by what hidden bug, and
+// the camera goes to that window. The presenter moves on with Next; nothing advances by itself.
 let timelineKey = '';
 async function showTimeline(manifestUrl, fromStart = false) {
   if (timelineKey === manifestUrl) return;
-  const steps = await fetch(manifestUrl, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const doc = await fetch(manifestUrl, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const steps = Array.isArray(doc) ? doc : doc?.steps;
   if (!Array.isArray(steps) || steps.length < 2) return;
   timelineKey = manifestUrl;
   const base = manifestUrl.slice(0, manifestUrl.lastIndexOf('/') + 1);
-  const say = (st, i) => {
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const tell = (st, i) => {
     const prev = steps[i - 1];
-    const what = st.scan === 1 ? (st.version === 1 ? 'First check' : `Version ${st.version}, after the customer's change: first check`)
-      : `After bug hunt ${st.scan - 1}`;
-    const found = st.bugs ? `<b>${st.bugs} bugs</b> hiding in ${st.hauntedRooms} ${st.hauntedRooms === 1 ? 'room' : 'rooms'}`
-      : '<b>no bugs hiding</b>, every promise kept';
-    const shipped = st.last && !st.bugs ? ` · version ${st.version} delivered` : '';
-    return `${what}: ${found}${shipped}`;
+    let title, body;
+    if (st.scan === 1 && st.version === 1) {
+      title = 'The first check';
+      body = `A shop ordered a Halloween game. Kiro's agents built it, and wrote tests that all said <i>"everything works"</i>. `
+        + `Then WRAITH broke the game on purpose, in small ways, to see whether the tests would notice. `
+        + (st.bugs ? `<b>${plural(st.bugs, 'time', 'times')} they did not.</b> ${plural(st.hauntedRooms, 'window turns', 'windows turn')} green: those promises are haunted.`
+          : '<b>The tests caught every one.</b>');
+    } else if (st.scan === 1) {
+      title = `Version ${st.version}: the customer asks for a change`;
+      body = `The customer said: <i>"${esc(st.change || 'a change')}"</i> The Scribe wrote it down as new promises and the Builder made it. `
+        + `Then WRAITH broke it again to test the tests. `
+        + (st.bugs ? `<b>${plural(st.bugs, 'bug', 'bugs')} slipped past.</b>` : `<b>Not one bug slipped past</b>${st.lessonsBefore ? `: this time the crew wrote its tests with the ${plural(st.lessonsBefore, 'lesson', 'lessons')} it learned before` : ''}.`);
+    } else {
+      const caught = prev ? prev.bugs - st.bugs : 0;
+      title = `The Bug Hunter, round ${st.scan - 1}`;
+      body = `The Bug Hunter, a Kiro agent, read the list of hidden bugs and wrote sharper tests. `
+        + (caught > 0 ? `<b>It caught ${caught}.</b> ` : '<b>This round caught none.</b> ')
+        + (st.bugs ? `${plural(st.bugs, 'bug is', 'bugs are')} still hiding.` : 'No bug is hiding any more: every window is warm.');
+    }
+    if (st.last && !st.bugs) body += ` The Night Watchman opened the gate: <b>version ${st.version} delivered</b>, with a proof page for the customer.`;
+    let more = '';
+    if (st.example) {
+      const e = st.example;
+      more = `<div class="ex"><div class="exh">Haunted promise: ${esc(e.name || `room ${e.room}`)}</div>`
+        + (e.story ? `<div>${esc(e.story)}</div>` : '')
+        + `<div class="exc">WRAITH changed <code>${esc(e.original)}</code> to <code>${esc(e.mutated)}</code> in ${esc(e.file)}, line ${e.line}. The game was now wrong, and every test still passed.</div></div>`;
+    }
+    if (st.lessonsAfter?.length) {
+      more += `<div class="ex"><div class="exh">The Gardener wrote ${plural(st.lessonsAfter.length, 'lesson', 'lessons')} for next time</div><div class="exc">${esc(st.lessonsAfter[0])}</div></div>`;
+    }
+    return { title, body, more };
   };
   let bar = $('timeline');
   if (!bar) { bar = document.createElement('div'); bar.id = 'timeline'; bar.className = 'hud'; document.body.append(bar); }
-  bar.innerHTML = `<div class="row"><button id="tlPlay" type="button">▶ Replay</button><input id="tlRange" type="range" min="0" max="${steps.length - 1}" value="${steps.length - 1}" step="1" aria-label="Scan"></div><div class="say" id="tlSay"></div>`;
-  const range = $('tlRange');
+  bar.innerHTML = `<div class="top"><span class="kick">The story</span><span class="dots" id="tlDots">${steps.map((_, k) => `<button type="button" data-k="${k}" aria-label="Step ${k + 1}"></button>`).join('')}</span></div>
+    <div class="t" id="tlTitle"></div><div class="say" id="tlSay"></div><div id="tlMore"></div>
+    <div class="row"><button id="tlBack" type="button">Back</button><button id="tlNext" type="button" class="go">Next</button></div>`;
+  let at = -1;
   const go = async (i) => {
-    range.value = String(i);
-    $('tlSay').innerHTML = `${i + 1} of ${steps.length} · ${say(steps[i], i)}`;
+    at = i;
+    const { title, body, more } = tell(steps[i], i);
+    $('tlTitle').textContent = `${i + 1}. ${title}`;
+    $('tlSay').innerHTML = body;
+    $('tlMore').innerHTML = more;
+    [...$('tlDots').children].forEach((d, k) => d.classList.toggle('on', k === i));
+    $('tlBack').disabled = i === 0;
+    $('tlNext').textContent = i === steps.length - 1 ? 'Start again' : 'Next';
     const v = await fetch(base + steps[i].file.replace(/^\.\//, ''), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-    if (v && Number(range.value) === i) rebuildRooms(groupByRequirement(v));
+    if (!v || at !== i) return;
+    rebuildRooms(groupByRequirement(v));
+    // the camera goes to the window the step talks about, and back to the whole house when all is well
+    const room = steps[i].example && rooms.find((r) => String(r.req.id) === String(steps[i].example.room));
+    if (mode === 'overview') {
+      if (room) flyTo(room.center.clone().add(new THREE.Vector3(1.2, 0.3, 7)), room.center.clone().add(new THREE.Vector3(0.6, -1.2, 0)));
+      else flyTo(HOME.pos.clone(), HOME.target.clone());
+    }
   };
-  range.addEventListener('input', () => go(Number(range.value)));
-  let playing = null;
-  $('tlPlay').addEventListener('click', () => {
-    if (playing) { clearInterval(playing); playing = null; $('tlPlay').textContent = '▶ Replay'; return; }
-    let i = 0; go(i); $('tlPlay').textContent = '■ Stop';
-    playing = setInterval(() => {
-      i += 1;
-      if (i >= steps.length) { clearInterval(playing); playing = null; $('tlPlay').textContent = '▶ Replay'; return; }
-      go(i);
-    }, 2200);
-  });
+  $('tlBack').addEventListener('click', () => at > 0 && go(at - 1));
+  $('tlNext').addEventListener('click', () => go(at >= steps.length - 1 ? 0 : at + 1));
+  $('tlDots').addEventListener('click', (e) => { const k = e.target?.dataset?.k; if (k !== undefined) go(Number(k)); });
   if (fromStart) go(0);
-  else $('tlSay').innerHTML = `${steps.length} of ${steps.length} · ${say(steps[steps.length - 1], steps.length - 1)}`;
+  else {
+    at = steps.length - 1;
+    const { title, body } = tell(steps[at], at);
+    $('tlTitle').textContent = `${at + 1}. ${title}`; $('tlSay').innerHTML = body;
+    [...$('tlDots').children].forEach((d, k) => d.classList.toggle('on', k === at));
+    $('tlNext').textContent = 'Start again'; $('tlBack').disabled = false;
+  }
 }
 if (params.get('scans')) showTimeline(params.get('scans'), true);   // a replay link starts at the first check
 
