@@ -911,9 +911,9 @@ async function buildYard() {
       // breaking through the west wall, a frost wraith leaning on the east wall, Emberjack on the roof
       if (front) {
         const fz = front.point.z;
-        yardModel('emerald-witch', 2.5, -5.3, fz + 0.5, 0, { y: 4.4, glow: 0.3 });
-        yardModel('window-ghost', 2.2, -3.2, fz + 0.4, 0, { y: 0.9, glow: 0.2,
-          tick: (o, t) => { const k = Math.max(0, Math.sin(t * 0.7)); o.position.z = fz + 0.4 + k * k * 0.9; } });
+        yardModel('emerald-witch', 2.3, -5.203, fz + 0.5, 0, { y: 5.15, glow: 0.3 });   // window F2-1 (assets/rooms.json)
+        yardModel('window-ghost', 2.5, -3.094, fz + 0.35, 0, { y: 1.75, glow: 0.4, tilt: [0.38, 0],
+          tick: (o, t) => { const k = Math.max(0, Math.sin(t * 0.7)); o.position.z = fz + 0.35 + k * k * 0.8; o.rotation.x = 0.38 + k * 0.15; } });
       }
       const midZ = (houseBox.min.z + houseBox.max.z) / 2;
       const west = hitAt(-30, 4.5, midZ, new THREE.Vector3(1, 0, 0));
