@@ -1,5 +1,5 @@
 // Halloween dressing for the front of the house:
-// - witch hats floating over the garden path, each with a candle bobbing under its brim
+// - witch hats floating over the garden path
 // - an arch of carved jack-o'-lanterns over the porch steps, their faces lit from inside
 // - glowing jack-o'-lanterns along the garden path and neon bat-winged skeletons on stakes
 // - a skeleton hand for the front door handle
@@ -116,43 +116,28 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
   const { cone, brim, band } = hatGeometry();
   const hatMat = new THREE.MeshStandardMaterial({ color: 0x1b1222, roughness: 0.75, metalness: 0.05 });
   const bandMat = new THREE.MeshStandardMaterial({ color: 0x6b2bd0, roughness: 0.5 });
-  const waxMat = new THREE.MeshStandardMaterial({ color: 0xf1e6cf, roughness: 0.8 });
-  const flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.22).multiplyScalar(3), toneMapped: false });
   const z0 = doorZ + 6.2, z1 = yardZFront - 1.6;
   const spots = [];
   for (let i = 0; i < 4; i++) { const z = z0 + ((z1 - z0) * (i + 0.5)) / 4; spots.push([-1.9, z], [1.9, z + 1.1]); }
   const N = spots.length;
   const mk = (geo, m) => { const im = new THREE.InstancedMesh(geo, m, N); im.castShadow = true; im.frustumCulled = false; scene.add(im); return im; };
   const hatCone = mk(cone, hatMat), hatBrim = mk(brim, hatMat), hatBand = mk(band, bandMat);
-  const wax = mk(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 10), waxMat);
-  const flame = mk(new THREE.SphereGeometry(0.028, 10, 8).scale(1, 1.9, 1), flameMat);
-  [wax, flame].forEach((m) => { m.castShadow = false; });
   // each hat drifts on its own slow loop over the garden (a squashed figure-of-eight), well above head height
   const hats = spots.map(([x, z], i) => ({ x, z, y: 3.4 + (i % 3) * 0.7, phase: i * 1.37, spin: (i % 2 ? 1 : -1) * (0.18 + 0.05 * (i % 3)), tilt: 0.14 + 0.05 * (i % 2),
     cx: (i % 2 ? 1 : -1) * (5 + (i % 4) * 2.2), cz: z0 + 2 + (i % 4) * 2.6, rx: 4.5 + (i % 3) * 2, rz: 3 + (i % 2) * 2, sp: 0.07 + (i % 4) * 0.018 }));
-  // two warm lights shared by all the candles: hats on the left and on the right
-  const hatLights = [0, 1].map((k) => {
-    const l = new THREE.PointLight(0xffa24a, 2.2, 9, 1.6); scene.add(l);
-    yardLamps.push({ l, phase: k * 2.3, base: 2.2, fast: true }); return l;
-  });
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), hatSize = new THREE.Vector3(0.72, 0.72, 0.72), v = new THREE.Vector3();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), hatSize = new THREE.Vector3(0.72, 0.72, 0.72), v = new THREE.Vector3();
   yardTicks.push((t) => {
     hats.forEach((h, i) => {
       const a = t * h.sp + h.phase;
       h.x = h.cx + Math.sin(a) * h.rx; h.z = h.cz + Math.sin(a * 2) * h.rz * 0.6;
       const y = h.y + Math.sin(t * 0.9 + h.phase) * 0.25;
-      if (i < 2) hatLights[i].position.set(h.x, y - 0.6, h.z);
       e.set(Math.sin(t * 0.6 + h.phase) * h.tilt, t * h.spin + h.phase, Math.cos(t * 0.5 + h.phase) * h.tilt * 0.7);
       q.setFromEuler(e);
       m4.compose(v.set(h.x, y, h.z), q, hatSize);
       hatCone.setMatrixAt(i, m4); hatBrim.setMatrixAt(i, m4);
       m4.compose(v.set(h.x, y + 0.025, h.z), q, hatSize); hatBand.setMatrixAt(i, m4);
-      const cy = y - 0.42 + Math.sin(t * 1.3 + h.phase * 2) * 0.05;
-      m4.compose(v.set(h.x, cy, h.z), q.identity(), one); wax.setMatrixAt(i, m4);
-      const fl = 0.85 + 0.25 * Math.sin(t * 14 + i) * Math.sin(t * 6.3 + i * 2);
-      m4.compose(v.set(h.x, cy + 0.11, h.z), q, v.clone().set(fl, fl * 1.1, fl)); flame.setMatrixAt(i, m4);
     });
-    [hatCone, hatBrim, hatBand, wax, flame].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    [hatCone, hatBrim, hatBand].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
   });
 
   // ---- an arch of jack-o'-lanterns over the porch steps ----

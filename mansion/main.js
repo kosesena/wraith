@@ -139,8 +139,10 @@ const moonTex = (() => {
   // noise, bright highlands, and craters with a shadowed wall and a lit rim
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'), R = S * 0.34, cx = S / 2, cy = S / 2;
-  const halo = g.createRadialGradient(cx, cy, R * 0.95, cx, cy, S / 2);
-  halo.addColorStop(0, 'rgba(255,160,70,0.5)'); halo.addColorStop(0.35, 'rgba(255,120,40,0.16)'); halo.addColorStop(1, 'rgba(255,100,30,0)');
+  // a faint, wide glow that fades out with no visible edge, like moonlight in a hazy sky
+  const halo = g.createRadialGradient(cx, cy, R * 0.98, cx, cy, S / 2);
+  halo.addColorStop(0, 'rgba(255,226,180,0.16)'); halo.addColorStop(0.2, 'rgba(255,214,165,0.08)');
+  halo.addColorStop(0.5, 'rgba(255,205,155,0.03)'); halo.addColorStop(1, 'rgba(255,200,150,0)');
   g.fillStyle = halo; g.fillRect(0, 0, S, S);
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const N = 64, grid = Array.from({ length: N * N }, rnd);
@@ -184,7 +186,7 @@ const moonTex = (() => {
 const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true }));
 // the real moon: a NASA-derived surface map (three.js examples) on a sphere, tinted to a harvest
 // orange and lit from the side, in front of the painted halo
-const moonBall = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.55, 0.86, 0.42), fog: false }));
+const moonBall = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.22, 1.04, 0.8), fog: false }));
 new THREE.TextureLoader().load('./assets/textures/moon.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; moonBall.material.map = t; moonBall.material.needsUpdate = true; });
 moonBall.rotation.y = -Math.PI / 2;   // the familiar near side towards the house
 scene.add(moonBall);
@@ -210,7 +212,7 @@ const witchTex = silhouette((g, w, h) => {
   g.beginPath(); g.moveTo(w * 0.52, h * 0.58); g.lineTo(w * 0.5, h * 0.78); g.stroke();                                     // leg
 });
 const flyer = new THREE.Sprite(new THREE.SpriteMaterial({ map: witchTex, fog: false, depthWrite: false, transparent: true }));
-flyer.scale.set(14, 7, 1); flyer.visible = false; scene.add(flyer);
+flyer.scale.set(10, 5, 1); flyer.renderOrder = 2; flyer.visible = false; scene.add(flyer);
 const batTex = silhouette((g, w, h) => {
   const x = w / 2, y = h / 2, s = h / 40;
   g.beginPath(); g.moveTo(x, y);
@@ -228,10 +230,10 @@ function moonTick(t) {
   // the witch crosses every 26 s, rising slightly, bobbing on her broom
   const k = (t % 26) / 9;
   flyer.visible = k < 1;
-  if (flyer.visible) flyer.position.set(m.x - 48 + k * 96, m.y - 8 + k * 12 + Math.sin(t * 3) * 0.6, m.z + 2);
+  if (flyer.visible) flyer.position.set(m.x - 48 + k * 96, m.y - 8 + k * 12 + Math.sin(t * 3) * 0.6, m.z + 26);
   moonBats.forEach((b) => {
     const { r, sp, ph, s } = b.userData, a = t * sp + ph;
-    b.position.set(m.x + Math.cos(a) * r, m.y + Math.sin(a * 1.3) * r * 0.5, m.z + 3);
+    b.position.set(m.x + Math.cos(a) * r, m.y + Math.sin(a * 1.3) * r * 0.5, m.z + 24 + (b.userData.ph % 3));
     b.scale.set(s * (0.55 + 0.45 * Math.abs(Math.sin(t * 9 + ph))), s * 0.5, 1);   // wings beat
   });
 }
