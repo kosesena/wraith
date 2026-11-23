@@ -5,6 +5,7 @@
 | Mansion exterior (`assets/mansion.glb`) | Generated with Meshy (image-to-3d, meshy-7.1) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan): "Model created with Meshy" |
 | Mutant specter (`assets/specter.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
 | Lantern ghost (`assets/ghost.glb`) | Generated with Meshy (smart topology t2.5) from our own concept | WRAITH | CC BY 4.0 (Meshy free plan) |
+| Anatomy skull on the Warden's desk (`assets/props/anatomy-skull.glb`) | "Anatomy Skull (Skull's Bones)" from the Meshy community, simplified to 56k triangles with draco and WebP textures | szgdgergo (meshy.ai) | CC0 |
 | Wraith Warden (`assets/bots/warden.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 | Butler bot (`assets/bots/butler.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |
 | Night Watchman bot (`assets/bots/watchman.glb`) | Generated with Meshy (smart topology t2.5 + n1) on Kiro's ghost (kiro.dev icon) with our own costumes | WRAITH | see Meshy plan licence |

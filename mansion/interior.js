@@ -2744,6 +2744,21 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       }).catch(() => {});
       // the bot's work corner against the east wall, under its portrait
       workDesk(W, b.x[1] - 0.42, crewCZ - 0.7, -Math.PI / 2, b, requirements, fx);
+      if (b.key === 'warden') {
+        // on the Warden's desk: a colour-coded anatomy skull, every bone its own colour, the way WRAITH
+        // takes an app apart into requirements (CC0, by szgdgergo on Meshy; see CREDITS.md)
+        loader.loadAsync('./assets/props/anatomy-skull.glb').then((gl) => {
+          const sk = gl.scene, box = new THREE.Box3().setFromObject(sk), size = box.getSize(new THREE.Vector3());
+          sk.scale.setScalar(0.24 / Math.max(size.y, 1e-3));
+          const b2 = new THREE.Box3().setFromObject(sk), c = b2.getCenter(new THREE.Vector3());
+          sk.position.set(-c.x, -b2.min.y, -c.z);
+          sk.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          const holder = new THREE.Group(), deskTop = new THREE.Group();
+          deskTop.position.set(b.x[1] - 0.42, 0, crewCZ - 0.7); deskTop.rotation.y = -Math.PI / 2;
+          holder.position.set(-0.52, 0.775, -0.1); holder.rotation.y = 0.55;
+          holder.add(sk); deskTop.add(holder); W.add(deskTop);
+        }).catch(() => {});
+      }
       const tx = b.x[1] - 0.6, tz = crewCZ + 0.9;
       roundTable(W, tx, tz);
       place(W, props, 'candle3', tx - 0.25, 0.75, tz, 0.3);
