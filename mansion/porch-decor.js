@@ -61,7 +61,7 @@ function pumpkinParts() {
     for (let i = 8; i >= 0; i--) c.lineTo(cx - 62 + i * 15.5, cy + 30 + Math.sin((i / 8) * Math.PI) * 10);
     c.fill();
   });
-  const mat = new THREE.MeshStandardMaterial({ map: skin, emissive: 0xff9a2a, emissiveMap: face, emissiveIntensity: 2.4, roughness: 0.6 });
+  const mat = new THREE.MeshStandardMaterial({ map: skin, emissive: 0xff9a2a, emissiveMap: face, emissiveIntensity: 1.3, roughness: 0.6 });
   const stem = new THREE.CylinderGeometry(0.035, 0.06, 0.16, 8); stem.translate(0, 0.44, 0);
   return { body: g, stem, mat };
 }
@@ -178,7 +178,7 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
   });
   obstacles.push({ x: -W - 0.15, z: archZ, r: 0.55 }, { x: W + 0.15, z: archZ, r: 0.55 });
   // the faces flicker as if the candles inside them gutter
-  yardTicks.push((t) => { mat.emissiveIntensity = 2.2 + 0.35 * Math.sin(t * 11) * Math.sin(t * 4.3); });
+  yardTicks.push((t) => { mat.emissiveIntensity = 1.15 + 0.3 * Math.sin(t * 11) * Math.sin(t * 4.3); });   // guttering candles
 
   // ---- the garden path: lanterns along both edges, neon bat-winged skeletons on stakes ----
   const lanterns = [];
@@ -197,7 +197,7 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
   const figs = [];
   for (let z = doorZ + 7.0; z < yardZFront - 1.5; z += 3.2) figs.push([-2.35, z], [2.35, z + 1.6]);
   figs.forEach(([x, z]) => obstacles.push({ x, z, r: 0.4 }));
-  const purple = new THREE.PointLight(0xa45cff, 3, 10, 1.6); purple.position.set(0, 1.6, (doorZ + 7 + yardZFront) / 2); scene.add(purple);
+  const purple = new THREE.PointLight(0x8a5cd6, 1.2, 9, 1.6); purple.position.set(0, 1.6, (doorZ + 7 + yardZFront) / 2); scene.add(purple);
   const CLIPS = ['beckon', 'dance', 'wave', 'flap', 'chatter'];
   loader.loadAsync('./assets/props/bat-skeleton.glb').then((g) => {
     const mixers = [];
@@ -206,7 +206,7 @@ export function decoratePorch({ scene, loader, doorZ, porchAt, doorHinge, knob, 
       m.castShadow = true;
       const mt = m.material;
       if (mt.emissive && mt.emissive.r > 0.9 && mt.emissive.g < 0.2) mt.emissiveIntensity = 6;   // the eyes
-      else if (mt.emissive && mt.emissive.b > 0.5) mt.emissiveIntensity = mt.transparent ? 1.4 : 1.8;
+      else if (mt.emissive && mt.emissive.b > 0.5) { mt.emissiveIntensity = mt.transparent ? 0.45 : 0.6; mt.color?.multiplyScalar(0.55); }   // faded, not neon
     });
     figs.forEach(([x, z], i) => {
       const s = g.scene.clone(true);

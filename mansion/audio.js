@@ -1,5 +1,6 @@
-// All sound is synthesised in the browser (no recordings, nothing to license):
-// a low haunted drone with wind and a slow minor music box, plus a door creak.
+// The drone, the music box and the door creak are synthesised in the browser. On top of them the garden
+// plays sound effects made with ElevenLabs (scripts/sfx.py): howling wind, distant whispers, a breath close
+// by and a window ghost's shriek. Everything goes through the one master gain, so Sound off silences all.
 let ctx = null, master = null, reverb = null, started = false, muted = true;   // silent until the viewer turns sound on
 
 function impulse(seconds = 3.5, decay = 2.6) {
@@ -90,10 +91,42 @@ function ambience() {
   setTimeout(musicBox, 3000);
 }
 
+const sfx = {};   // name -> decoded AudioBuffer
+function loadSfx(name) {
+  if (sfx[name] !== undefined) return;
+  sfx[name] = null;
+  fetch(`./assets/sfx/${name}.mp3`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { sfx[name] = b; }).catch(() => {});
+}
+// play a loaded effect once; pan -1..1 places it left or right of the listener
+export function playSfx(name, { gain = 0.5, pan = 0, wet = 0.3 } = {}) {
+  if (!ctx || !sfx[name]) return;
+  const src = ctx.createBufferSource(); src.buffer = sfx[name];
+  const g = ctx.createGain(); g.gain.value = gain;
+  const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
+  src.connect(g).connect(p); p.connect(master);
+  if (wet) { const w = ctx.createGain(); w.gain.value = wet; p.connect(w).connect(reverb); }
+  src.start();
+}
+function gardenSfx() {
+  ['wind', 'whispers', 'breath', 'shriek'].forEach(loadSfx);
+  // the recorded wind loops under the synthesised one
+  const loopWind = () => {
+    if (!sfx.wind) { setTimeout(loopWind, 500); return; }
+    const src = ctx.createBufferSource(); src.buffer = sfx.wind; src.loop = true;
+    const g = ctx.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 6);
+    src.connect(g).connect(master); src.start();
+  };
+  loopWind();
+  // now and then, whispers from somewhere in the dark, never twice from the same side
+  let side = 1;
+  const whisper = () => { side = -side; playSfx('whispers', { gain: 0.22, pan: side * (0.4 + Math.random() * 0.5), wet: 0.6 }); setTimeout(whisper, 26000 + Math.random() * 30000); };
+  setTimeout(whisper, 14000);
+}
+
 export function startAudio() {
   if (!ensure()) return;
   if (ctx.state === 'suspended') ctx.resume();
-  if (!started) { started = true; ambience(); }
+  if (!started) { started = true; ambience(); gardenSfx(); }
 }
 
 export function setMuted(v) {

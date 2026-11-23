@@ -11,7 +11,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createInterior } from './interior.js';
 import { createGhost, Input, Walker } from './ghost.js';
-import { startAudio, creak, thunder, cackle, setMuted, isMuted } from './audio.js';
+import { startAudio, creak, thunder, cackle, setMuted, isMuted, playSfx } from './audio.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { addBats, addLeaves, candleCluster, cornerWeb, addWitch, addWitchFlyby } from './halloween.js';
 import { createCat } from './companion.js';
@@ -635,7 +635,7 @@ $('enterBtn').addEventListener('click', () => toYard());
 $('leaveBtn').addEventListener('click', () => (mode === 'inside' ? stepOutside() : toOverview()));
 $('walkIn').addEventListener('click', () => toInside(active));
 const mute = $('muteBtn');
-mute.addEventListener('click', () => { setMuted(!isMuted()); mute.textContent = isMuted() ? 'Sound off' : 'Sound on'; });
+mute.addEventListener('click', () => { setMuted(!isMuted()); if (!isMuted()) startAudio(); mute.textContent = isMuted() ? 'Sound off' : 'Sound on'; });   // the click is the gesture the browser needs
 
 // floor height of the porch path in front of the door (the ghost floats, so this only needs to be close)
 function porchAt(z) {
@@ -819,11 +819,15 @@ async function buildYard() {
       return { holder, model: m, gltf: g };
     }).catch(() => null);
     // reapers and monsters slowly turn to watch the ghost while it is near, then look back to the path
+    let lastBreath = 0;
     const watch = (x, z, rest, range = 14) => { let f = rest; return (o) => {
       if (!yard) return;
       const dx = yard.pos.x - x, dz = yard.pos.z - z;
-      const want = Math.hypot(dx, dz) < range ? Math.atan2(dx, dz) : rest;
+      const d = Math.hypot(dx, dz), want = d < range ? Math.atan2(dx, dz) : rest;
       f += Math.atan2(Math.sin(want - f), Math.cos(want - f)) * 0.02;
+      // close enough to touch: a slow breath, from its side (one at a time, never constantly)
+      const now = performance.now();
+      if (d < 3.2 && now - lastBreath > 14000) { lastBreath = now; playSfx('breath', { gain: 0.55, pan: -dx / 4, wet: 0.2 }); }
       o.rotation.y = f;
     }; };
     yardModel('big-tree', 10, -15.5, 6.5, 0.4, { block: 1.4, glow: 0, tint: [0.42, 0.46, 0.55] });
@@ -844,12 +848,11 @@ async function buildYard() {
     yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, glow: 0.06, tint: [0.4, 0.44, 0.46], tick: ((look) => (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; look(o); })(watch(13.5, 3.5, -1.0)) });
     yardModel('reaper', 4.6, 8.5, 17.0, -0.4, { block: 0.9, tick: watch(8.5, 17.0, -0.4) });
     yardModel('harbinger-desolation', 4.2, -6.5, 18.0, 0.3, { block: 0.9, tick: watch(-6.5, 18.0, 0.3) });
-    // a coven in the garden: each witch turns to watch the ghost (all Meshy community, CC0)
-    [['lantern-witch', 2.4, 3.4, 17.6, -0.3], ['magenta-witch', 2.3, 17.5, 16.0, -2.4], ['hollow-witch', 2.2, 5.2, 11.5, -0.6],
-      ['robed-witch', 2.3, -17.0, 13.0, 2.2], ['hooded-cauldron-witch', 2.0, -16.5, 4.0, 1.6], ['three-witches', 2.3, 16.0, -1.5, -1.4],
-      ['cat-witch', 2.2, -4.5, 13.8, 0.5], ['harvest-witch', 2.6, 18.6, 3.0, -1.6], ['skull-staff-witch', 2.3, -18.8, 8.5, 1.6],
-      ['pumpkin-bearer-witch', 2.3, 9.8, 9.0, -0.9], ['pumpkin-trio', 2.1, -14.5, -9.5, 1.0], ['barovian-witch', 2.3, 11.5, 13.0, -0.8]]
-      .forEach(([n, h, x, z, r]) => yardModel(n, h, x, z, r, { block: 0.6, glow: 0.12, tick: watch(x, z, r) }));
+    // a few witches, half seen in the fog and among the trees at the garden's edges; each turns to watch
+    // the ghost (Meshy community, CC0). Fewer and further is scarier than a crowd
+    [['lantern-witch', 2.4, 3.4, 17.6, -0.3], ['three-witches', 2.3, 17.6, -9.5, -1.2], ['hooded-cauldron-witch', 2.0, -17.5, 4.5, 1.6],
+      ['robed-witch', 2.3, -19.2, 13.8, 2.3], ['skull-staff-witch', 2.3, -19.0, -3.0, 1.4], ['pumpkin-trio', 2.1, -14.5, -10.5, 0.9]]
+      .forEach(([n, h, x, z, r]) => yardModel(n, h, x, z, r, { block: 0.6, glow: 0.04, tick: watch(x, z, r) }));
     // the bony witch keeps the door, across the porch from the cat
     yardModel('skeleton-witch', 1.9, -1.8, doorZ + 1.5, 0.3, { y: porchAt(doorZ + 1.5), block: 0.4, glow: 0.12 });
     // PumpKing rocks on his throne
@@ -888,8 +891,18 @@ async function buildYard() {
       if (front) {
         const fz = front.point.z;
         yardModel('emerald-witch', 2.3, -5.203, fz + 0.5, 0, { y: 5.15, glow: 0.3 });   // window F2-1 (assets/rooms.json)
-        yardModel('window-ghost', 2.5, -3.094, fz + 0.35, 0, { y: 1.75, glow: 0.4, tilt: [0.38, 0],
-          tick: (o, t) => { const k = Math.max(0, Math.sin(t * 0.7)); o.position.z = fz + 0.35 + k * k * 0.8; o.rotation.x = 0.38 + k * 0.15; } });
+// the ghost in the window waits, pressed back against the glass, until Kiro passes below; then it
+        // lunges out once with a shriek, and will not do it again for a while
+        let lunge = -1e9;
+        yardModel('window-ghost', 2.5, -3.094, fz + 0.1, 0, { y: 1.75, glow: 0.3, tilt: [0.1, 0],
+          tick: (o, t) => {
+            const now = performance.now();
+            if (yard && now - lunge > 30000 && Math.hypot(yard.pos.x + 3.1, yard.pos.z - (fz + 3)) < 4.5) { lunge = now; playSfx('shriek', { gain: 0.7, pan: -0.3, wet: 0.35 }); }
+            const a = (now - lunge) / 1000, k = a < 0.25 ? a / 0.25 : a < 1.6 ? 1 : a < 2.6 ? 1 - (a - 1.6) : 0;
+            const e = k * k * (3 - 2 * k);
+            o.position.z = fz + 0.1 + e * 1.3; o.rotation.x = 0.1 + e * 0.45;
+            o.position.y = 1.75 + Math.sin(t * 1.3) * 0.03;
+          } });
       }
       const midZ = (houseBox.min.z + houseBox.max.z) / 2;
       // and a wraith breaking out through the window at the very top of the tower (T-1 in assets/rooms.json),
