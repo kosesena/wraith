@@ -831,8 +831,19 @@ async function buildYard() {
     // a weathered picnic table with a skeleton passed out across it
     yardModel('picnic-table', 0.85, -12.5, 1.0, 0.25, { block: 1.3 }).then((r) => {
       if (!r) return;
-      const top = new THREE.Box3().setFromObject(r.holder).max.y;
-      yardModel('bench-skeleton', 1.75, -12.5, 1.0, 0.25 + Math.PI / 2, { y: top - 0.05, tilt: [-Math.PI / 2 + 0.08, 0.15] });
+      // sitting on the bench, passed out face-down on the table, arms sprawled across it (bones posed
+      // by hand: the rigged skeleton has no sitting clip)
+      const off = 0.8;
+      yardModel('bench-skeleton', 1.75, -12.5 + Math.sin(0.25) * off, 1.0 + Math.cos(0.25) * off, 0.25 + Math.PI, { y: -0.42 }).then((sk) => {
+        if (!sk) return;
+        const POSE = { LeftUpLeg: [-1.5, 0, 0.1], RightUpLeg: [-1.5, 0, -0.1], LeftLeg: [1.5, 0, 0], RightLeg: [1.5, 0, 0],
+          Spine: [0.6, 0, 0], Spine2: [0.5, 0, 0.05], Neck: [0.3, 0, 0], Head: [0.2, 0.5, 0.35],
+          LeftArm: [-0.5, 0, -0.9], RightArm: [-0.5, 0, 0.9] };
+        sk.model.traverse((o) => {
+          const p = o.isBone && POSE[o.name.replace('mixamorig', '')];
+          if (p) { o.rotateX(p[0]); o.rotateY(p[1]); o.rotateZ(p[2]); }
+        });
+      });
     });
     // by the front door, the witch cat in her cauldron; the witch's broom lies by her bubbling cauldron
     // among the graves (the BOO ghost greets visitors in the hall, inside)
