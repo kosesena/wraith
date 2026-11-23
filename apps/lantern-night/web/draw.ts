@@ -8,6 +8,7 @@ import {
   levelBannerText,
   overlay as overlayOf,
   streakPopupText,
+  type Backing,
   type Fx,
 } from './ui.js';
 
@@ -226,8 +227,9 @@ function overlay(title: string, lines: string[]): void {
   lines.forEach((l, i) => text(l, WORLD.width / 2, 315 + i * 30, FX.hudFontSize, CREAM, 'center'));
 }
 
-export function draw(context: CanvasRenderingContext2D, state: State, fx: Fx): void {
+export function draw(context: CanvasRenderingContext2D, state: State, fx: Fx, backing: Pick<Backing, 'scaleX' | 'scaleY'> = { scaleX: 1, scaleY: 1 }): void {
   ctx = context;
+  ctx.setTransform(backing.scaleX, 0, 0, backing.scaleY, 0, 0); // [R14.6] World units fill the backing surface
   time = fx.time;
   drawSky();
   for (const it of state.items) {

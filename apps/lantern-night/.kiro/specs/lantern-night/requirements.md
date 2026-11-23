@@ -148,3 +148,22 @@ A Halloween browser game for Moonlit Sweets. A ghost with a lantern catches fall
 13.3 WHEN the Ghost x is 24, THE page SHALL draw the Ghost box with its left edge at x = 0 or more.
 13.4 WHEN the input direction would move the Ghost beyond 24 or 331, THE Engine SHALL clamp the Ghost x to that bound and keep the movement speed of 240 × dt units for every move that stays inside the range.
 13.5 WHEN a new game starts, THE Engine SHALL place the Ghost at x = 180 (unchanged from 1.6).
+
+### Requirement 14: Sharp drawing at the screen's real resolution
+
+**User story:** As a player on a big or high-resolution (Retina) screen, I want the game drawn sharp at the screen's real pixel resolution, at every window size, without any change to how the game plays.
+
+**Glossary additions:** *CSS size* is the width and height in CSS pixels at which the canvas is shown (kept at the 360 by 640 ratio by 10.6). *Device pixel ratio* is the number of device pixels per CSS pixel reported by the browser (`window.devicePixelRatio`). *Backing size* is the width and height in pixels of the canvas drawing surface (`canvas.width` and `canvas.height`).
+
+14.1 THE page SHALL set the Backing size to the CSS size × the device pixel ratio, each side rounded to the nearest whole pixel and at least 1.
+14.2 WHEN the page starts, THE page SHALL set the Backing size before the first frame is drawn.
+14.3 WHEN the window is resized or the canvas CSS size changes, THE page SHALL recompute the Backing size and redraw the current state.
+14.4 WHEN the device pixel ratio changes (for example the window moves to another screen or the page zoom changes), THE page SHALL recompute the Backing size and redraw the current state.
+14.5 IF the device pixel ratio is missing, not finite or not greater than 0, THEN THE page SHALL use a device pixel ratio of 1 and keep running.
+14.6 THE page SHALL draw in World units (360 by 640), scaling them to the Backing size so the World fills the whole canvas, with the same layout, sizes, colours and positions as at the Backing size 360 by 640.
+14.7 WHILE the game is paused or over, THE page SHALL keep drawing the frozen state sharp at the current Backing size, including the overlay texts.
+14.8 THE page SHALL leave the Engine, its state, `step`, and every value in Requirements 1 to 9, 11 and 13 unchanged; the Engine SHALL receive the same `dt` and inputs whatever the Backing size.
+14.9 THE page SHALL keep the CSS size rule of 10.6, and SHALL keep pointer positions mapped to left half or right half (10.1, 10.2) from the CSS size of the canvas, so input behaves the same at every device pixel ratio.
+14.10 THE page SHALL keep the decision of the Backing size (14.1, 14.5) in `web/ui.ts` as a pure function, and `web/draw.ts` and `web/main.ts` SHALL only apply it (12.6).
+
+*Contradiction note:* no existing criterion is contradicted or weakened. 10.6 and 12.1 to 12.5 stay as written. Only the design detail "one `<canvas width="360" height="640">`" changes: those attributes become the starting Backing size and the page overrides them (see design.md).

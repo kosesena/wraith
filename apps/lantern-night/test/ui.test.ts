@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, type State } from '../src/engine.js';
 import {
+  backingSize,
   applyEvents,
   events,
   hud,
@@ -328,5 +329,32 @@ describe('ui: effect timers', () => {
     const old = fx({ hitFlash: 0.3, time: 1 });
     expect(tickFx(old, 'paused', 0.05)).toBe(old);
     expect(tickFx(old, 'over', 0.05)).toBe(old);
+  });
+});
+
+describe('ui: backing size', () => {
+  it('multiplies the CSS size by the ratio and rounds each side [R14.1]', () => {
+    expect(backingSize(360, 640, 2)).toEqual({ width: 720, height: 1280, scaleX: 2, scaleY: 2 });
+    expect(backingSize(360, 640, 1)).toEqual({ width: 360, height: 640, scaleX: 1, scaleY: 1 });
+    expect(backingSize(412.4, 733.2, 1.5)).toEqual({ width: 619, height: 1100, scaleX: 619 / 360, scaleY: 1100 / 640 });
+  });
+  it('rounds half up and keeps at least 1 pixel [R14.1]', () => {
+    expect(backingSize(100.25, 100.75, 2).width).toBe(201);
+    expect(backingSize(100.25, 100.75, 2).height).toBe(202);
+    expect(backingSize(0.2, 0.2, 1)).toMatchObject({ width: 1, height: 1 });
+    expect(backingSize(1, 1, 0.1)).toMatchObject({ width: 1, height: 1 });
+  });
+  it('a missing, zero, negative, NaN or infinite ratio counts as 1 [R14.5]', () => {
+    for (const dpr of [undefined, 0, -1, NaN, Infinity, -Infinity]) {
+      expect(backingSize(200, 300, dpr)).toEqual({ width: 200, height: 300, scaleX: 200 / 360, scaleY: 300 / 640 });
+    }
+  });
+  it('a ratio just above 0 is used, not replaced [R14.5]', () => {
+    expect(backingSize(1000, 2000, 0.5)).toMatchObject({ width: 500, height: 1000 });
+  });
+  it('a CSS size that is not usable falls back to the World size [R14.10]', () => {
+    for (const bad of [0, -5, NaN, undefined as unknown as number]) {
+      expect(backingSize(bad, bad, 2)).toEqual({ width: 720, height: 1280, scaleX: 2, scaleY: 2 });
+    }
   });
 });

@@ -18,5 +18,15 @@
     "haunted": 0,
     "survivors": 0,
     "huntRounds": 0
+  },
+  {
+    "app": "lantern-night",
+    "version": 3,
+    "at": "2026-11-23 16:40",
+    "lessonsAtStart": 3,
+    "requirements": 77,
+    "haunted": 0,
+    "survivors": 0,
+    "huntRounds": 0
   }
 ]

@@ -1,6 +1,6 @@
 // Every decision the page makes. Pure: no DOM, no canvas, no clock, no global storage.
 // Drawing lives in draw.ts, wiring in main.ts. See design.md "Page boundary".
-import { MAX_LIVES, level } from '../src/engine.js';
+import { MAX_LIVES, WORLD, level } from '../src/engine.js';
 export const STORAGE_KEY = 'lantern-night-best';
 export const STREAK_POPUP_MIN = 5;
 export const SPARKLE_COUNT = 6;
@@ -160,4 +160,15 @@ export function tickFx(fx, status, rawDt) {
         levelBanner: Math.max(0, fx.levelBanner - d),
         streakPopup: Math.max(0, fx.streakPopup - d / STREAK_POPUP_SECONDS),
     };
+}
+/** Backing size = CSS size x device pixel ratio, each side rounded and at least 1. A bad ratio counts as 1. */
+export function backingSize(cssWidth, cssHeight, dpr) {
+    const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+    const side = (css, fallback) => {
+        const c = Number.isFinite(css) && css > 0 ? css : fallback; // no layout yet: use the World size
+        return Math.max(1, Math.round(c * ratio));
+    };
+    const width = side(cssWidth, WORLD.width);
+    const height = side(cssHeight, WORLD.height);
+    return { width, height, scaleX: width / WORLD.width, scaleY: height / WORLD.height };
 }

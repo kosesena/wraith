@@ -16,5 +16,14 @@
     "total": 67,
     "url": "./products/lantern-night/v2/index.html",
     "proof": "./products/lantern-night/v2/proof.html"
+  },
+  {
+    "version": 3,
+    "at": "2026-11-23 16:40",
+    "change": "The game looks blurry on big and high-resolution (Retina) screens. Draw it sharp at the screen's real pixel resolution, at every size, without changing how the game plays.",
+    "guarded": 77,
+    "total": 77,
+    "url": "./products/lantern-night/v3/index.html",
+    "proof": "./products/lantern-night/v3/proof.html"
   }
 ]

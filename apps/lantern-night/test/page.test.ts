@@ -23,7 +23,7 @@ function listeners() {
   };
 }
 
-function boot(opts: { best?: string | null; storage?: 'ok' | 'throws' | 'missing'; seed?: number; setThrows?: boolean } = {}) {
+function boot(opts: { best?: string | null; storage?: 'ok' | 'throws' | 'missing'; seed?: number; setThrows?: boolean; dpr?: number | string; cssW?: number; cssH?: number; apis?: boolean } = {}) {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(opts.seed ?? SEED_OVER);
@@ -46,10 +46,13 @@ function boot(opts: { best?: string | null; storage?: 'ok' | 'throws' | 'missing
 
   const canvasL = listeners();
   const captured: number[] = [];
+  const env = { w: opts.cssW ?? 200, h: opts.cssH ?? 356, dpr: opts.dpr as any };
   const canvas = {
+    width: 360,
+    height: 640,
     addEventListener: canvasL.add,
     getContext: (kind: string) => (kind === '2d' ? ctx : null),
-    getBoundingClientRect: () => ({ left: 10, width: 200 }),
+    getBoundingClientRect: () => ({ left: 10, width: env.w, height: env.h }),
     setPointerCapture: (id: number) => captured.push(id),
   };
   const btnL = listeners();
@@ -88,7 +91,21 @@ function boot(opts: { best?: string | null; storage?: 'ok' | 'throws' | 'missing
   let now = 0;
   let pending: ((t: number) => void) | null = null;
   vi.stubGlobal('document', doc);
-  vi.stubGlobal('window', { addEventListener: winL.add });
+  const mqs: { query: string; fire: () => void }[] = [];
+  const roCbs: (() => void)[] = [];
+  const win: Record<string, unknown> = {
+    addEventListener: winL.add,
+    get devicePixelRatio() {
+      return env.dpr;
+    },
+  };
+  if (opts.apis !== false) {
+    win.matchMedia = (query: string) => ({
+      addEventListener: (_t: string, fn: () => void) => mqs.push({ query, fire: fn }),
+    });
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { roCbs.push(cb); } observe() {} });
+  }
+  vi.stubGlobal('window', win);
   vi.stubGlobal('performance', { now: () => now });
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => {
     pending = cb;
@@ -96,7 +113,7 @@ function boot(opts: { best?: string | null; storage?: 'ok' | 'throws' | 'missing
   });
 
   const page = {
-    calls, canvasL, btnL, docL, winL, doc, btn, sets, gets, captured, ctx,
+    env, canvas, mqs, roCbs, calls, canvasL, btnL, docL, winL, doc, btn, sets, gets, captured, ctx,
     get blurred() { return blurred; },
     /** run one frame of `ms` milliseconds; the draw calls of that frame are returned */
     frame(ms = 50): Call[] {
@@ -513,5 +530,113 @@ describe('page: edges', () => {
     expect(p.ghostX(cs) - 24).toBe(0);
     const rects = lanternRects(cs);
     expect(Math.min(...rects.map((c) => c.args[0]))).toBe(39);
+  });
+});
+
+describe('page: sharp drawing', () => {
+  const transforms = (cs: Call[]) => cs.filter((c) => c.fn === 'setTransform').map((c) => c.args);
+  it('the backing size is the CSS size times the ratio before the first frame at ratio 1, 2 and 1.5 [R14.1, R14.2]', async () => {
+    const cases: [number, number, number, number, number][] = [
+      [1, 200, 356, 200, 356],
+      [2, 200, 356, 400, 712],
+      [1.5, 412.4, 733.2, 619, 1100],
+    ];
+    for (const [dpr, w, h, ew, eh] of cases) {
+      const p = await boot({ dpr, cssW: w, cssH: h });
+      expect(p.canvas.width).toBe(ew);
+      expect(p.canvas.height).toBe(eh);
+    }
+  });
+  it('a missing, zero, negative or NaN ratio is treated as 1 and the page keeps running [R14.5]', async () => {
+    for (const dpr of [undefined, 0, -2, NaN, Infinity, 'x']) {
+      const p = await boot({ dpr });
+      expect(p.canvas.width).toBe(200);
+      expect(p.canvas.height).toBe(356);
+      expect(p.ghostX(p.frame())).toBe(180);
+    }
+  });
+  it('each frame sets the transform to backing / 360 and backing / 640 before drawing [R14.6]', async () => {
+    const p = await boot({ dpr: 2, cssW: 360, cssH: 640 });
+    const cs = p.frame();
+    expect(transforms(cs)).toEqual([[2, 0, 0, 2, 0, 0]]);
+    expect(cs[0]?.fn).toBe('setTransform');
+    const p2 = await boot({ dpr: 1.5, cssW: 200, cssH: 356 });
+    expect(transforms(p2.frame())).toEqual([[300 / 360, 0, 0, 534 / 640, 0, 0]]);
+  });
+  it('the drawing in World units is the same at ratio 1 and 3 apart from the transform [R14.6]', async () => {
+    const a = await boot({ dpr: 1 });
+    const world = (cs: Call[]) => cs.filter((c) => c.fn !== 'setTransform').map((c) => JSON.stringify([c.fn, c.args, typeof c.fill === 'string' ? c.fill : 'gradient', c.alpha]));
+    const fa = world(a.frames(3));
+    const b = await boot({ dpr: 3 });
+    const fb = world(b.frames(3));
+    expect(fb).toEqual(fa);
+    expect(fa).toContain(JSON.stringify(['arc', [230, 190, 90, 0, Math.PI * 2], '#f5ecd0', 1]));
+  });
+  it('a window resize recomputes the backing size and redraws at once [R14.3]', async () => {
+    const p = await boot({ dpr: 2 });
+    p.env.w = 300;
+    p.env.h = 534;
+    p.calls.length = 0;
+    p.winL.fire('resize');
+    expect(p.canvas.width).toBe(600);
+    expect(p.canvas.height).toBe(1068);
+    expect(transforms(p.calls)).toEqual([[600 / 360, 0, 0, 1068 / 640, 0, 0]]);
+    expect(p.calls.some((c) => c.fn === 'fillRect')).toBe(true);
+  });
+  it('a canvas size change seen by the ResizeObserver recomputes the backing size and redraws [R14.3]', async () => {
+    const p = await boot({ dpr: 1 });
+    expect(p.roCbs).toHaveLength(1);
+    p.env.w = 100;
+    p.env.h = 178;
+    p.calls.length = 0;
+    p.roCbs[0]!();
+    expect(p.canvas.width).toBe(100);
+    expect(p.canvas.height).toBe(178);
+    expect(transforms(p.calls)).toHaveLength(1);
+  });
+  it('a ratio change reported by matchMedia recomputes the size, redraws and listens again for the new ratio [R14.4]', async () => {
+    const p = await boot({ dpr: 1 });
+    expect(p.mqs.map((m) => m.query)).toEqual(['(resolution: 1dppx)']);
+    p.env.dpr = 2;
+    p.calls.length = 0;
+    p.mqs[0]!.fire();
+    expect(p.canvas.width).toBe(400);
+    expect(p.canvas.height).toBe(712);
+    expect(transforms(p.calls)).toHaveLength(1);
+    expect(p.mqs.map((m) => m.query)).toEqual(['(resolution: 1dppx)', '(resolution: 2dppx)']);
+  });
+  it('without ResizeObserver or matchMedia the page still starts and resize still works [R14.3, R14.4]', async () => {
+    const p = await boot({ dpr: 2, apis: false });
+    expect(p.canvas.width).toBe(400);
+    p.env.w = 100;
+    p.winL.fire('resize');
+    expect(p.canvas.width).toBe(200);
+    expect(p.ghostX(p.frame())).toBe(180);
+  });
+  it('a paused game still draws its overlay after a resize [R14.7]', async () => {
+    const p = await boot({ dpr: 2 });
+    p.winL.fire('keydown', key('p'));
+    p.frame();
+    p.env.w = 100;
+    p.calls.length = 0;
+    p.winL.fire('resize');
+    expect(p.texts(p.calls)).toContain('Paused');
+  });
+  it('the engine sees the same movement at ratio 1 and 3 [R14.8]', async () => {
+    const xs: number[][] = [];
+    for (const dpr of [1, 3]) {
+      const p = await boot({ dpr });
+      p.winL.fire('keydown', key('ArrowRight'));
+      xs.push([p.ghostX(p.frame()), p.ghostX(p.frame())]);
+    }
+    expect(xs[0]).toEqual([192, 204]);
+    expect(xs[1]).toEqual([192, 204]);
+  });
+  it('a pointer at the same CSS position sends the same direction at ratio 1 and 3 [R14.9]', async () => {
+    for (const dpr of [1, 3]) {
+      const p = await boot({ dpr });
+      p.canvasL.fire('pointerdown', { clientX: 109, pointerId: 1 });
+      expect(p.ghostX(p.frame())).toBeCloseTo(168, 6);
+    }
   });
 });

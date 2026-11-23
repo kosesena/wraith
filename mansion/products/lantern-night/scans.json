@@ -58,5 +58,17 @@
     "total": 67,
     "bugs": 0,
     "hauntedRooms": 0
+  },
+  {
+    "file": "./scans/v3-scan1.json",
+    "version": 3,
+    "scan": 1,
+    "last": true,
+    "guarded": 77,
+    "haunted": 0,
+    "untested": 0,
+    "total": 77,
+    "bugs": 0,
+    "hauntedRooms": 0
   }
 ]

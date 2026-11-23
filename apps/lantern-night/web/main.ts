@@ -3,6 +3,7 @@ import { newGame, step, type State } from '../src/engine.js';
 import { draw } from './draw.js';
 import {
   applyEvents,
+  backingSize,
   events,
   loadBest,
   newFx,
@@ -18,6 +19,7 @@ import {
   saveBest,
   takeInput,
   tickFx,
+  type Backing,
   type StorageLike,
 } from './ui.js';
 
@@ -36,6 +38,34 @@ const pauseBtn = document.getElementById('pause') as HTMLButtonElement;
 let state: State = newGame(Date.now(), loadBest(storage()));
 let ui = newUi();
 let fx = newFx();
+let backing: Backing = backingSize(0, 0, 1);
+
+// [R14.1-R14.4] Backing size follows CSS size x device pixel ratio; assigning clears the canvas, so only on change.
+function fitCanvas(): void {
+  const rect = canvas.getBoundingClientRect();
+  backing = backingSize(rect.width, rect.height, window.devicePixelRatio);
+  if (canvas.width !== backing.width) canvas.width = backing.width;
+  if (canvas.height !== backing.height) canvas.height = backing.height;
+}
+function refit(): void {
+  fitCanvas();
+  draw(ctx, state, fx, backing);
+}
+function watchRatio(): void {
+  const mq = window.matchMedia?.(`(resolution: ${window.devicePixelRatio}dppx)`);
+  mq?.addEventListener?.(
+    'change',
+    () => {
+      refit();
+      watchRatio();
+    },
+    { once: true },
+  );
+}
+fitCanvas();
+window.addEventListener('resize', refit);
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(canvas);
+watchRatio();
 
 canvas.addEventListener('pointerdown', (e) => {
   const rect = canvas.getBoundingClientRect();
@@ -81,7 +111,7 @@ function frame(now: number): void {
   if (e.saveBest !== null) saveBest(storage(), e.saveBest);
   fx = tickFx(applyEvents(fx, e, state.ghostX), state.status, dt);
 
-  draw(ctx, state, fx);
+  draw(ctx, state, fx, backing);
   const b = pauseButton(state.status);
   pauseBtn.textContent = b.label;
   pauseBtn.style.display = b.hidden ? 'none' : '';

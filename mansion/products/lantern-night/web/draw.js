@@ -229,8 +229,9 @@ function overlay(title, lines) {
     text(title, WORLD.width / 2, 270, 40, ORANGE, 'center');
     lines.forEach((l, i) => text(l, WORLD.width / 2, 315 + i * 30, FX.hudFontSize, CREAM, 'center'));
 }
-export function draw(context, state, fx) {
+export function draw(context, state, fx, backing = { scaleX: 1, scaleY: 1 }) {
     ctx = context;
+    ctx.setTransform(backing.scaleX, 0, 0, backing.scaleY, 0, 0); // [R14.6] World units fill the backing surface
     time = fx.time;
     drawSky();
     for (const it of state.items) {
