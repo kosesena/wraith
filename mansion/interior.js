@@ -2471,6 +2471,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   // the Kiro Crew bots live in their rooms as ghosts, facing the door, each with its own light;
   // the Night Watchman is out on his rounds in the corridor
   const seatTakers = [];
+  const snapHome = new Set();   // bots the tour sends straight back to their rooms (behind a fade)
   const liveState = {};   // what each room bot is doing right now: 'sleep' | 'work' | 'idle'
   const replies = {}, replyAt = new THREE.Vector3();   // botSay: what each bot is saying back to a visitor   // the bots' groups: a chair with a bot on it is taken
   const BOTS = CREW.filter((b) => b.model).map((b, k) => {
@@ -2513,6 +2514,18 @@ export function createInterior({ requirements, loader, input, onRoom }) {
     const meetTick = (t) => {
       const dt = mlast === null ? 0.016 : Math.min(0.05, Math.max(0, t - mlast)); mlast = t;
       const forced = botStates[b.key];
+      if (snapHome.has(b.key) && b.poses) {
+        // the tour cut away: the bot is back in its room, as if it had walked there
+        snapHome.delete(b.key);
+        if (meet !== 'away' && !b.patrol) {
+          meet = 'away'; route = [];
+          const home = b.poses[forced] || b.poses.idle;
+          pose.p.copy(home.p); pose.q.copy(home.q); state = null;
+          bot.position.copy(pose.p); bot.quaternion.copy(pose.q);
+          return false;
+        }
+        if (meet !== 'away' && b.patrol) { meet = 'away'; route = []; bot.position.set(b.at[0], b.at[1], b.at[2]); return false; }
+      }
       const want = forced ? forced === 'meet' : meetingOn(t);
       if (want && meet === 'away') {
         rp.copy(bot.position); rp.y -= Math.sin(t * 1.3 + b.phase) * 0.06;
@@ -2837,10 +2850,14 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       const shot = (p, age = 0) => {
         // close, at the bot's eye level, aimed low so the bot stands above the caption; the camera
         // swings slowly round the bot so the picture never sits still
-        const a = Math.sin(age * 0.28) * 0.55;
-        const x = b.patrol ? p.x + 0.9 : THREE.MathUtils.clamp(p.x + Math.sin(a) * 1.9 + 0.3, b.x[0] + 0.7, b.x[1] - 0.7);
-        const z = b.patrol ? p.z + 1.9 : Math.min(p.z + Math.cos(a) * 1.9, CREW_Z[1] - 0.3);
-        return [new THREE.Vector3(x, 1.15, z), p.clone().add(new THREE.Vector3(0, 0.15, 0))];
+        // always from the open side of the room (toward its middle and the door), never from a wall
+        const a = Math.sin(age * 0.28) * 0.45;
+        let dx = (b.patrol ? 0.4 : cx - p.x), dz = (b.patrol ? 1 : (crewCZ + 2.0) - p.z);
+        const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+        const rx = dx * Math.cos(a) - dz * Math.sin(a), rz = dx * Math.sin(a) + dz * Math.cos(a);
+        const x = b.patrol ? p.x + rx * 2.3 : THREE.MathUtils.clamp(p.x + rx * 2.3, b.x[0] + 0.9, b.x[1] - 0.9);
+        const z = b.patrol ? p.z + rz * 2.3 : THREE.MathUtils.clamp(p.z + rz * 2.3, CREW_Z[0] + 0.9, CREW_Z[1] - 0.3);
+        return [new THREE.Vector3(x, 1.45, z), p.clone().add(new THREE.Vector3(0, 0.45, 0))];
       };
       [pos, target] = shot(at);
       for (const k of Object.keys(replies)) delete replies[k];
@@ -2928,6 +2945,14 @@ export function createInterior({ requirements, loader, input, onRoom }) {
       if (!r) continue;
       if (performance.now() > r.until) { delete replies[b.userData.crew.key]; continue; }
       speech.say(`reply-${b.userData.crew.key}`, b.userData.crew.name, b.userData.crew.key === 'warden' ? KIRO_VIOLET : b.userData.crew.color, b.localToWorld(replyAt.set(0, 1.6, 0)), r.text);
+      // talking, not standing still: a lively bob and sway, and it turns a little toward the camera
+      const talk = Math.min(1, (r.until - performance.now()) / 800);
+      b.position.y += (Math.abs(Math.sin(t * 7.5)) * 0.06 + Math.sin(t * 2.1) * 0.03) * talk;
+      b.rotation.z += Math.sin(t * 3.3) * 0.07 * talk;
+      b.rotation.x += Math.sin(t * 5.1 + 1) * 0.03 * talk;
+      const toCam = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
+      const dA = Math.atan2(Math.sin(toCam - b.rotation.y), Math.cos(toCam - b.rotation.y));
+      b.rotation.y += dA * 0.35 * talk + Math.sin(t * 1.7) * 0.05 * talk;
     }
     speech.end();
     fx.fires.forEach((f) => {
@@ -2993,7 +3018,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, tourShot, tourEnd, botState: (key) => liveState[key], resize, atFrontDoor, toggleSit, nearBot, botSay: (key, text, secs = 14) => { replies[key] = { text, until: performance.now() + secs * 1000 }; }, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
+  return { scene, camera, update, placeAt, tourShot, tourEnd, snapHome: (keys) => keys.forEach((k) => snapHome.add(k)), botState: (key) => liveState[key], resize, atFrontDoor, toggleSit, nearBot, botSay: (key, text, secs = 14) => { replies[key] = { text, until: performance.now() + secs * 1000 }; }, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
 }
 
 function makeGhostTex() {

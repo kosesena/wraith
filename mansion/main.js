@@ -1154,15 +1154,15 @@ const ALL_IDLE = { butler: 'idle', scribe: 'idle', gardener: 'idle', warden: 'id
 const ALL_MEET = { butler: 'meet', scribe: 'meet', gardener: 'meet', warden: 'meet', bughunter: 'meet', watchman: 'meet' };
 const CREW_TOUR = [
   { key: 'butler', name: 'The Butler', room: "The Butler's room", door: '', say: '', line: 'A new order! Everyone to the meeting room.' },
-  { key: 'scribe', name: 'Scribe', room: "The Scribe's room", door: 'After the meeting, everyone goes back to their own room to work. Time to <b>meet the Kiro Crew</b>, one by one. First, the <b>Scribe</b>.',
+  { key: 'scribe', name: 'Scribe', room: "The Scribe's room", door: 'After the meeting, everyone goes back to work. Let me introduce my crew, one by one. First, the <b>Scribe</b>.',
     say: '"I am the Scribe. I turn the customer\'s words into promises the app must keep. For Moonlit Sweets I wrote 62 of them, like <i>the ghost moves when you press the arrow</i> and <i>a sweet gives ten points</i>. Each promise is one window of this house."', line: 'Sixty-two promises. Every one can be checked.' },
-  { key: 'gardener', name: 'Gardener', room: "The Gardener's room", door: 'Next door lives the <b>Gardener</b>.',
+  { key: 'gardener', name: 'Gardener', room: "The Gardener's room", door: 'Next door lives our <b>Gardener</b>.',
     say: '"I am the Gardener. I build the app and write its tests, and every test names the promise it checks. When an order is done, I write down what we learned, so the next app comes out better."', line: 'The game is built. All tests are green.' },
-  { key: 'warden', name: 'Wraith Warden', room: "The Wraith Warden's room", door: 'The heart of the house: the <b>Wraith Warden</b>.',
+  { key: 'warden', name: 'Wraith Warden', room: "The Wraith Warden's room", door: 'The heart of our house: the <b>Wraith Warden</b>.',
     say: '"I am the Wraith Warden. Green tests are not proof, so I break the app on purpose, in small ways, and watch whether the tests notice. In this game they missed 49 of my bugs. Those windows turned green."', line: 'Green tests are not proof. Four promises are haunted.' },
-  { key: 'bughunter', name: 'Bug Hunter', room: "The Bug Hunter's room", door: 'Then the <b>Bug Hunter</b>.',
+  { key: 'bughunter', name: 'Bug Hunter', room: "The Bug Hunter's room", door: 'Then our <b>Bug Hunter</b>.',
     say: '"I am the Bug Hunter. The Warden gives me the list of hidden bugs, and I write sharper tests until each one is caught. Three rounds, and not one of the 49 was left."', line: 'Forty-nine hidden bugs. Not one left.' },
-  { key: 'watchman', name: 'Night Watchman', room: "The Night Watchman's room", door: 'And last, the <b>Night Watchman</b>. He is rarely in his room: he walks the corridor.',
+  { key: 'watchman', name: 'Night Watchman', room: "The Night Watchman's room", door: 'And last, our <b>Night Watchman</b>. He is rarely in his room: he walks the corridor.',
     say: '"I am the Night Watchman. I guard the gate: nothing leaves this house until every window is warm. When it is, I open the gate, and the customer gets the app with a page that proves every promise."', line: 'Every window is warm. The gate is open.' },
 ];
 
@@ -1188,21 +1188,21 @@ const tour = (() => {
   const wide = () => [HOME.pos.clone(), HOME.target.clone()];
   const n = (v) => rooms.filter((r) => r.req.verdict === v).length;
   const build = () => [
-    { title: 'An app, built by AI', say: "Kiro's AI agents built an app for a customer. The agents also wrote tests that say <i>\"everything works\"</i>. This house checks whether that is true.", cam: wide },
-    pick('guarded') && { title: 'Every window is a promise', say: 'Each window is one promise the app makes, like <i>"the ghost moves when you press the arrow"</i>. <b>Warm light: the promise is kept.</b> WRAITH broke the app here on purpose, and a test noticed.', cam: () => closeUp(pick('guarded')), room: () => pick('guarded') },
-    pick('haunted') && { title: 'A haunted promise', say: '<b>Green: haunted.</b> WRAITH broke the app here too, and every test still said <i>"all good"</i>. A real bug could hide here and nobody would know.', cam: () => closeUp(pick('haunted')), room: () => pick('haunted') },
-    pick('untested') && { title: 'A dark window', say: '<b>Dark: not checked.</b> No test looks at this promise at all.', cam: () => closeUp(pick('untested')), room: () => pick('untested') },
-    { title: 'The count', say: `Up here you can count them: <b>${n('guarded')}</b> promises kept, <b>${n('haunted')}</b> haunted, <b>${n('untested')}</b> not checked. The job is done when every window is warm.`, cam: wide, tally: true },
-    { title: "Kiro's crew lives inside", say: "Inside the house live Kiro's agents. They work like a crew, each with one job. Let's go in and follow them through one real order.", cam: door },
-    { title: 'A quiet night', say: 'When there is no work, the crew sleeps. Each bot has its own room and naps in its armchair.', inside: ['butler', 'bot'], states: ALL_ASLEEP },
-    { title: 'An order arrives', say: 'A sweet shop, <b>Moonlit Sweets</b>, wants a Halloween game for its website. The order wakes the <b>Butler</b>: he takes orders, and every change the customer asks for later.', inside: ['butler', 'bot'], states: { ...ALL_ASLEEP, butler: 'idle' }, line: 'A new order! Everyone to the meeting room.' },
-    { title: 'The crew meets', say: 'The whole crew gathers round the table. The Butler reads the order out, and everyone knows their part before any work starts.', inside: ['meeting'], meeting: true, states: ALL_MEET, lines: { butler: 'Moonlit Sweets wants a game. Scribe, the promises first.', scribe: 'Every promise, written so it can be checked.' } },
+    { title: 'Hi, welcome to our mansion!', say: "I'm Kiro, the little ghost with the lantern. My crew and I build apps for customers, and we write tests that say <i>\"everything works\"</i>. This house is how we check that it really does.", cam: wide },
+    pick('guarded') && { title: 'Every window is a promise', say: 'Every window is one promise our app makes, like <i>"the ghost moves when you press the arrow"</i>. <b>Warm light means the promise is kept:</b> we broke the app here on purpose, and a test caught it.', cam: () => closeUp(pick('guarded')), room: () => pick('guarded') },
+    pick('haunted') && { title: 'A haunted promise', say: '<b>Green means haunted.</b> We broke the app here too, and every test still said <i>"all good"</i>. A real bug could hide here, so our tests have to get better.', cam: () => closeUp(pick('haunted')), room: () => pick('haunted') },
+    pick('untested') && { title: 'A dark window', say: '<b>Dark means nobody checks this promise.</b> No test looks at it at all.', cam: () => closeUp(pick('untested')), room: () => pick('untested') },
+    { title: 'The count', say: `Up here I keep count: <b>${n('guarded')}</b> promises kept, <b>${n('haunted')}</b> haunted, <b>${n('untested')}</b> not checked. We are done only when every window is warm.`, cam: wide, tally: true },
+    { title: 'My crew lives inside', say: "Come in. I'll show you how we work, through one real order.", cam: door },
+    { title: 'A quiet night', say: "When there's no work, my crew sleeps. Each of them has a room, and an armchair to nap in.", inside: ['butler', 'bot'], states: ALL_ASLEEP },
+    { title: 'An order arrives', say: 'Then an order comes in. <b>Moonlit Sweets</b>, a sweet shop, wants a Halloween game for its website. The <b>Butler</b> wakes up first: he takes our orders.', inside: ['butler', 'bot'], states: { ...ALL_ASLEEP, butler: 'idle' }, line: 'A new order! Everyone to the meeting room.' },
+    { title: 'The crew meets', say: 'We all meet round this table. The Butler reads the order, and everyone knows their part before work starts. Look around: the board shows every promise, and there is always coffee.', inside: ['meeting'], meeting: true, states: ALL_MEET, lines: { butler: 'Moonlit Sweets wants a game. Scribe, the promises first.', scribe: 'Every promise, written so it can be checked.' } },
     ...CREW_TOUR.filter((c) => c.key !== 'butler').flatMap((c) => [
-      { title: c.room, say: c.door, inside: [c.key, 'plate'], states: { ...ALL_IDLE, watchman: null, [c.key]: 'work' } },
-      { title: `Meet the Kiro Crew: ${c.name}`, say: c.say, inside: [c.key, 'bot'], states: { ...ALL_IDLE, watchman: null, [c.key]: 'work' }, line: c.line },
+      { title: c.room, say: c.door, inside: [c.key, 'plate'], states: { ...ALL_IDLE, watchman: null, [c.key]: 'work' }, home: c.key === 'scribe' },
+      { title: `Meet the Kiro Crew: ${c.name}`, say: c.say, speaker: c.name, inside: [c.key, 'bot'], states: { ...ALL_IDLE, watchman: null, [c.key]: 'work' }, line: c.line },
     ]),
-    { title: 'Delivered', say: 'Every window is warm, so the gate opens: the game goes to Moonlit Sweets, with a page that proves every promise. The crew meets once more, then goes back to sleep until the next order.', inside: ['meeting'], meeting: true, states: ALL_MEET, lines: { butler: 'Delivered. Thank you, everyone.', watchman: 'Every promise proven.' } },
-    { title: 'Now it is your turn', say: 'Walk around the house, click any window to read its promise, or step inside and press <b>E</b> next to a bot to talk to it. Take the tour again any time with the <b>Tour</b> button.', cam: wide },
+    { title: 'Delivered', say: 'Every window is warm, so the Night Watchman opens the gate. Moonlit Sweets gets the game, with a page that proves every promise. We meet once more, then go back to sleep until the next order.', inside: ['meeting'], meeting: true, states: ALL_MEET, lines: { butler: 'Delivered. Thank you, everyone.', watchman: 'Every promise proven.' } },
+    { title: "Now it's your turn", say: 'Walk around, click any window to read its promise, or come inside and press <b>E</b> next to any of us to talk. The <b>Tour</b> button brings me back.', cam: wide },
   ].filter(Boolean);
   let steps = [], at = 0, busy = false;
   const woken = new Set();   // bots the tour woke up; they go back to their own rhythm afterwards
@@ -1218,7 +1218,7 @@ const tour = (() => {
     const st = steps[i];
     const card = $('tourCard');
     card.classList.remove('in'); void card.offsetWidth;   // replay the entrance animation
-    $('tourStep').textContent = `${i + 1} of ${steps.length}`;
+    $('tourStep').textContent = `${st.speaker || 'Kiro'} · ${i + 1} of ${steps.length}`;
     $('tourTitle').textContent = st.title;
     $('tourSay').innerHTML = st.say;
     $('tourBack').disabled = i === 0;
@@ -1228,8 +1228,13 @@ const tour = (() => {
       mark(null);
       if (mode !== 'inside') await cut(goInside);
       // the tour directs the crew: who sleeps, who works, whether they meet
-      interior.setMeeting(!!st.meeting);
-      for (const [k, v] of Object.entries(st.states || {})) { interior.setBotState(k, v); woken.add(k); }
+      const direct = () => {
+        interior.setMeeting(!!st.meeting);
+        for (const [k, v] of Object.entries(st.states || {})) { interior.setBotState(k, v); woken.add(k); }
+      };
+      // after the meeting: a short cut, and everyone is back in their room
+      if (st.home) await cut(() => { direct(); interior.snapHome(['butler', 'scribe', 'gardener', 'warden', 'bughunter', 'watchman']); });
+      else direct();
       interior.tourShot(...st.inside);
       const [key, part] = st.inside;
       if (part === 'bot' && st.line) setTimeout(() => at === i && interior.botSay(key, st.line, 14), 1800);
