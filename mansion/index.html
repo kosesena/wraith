@@ -84,19 +84,36 @@
   body:has(#detail[style*="block"]) #enterBtn { display: none; }
 
 
-  /* first visit: a welcome card, a plain legend, and the room list only on demand */
+  /* a plain legend, and the room list only on demand */
   body:not(.showlist) #rooms { display: none; }
-  #listBtn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); backdrop-filter: blur(8px); font-size: 13px; color: var(--text); }
-  #listBtn:hover { background: rgba(255,255,255,0.08); }
+  #listBtn, #tourBtn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); backdrop-filter: blur(8px); font-size: 13px; color: var(--text); }
+  #listBtn:hover, #tourBtn:hover { background: rgba(255,255,255,0.08); }
   #legend { margin-top: 14px; font-size: 13px; line-height: 1.7; color: var(--text); max-width: 300px; }
   #legend .lead { color: var(--muted); margin-bottom: 2px; }
   #legend .dot { display: inline-block; vertical-align: middle; margin-right: 8px; }
-  #welcome { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 90vw); z-index: 50; background: rgba(14, 10, 22, 0.94); border: 1px solid rgba(255, 170, 90, 0.35); border-radius: 18px; padding: 24px 26px; text-align: center; box-shadow: 0 20px 80px rgba(0,0,0,0.6); }
-  #welcome h2 { margin: 0 0 10px; font-family: "Cormorant Garamond", serif; font-size: 28px; font-weight: 600; }
-  #welcome p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: #e8dccf; }
-  #welcome .rows { text-align: left; margin: 14px auto 18px; display: inline-block; font-size: 15px; line-height: 2; }
-  #welcome .dot { display: inline-block; vertical-align: middle; margin-right: 10px; }
-  #welcome button { all: unset; cursor: pointer; padding: 10px 22px; border-radius: 999px; background: #ff8a2a; color: #1a0f08; font-weight: 700; font-size: 14px; }
+  /* first visit: a clean title screen, then a guided tour; the labels arrive when the tour explains them */
+  body.touring #brand, body.touring #tally, body.touring #enterBtn, body.touring #timeline, body.touring #playBtn,
+  body.touring #deliveryBox, body.touring #livePill, body.touring #detail, body.touring #rooms { display: none !important; }
+  body.touring.show-tally #tally { display: flex !important; }
+  body.show-tally #tally .chip { box-shadow: 0 0 0 2px rgba(255,138,42,0.7), 0 0 24px rgba(255,138,42,0.5); }
+  #intro[hidden], #tourCard[hidden] { display: none !important; }
+  #intro { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; background: radial-gradient(ellipse at center, rgba(7,10,20,0.35), rgba(7,10,20,0.85)); }
+  #intro h1 { margin: 0; font-family: "Cormorant Garamond", serif; font-weight: 600; font-size: clamp(48px, 9vw, 96px); letter-spacing: 0.2em; }
+  #intro p { margin: 0 0 10px; font-size: 18px; color: #e8dccf; max-width: 520px; padding: 0 16px; }
+  #intro button, #tourCard button { all: unset; cursor: pointer; }
+  #intro #introGo { padding: 12px 34px; border-radius: 999px; background: #ff8a2a; color: #1a0f08; font-weight: 700; font-size: 16px; box-shadow: 0 0 30px rgba(255,138,42,0.5); }
+  #intro .skip, #tourCard .skip { font-size: 13px; color: var(--muted); }
+  #intro .skip:hover, #tourCard .skip:hover { color: var(--text); }
+  #tourCard { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); z-index: 55; background: rgba(14, 10, 22, 0.92); border: 1px solid rgba(255, 170, 90, 0.35); border-radius: 18px; padding: 16px 20px; backdrop-filter: blur(8px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  #tourCard .top { display: flex; justify-content: space-between; align-items: center; }
+  #tourCard .kick { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb070; }
+  #tourCard .t { font-weight: 700; font-size: 19px; margin: 6px 0 4px; }
+  #tourCard .say { font-size: 15px; line-height: 1.55; color: #e8dccf; }
+  #tourCard .say b { color: #ffb070; }
+  #tourCard .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #tourCard .row button { padding: 8px 18px; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 14px; }
+  #tourCard .row button.go { background: #ff8a2a; color: #1a0f08; font-weight: 700; }
+  #tourCard .row button[disabled] { opacity: 0.35; cursor: default; }
   #timeline { position: fixed; left: 28px; bottom: 28px; width: min(440px, calc(100vw - 32px)); z-index: 15; background: rgba(14, 10, 22, 0.9); border: 1px solid rgba(255, 170, 90, 0.3); border-radius: 16px; backdrop-filter: blur(8px); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
   #timeline .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   #timeline .kick { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb070; }
@@ -144,9 +161,9 @@
     </div>
   </div>
   <div id="tally" class="hud">
-    <div class="chip"><span class="dot guarded"></span><b id="nGuarded">0</b> kept</div>
+    <div class="chip"><span class="dot guarded"></span><b id="nGuarded">0</b> promises kept</div>
     <div class="chip"><span class="dot haunted"></span><b id="nHaunted">0</b> haunted</div>
-    <div class="chip"><span class="dot untested"></span><b id="nUntested">0</b> unchecked</div>
+    <div class="chip"><span class="dot untested"></span><b id="nUntested">0</b> not checked</div>
     <button id="listBtn" type="button">All rooms</button>
   </div>
   <nav id="rooms" class="hud" aria-label="Requirements"></nav>
@@ -165,16 +182,17 @@
   <div id="fade"></div>
   <div id="credit" class="hud">Mansion model created with Meshy · CC BY 4.0</div>
   <div id="loading" class="hud">SUMMONING…</div>
-  <div id="welcome" hidden>
-    <h2>The haunted mansion</h2>
-    <p>Kiro's AI agents, the Kiro Crew, built an app for a customer. Every app makes promises: <i>"the ghost moves when you press the arrow"</i>.</p>
-    <p>This house checks whether each promise is really kept. Every window is one promise.</p>
-    <div class="rows">
-      <div><span class="dot guarded"></span>Warm light: kept</div>
-      <div><span class="dot haunted"></span>Green: haunted, a bug is hiding</div>
-      <div><span class="dot untested"></span>Dark: nobody checked</div>
-    </div>
-    <div><button id="welcomeGo" type="button">Show me the house</button></div>
+  <div id="intro" hidden>
+    <h1>WRAITH</h1>
+    <p>A haunted mansion that checks whether an app really keeps its promises.</p>
+    <button id="introGo" type="button">Start</button>
+    <button id="introSkip" type="button" class="skip">Skip the tour</button>
+  </div>
+  <div id="tourCard" hidden>
+    <div class="top"><span class="kick" id="tourStep"></span><button id="tourSkip" type="button" class="skip">Skip</button></div>
+    <div class="t" id="tourTitle"></div>
+    <div class="say" id="tourSay"></div>
+    <div class="row"><button id="tourBack" type="button">Back</button><button id="tourNext" type="button" class="go">Next</button></div>
   </div>
   <script type="module" src="./main.js"></script>
 </body>

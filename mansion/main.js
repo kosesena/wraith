@@ -1138,21 +1138,89 @@ if (LIVE) {
   poll();
 }
 
-// the room list only when asked for; a first visit starts with a welcome card instead of text everywhere
+// the room list only when asked for
 $('listBtn').addEventListener('click', () => {
   document.body.classList.toggle('showlist');
   $('listBtn').textContent = document.body.classList.contains('showlist') ? 'Hide rooms' : 'All rooms';
 });
+// ---------- the first visit: a title screen, then a guided tour ----------
+// Like an app opened for the first time: nothing to read at the start, then one scene at a time. The
+// camera goes to each thing, one short caption says what it is, and the visitor moves on with Next.
+// The counters appear only when the tour explains them.
+const tour = (() => {
+  const pick = (v) => rooms.find((r) => r.req.verdict === v);
+  const closeUp = (r) => [r.center.clone().add(new THREE.Vector3(0, -0.5, 5.6)), r.center.clone().add(new THREE.Vector3(0, -0.9, 0))];   // the window sits above the caption
+  // a soft ring around the window the caption talks about, so there is no doubt which one it is
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 64), new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  ring.renderOrder = 999; ring.visible = false; scene.add(ring);
+  const pulse = () => {
+    if (!ring.visible) return;
+    const k = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+    ring.material.opacity = 0.45 + 0.5 * k;
+    requestAnimationFrame(pulse);
+  };
+  const mark = (r) => {
+    if (!r) { ring.visible = false; return; }
+    ring.position.copy(r.center).add(new THREE.Vector3(0, 0, 0.25));
+    ring.scale.set(0.75, 1.15, 1);
+    if (!ring.visible) { ring.visible = true; pulse(); }
+  };
+  const door = () => { const y = porchAt(doorZ + 0.3); return [new THREE.Vector3(2.4, y + 2.6, doorZ + 9), new THREE.Vector3(0, y + 1.6, doorZ)]; };
+  const wide = () => [HOME.pos.clone(), HOME.target.clone()];
+  const n = (v) => rooms.filter((r) => r.req.verdict === v).length;
+  const build = () => [
+    { title: 'An app, built by AI', say: "Kiro's AI agents built an app for a customer. The agents also wrote tests that say <i>\"everything works\"</i>. This house checks whether that is true.", cam: wide },
+    pick('guarded') && { title: 'Every window is a promise', say: 'Each window is one promise the app makes, like <i>"the ghost moves when you press the arrow"</i>. <b>Warm light: the promise is kept.</b> WRAITH broke the app here on purpose, and a test noticed.', cam: () => closeUp(pick('guarded')), room: () => pick('guarded') },
+    pick('haunted') && { title: 'A haunted promise', say: '<b>Green: haunted.</b> WRAITH broke the app here too, and every test still said <i>"all good"</i>. A real bug could hide here and nobody would know.', cam: () => closeUp(pick('haunted')), room: () => pick('haunted') },
+    pick('untested') && { title: 'A dark window', say: '<b>Dark: not checked.</b> No test looks at this promise at all.', cam: () => closeUp(pick('untested')), room: () => pick('untested') },
+    { title: 'The count', say: `Up here you can count them: <b>${n('guarded')}</b> promises kept, <b>${n('haunted')}</b> haunted, <b>${n('untested')}</b> not checked. The job is done when every window is warm.`, cam: wide, tally: true },
+    { title: "Kiro's crew lives inside", say: "Inside the house, Kiro's agents work like a crew: one takes orders, one writes the promises down, one builds, one hunts the hidden bugs. Walk in to meet them, or click any window to read its promise.", cam: door },
+  ].filter(Boolean);
+  let steps = [], at = 0;
+  const show = (i) => {
+    at = i;
+    const st = steps[i];
+    $('tourStep').textContent = `${i + 1} of ${steps.length}`;
+    $('tourTitle').textContent = st.title;
+    $('tourSay').innerHTML = st.say;
+    $('tourBack').disabled = i === 0;
+    $('tourNext').textContent = i === steps.length - 1 ? 'Explore' : 'Next';
+    document.body.classList.toggle('show-tally', !!st.tally);
+    mark(st.room ? st.room() : null);
+    const [pos, target] = st.cam();
+    flyTo(pos, target, 1600);
+  };
+  const end = () => {
+    $('tourCard').hidden = true; $('intro').hidden = true;
+    document.body.classList.remove('touring', 'show-tally');
+    mark(null);
+    try { localStorage.setItem('wraith-toured', '1'); } catch { /* fine */ }
+    flyTo(HOME.pos.clone(), HOME.target.clone(), 1400);
+  };
+  const start = () => {
+    if (mode !== 'overview') toOverview();
+    steps = build();
+    document.body.classList.add('touring');
+    $('intro').hidden = true; $('tourCard').hidden = false;
+    show(0);
+  };
+  $('introGo').addEventListener('click', start);
+  $('introSkip').addEventListener('click', end);
+  $('tourSkip').addEventListener('click', end);
+  $('tourBack').addEventListener('click', () => at > 0 && show(at - 1));
+  $('tourNext').addEventListener('click', () => (at >= steps.length - 1 ? end() : show(at + 1)));
+  return {
+    open() { document.body.classList.add('touring'); $('intro').hidden = false; },
+    start,
+  };
+})();
 {
   let seen = false;
-  try { seen = localStorage.getItem('wraith-welcomed') === '1'; } catch { /* storage blocked: show the card */ }
-  if (!seen && !params.has('nowelcome')) {
-    $('welcome').hidden = false;
-    $('welcomeGo').addEventListener('click', () => {
-      $('welcome').remove();
-      try { localStorage.setItem('wraith-welcomed', '1'); } catch { /* fine */ }
-    });
-  } else $('welcome').remove();
+  try { seen = localStorage.getItem('wraith-toured') === '1'; } catch { /* storage blocked: show the tour */ }
+  if (params.has('tour') || (!seen && !params.has('nowelcome'))) tour.open();
+  const again = document.createElement('button'); again.id = 'tourBtn'; again.type = 'button'; again.textContent = 'Tour';
+  again.className = 'tallyBtn'; again.addEventListener('click', () => tour.start());
+  $('listBtn').before(again);
 }
 
 // the story: every scan of a delivered product, told step by step for someone who has never heard of

@@ -44,8 +44,13 @@ function clothify(mesh, uniforms, hold = null) {
         // the texture is a patchwork atlas with black gaps between the islands; where the cloth moves,
         // those gaps bled through its edges as dark scribbles, so dark texels there become plain cloth
         else if (vCloth > 0.02) {
-          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          clothFix = smoothstep(0.16, 0.04, lum) * smoothstep(0.02, 0.2, vCloth);
+          vec3 c = diffuseColor.rgb;
+          float lum = dot(c, vec3(0.299, 0.587, 0.114));
+          // black gaps, and the brown hem patches (red and green above blue); purple (blue above
+          // green) is the scarf and the hat, and stays
+          float gap = smoothstep(0.08, 0.03, lum);
+          float brown = smoothstep(0.02, 0.08, min(c.r, c.g) - c.b) * smoothstep(0.85, 0.6, lum);
+          clothFix = max(gap, brown) * smoothstep(0.02, 0.2, vCloth);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.83, 0.87), clothFix);
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
