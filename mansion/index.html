@@ -93,7 +93,7 @@
   #legend .dot { display: inline-block; vertical-align: middle; margin-right: 8px; }
   /* first visit: a clean title screen, then a guided tour; the labels arrive when the tour explains them */
   body.touring #brand, body.touring #tally, body.touring #enterBtn, body.touring #timeline, body.touring #playBtn,
-  body.touring #deliveryBox, body.touring #livePill, body.touring #detail, body.touring #rooms { display: none !important; }
+  body.touring #deliveryBox, body.touring #livePill, body.touring #detail, body.touring #rooms, body.touring #leaveBtn, body.touring #hint, body.touring #talkBox { display: none !important; }
   body.touring.show-tally #tally { display: flex !important; }
   body.show-tally #tally .chip { box-shadow: 0 0 0 2px rgba(255,138,42,0.7), 0 0 24px rgba(255,138,42,0.5); }
   #intro[hidden], #tourCard[hidden] { display: none !important; }
@@ -105,11 +105,22 @@
   #intro .skip, #tourCard .skip { font-size: 13px; color: var(--muted); }
   #intro .skip:hover, #tourCard .skip:hover { color: var(--text); }
   #tourCard { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); z-index: 55; background: rgba(14, 10, 22, 0.92); border: 1px solid rgba(255, 170, 90, 0.35); border-radius: 18px; padding: 16px 20px; backdrop-filter: blur(8px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  #tourCard.in { animation: cardIn 0.55s cubic-bezier(.2,.8,.2,1); }
+  #tourCard.in .t { animation: lineIn 0.6s 0.08s both cubic-bezier(.2,.8,.2,1); }
+  #tourCard.in .say { animation: lineIn 0.7s 0.18s both cubic-bezier(.2,.8,.2,1); }
+  @keyframes cardIn { from { opacity: 0; transform: translate(-50%, 18px) scale(0.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+  @keyframes lineIn { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+  #intro:not([hidden]) h1 { animation: titleIn 1.6s both cubic-bezier(.2,.8,.2,1); }
+  #intro:not([hidden]) p { animation: lineIn 1s 0.6s both; }
+  #intro:not([hidden]) #introGo, #intro:not([hidden]) .skip { animation: lineIn 0.9s 1s both; }
+  @keyframes titleIn { from { opacity: 0; letter-spacing: 0.6em; filter: blur(8px); } to { opacity: 1; letter-spacing: 0.2em; filter: none; } }
+  #fade { z-index: 58; }
   #tourCard .top { display: flex; justify-content: space-between; align-items: center; }
   #tourCard .kick { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb070; }
   #tourCard .t { font-weight: 700; font-size: 19px; margin: 6px 0 4px; }
   #tourCard .say { font-size: 15px; line-height: 1.55; color: #e8dccf; }
   #tourCard .say b { color: #ffb070; }
+  #tourCard .say .aside { display: block; margin-top: 6px; color: #b9ad9f; font-size: 14px; }
   #tourCard .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   #tourCard .row button { padding: 8px 18px; border-radius: 999px; background: rgba(255,255,255,0.08); font-size: 14px; }
   #tourCard .row button.go { background: #ff8a2a; color: #1a0f08; font-weight: 700; }

@@ -1096,8 +1096,9 @@ if (LIVE) {
   const poll = async () => {
     const [crew, warden] = await Promise.all([getJSON('./live/crew.json'), getJSON('./live/warden.json')]);
     const bots = { ...(warden?.bots || {}), ...(crew?.bots || {}) };
-    for (const [k, st] of Object.entries(bots)) interior.setBotState(k, st);
-    if (crew && 'meeting' in crew) interior.setMeeting(crew.meeting);
+    const directing = document.body.classList.contains('touring');   // the tour directs the crew meanwhile
+    if (!directing) for (const [k, st] of Object.entries(bots)) interior.setBotState(k, st);
+    if (!directing && crew && 'meeting' in crew) interior.setMeeting(crew.meeting);
     if (crew?.lines) interior.setLines(crew.lines);
     if (talkWait) {
       const rep = await getJSON('./live/talk-reply.json');
@@ -1147,9 +1148,27 @@ $('listBtn').addEventListener('click', () => {
 // Like an app opened for the first time: nothing to read at the start, then one scene at a time. The
 // camera goes to each thing, one short caption says what it is, and the visitor moves on with Next.
 // The counters appear only when the tour explains them.
+// the crew in the order it works, introduced in plain words; each bot says its own line in a bubble
+const ALL_ASLEEP = { butler: 'sleep', scribe: 'sleep', gardener: 'sleep', warden: 'sleep', bughunter: 'sleep' };
+const ALL_IDLE = { butler: 'idle', scribe: 'idle', gardener: 'idle', warden: 'idle', bughunter: 'idle' };
+const ALL_MEET = { butler: 'meet', scribe: 'meet', gardener: 'meet', warden: 'meet', bughunter: 'meet', watchman: 'meet' };
+const CREW_TOUR = [
+  { key: 'butler', name: 'The Butler', room: "The Butler's room", door: '', say: '', line: 'A new order! Everyone to the meeting room.' },
+  { key: 'scribe', name: 'Scribe', room: "The Scribe's room", door: 'After the meeting, everyone goes back to their own room to work. Time to <b>meet the Kiro Crew</b>, one by one. First, the <b>Scribe</b>.',
+    say: '"I am the Scribe. I turn the customer\'s words into promises the app must keep. For Moonlit Sweets I wrote 62 of them, like <i>the ghost moves when you press the arrow</i> and <i>a sweet gives ten points</i>. Each promise is one window of this house."', line: 'Sixty-two promises. Every one can be checked.' },
+  { key: 'gardener', name: 'Gardener', room: "The Gardener's room", door: 'Next door lives the <b>Gardener</b>.',
+    say: '"I am the Gardener. I build the app and write its tests, and every test names the promise it checks. When an order is done, I write down what we learned, so the next app comes out better."', line: 'The game is built. All tests are green.' },
+  { key: 'warden', name: 'Wraith Warden', room: "The Wraith Warden's room", door: 'The heart of the house: the <b>Wraith Warden</b>.',
+    say: '"I am the Wraith Warden. Green tests are not proof, so I break the app on purpose, in small ways, and watch whether the tests notice. In this game they missed 49 of my bugs. Those windows turned green."', line: 'Green tests are not proof. Four promises are haunted.' },
+  { key: 'bughunter', name: 'Bug Hunter', room: "The Bug Hunter's room", door: 'Then the <b>Bug Hunter</b>.',
+    say: '"I am the Bug Hunter. The Warden gives me the list of hidden bugs, and I write sharper tests until each one is caught. Three rounds, and not one of the 49 was left."', line: 'Forty-nine hidden bugs. Not one left.' },
+  { key: 'watchman', name: 'Night Watchman', room: "The Night Watchman's room", door: 'And last, the <b>Night Watchman</b>. He is rarely in his room: he walks the corridor.',
+    say: '"I am the Night Watchman. I guard the gate: nothing leaves this house until every window is warm. When it is, I open the gate, and the customer gets the app with a page that proves every promise."', line: 'Every window is warm. The gate is open.' },
+];
+
 const tour = (() => {
   const pick = (v) => rooms.find((r) => r.req.verdict === v);
-  const closeUp = (r) => [r.center.clone().add(new THREE.Vector3(0, -0.5, 5.6)), r.center.clone().add(new THREE.Vector3(0, -0.9, 0))];   // the window sits above the caption
+  const closeUp = (r) => [r.center.clone().add(new THREE.Vector3(0, -0.2, 4.6)), r.center.clone().add(new THREE.Vector3(0, -0.6, 0))];   // close enough that one window fills the frame, above the caption
   // a soft ring around the window the caption talks about, so there is no doubt which one it is
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 64), new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, depthTest: false, fog: false, toneMapped: false }));
   ring.renderOrder = 999; ring.visible = false; scene.add(ring);
@@ -1163,7 +1182,7 @@ const tour = (() => {
     if (!r) { ring.visible = false; return; }
     ring.position.copy(r.center).add(new THREE.Vector3(0, 0, 0.25));
     ring.scale.set(0.75, 1.15, 1);
-    if (!ring.visible) { ring.visible = true; pulse(); }
+    void pulse;   // no ring: the camera frames the one window instead (a ring read as clutter)
   };
   const door = () => { const y = porchAt(doorZ + 0.3); return [new THREE.Vector3(2.4, y + 2.6, doorZ + 9), new THREE.Vector3(0, y + 1.6, doorZ)]; };
   const wide = () => [HOME.pos.clone(), HOME.target.clone()];
@@ -1174,24 +1193,59 @@ const tour = (() => {
     pick('haunted') && { title: 'A haunted promise', say: '<b>Green: haunted.</b> WRAITH broke the app here too, and every test still said <i>"all good"</i>. A real bug could hide here and nobody would know.', cam: () => closeUp(pick('haunted')), room: () => pick('haunted') },
     pick('untested') && { title: 'A dark window', say: '<b>Dark: not checked.</b> No test looks at this promise at all.', cam: () => closeUp(pick('untested')), room: () => pick('untested') },
     { title: 'The count', say: `Up here you can count them: <b>${n('guarded')}</b> promises kept, <b>${n('haunted')}</b> haunted, <b>${n('untested')}</b> not checked. The job is done when every window is warm.`, cam: wide, tally: true },
-    { title: "Kiro's crew lives inside", say: "Inside the house, Kiro's agents work like a crew: one takes orders, one writes the promises down, one builds, one hunts the hidden bugs. Walk in to meet them, or click any window to read its promise.", cam: door },
+    { title: "Kiro's crew lives inside", say: "Inside the house live Kiro's agents. They work like a crew, each with one job. Let's go in and follow them through one real order.", cam: door },
+    { title: 'A quiet night', say: 'When there is no work, the crew sleeps. Each bot has its own room and naps in its armchair.', inside: ['butler', 'bot'], states: ALL_ASLEEP },
+    { title: 'An order arrives', say: 'A sweet shop, <b>Moonlit Sweets</b>, wants a Halloween game for its website. The order wakes the <b>Butler</b>: he takes orders, and every change the customer asks for later.', inside: ['butler', 'bot'], states: { ...ALL_ASLEEP, butler: 'idle' }, line: 'A new order! Everyone to the meeting room.' },
+    { title: 'The crew meets', say: 'The whole crew gathers round the table. The Butler reads the order out, and everyone knows their part before any work starts.', inside: ['meeting'], meeting: true, states: ALL_MEET, lines: { butler: 'Moonlit Sweets wants a game. Scribe, the promises first.', scribe: 'Every promise, written so it can be checked.' } },
+    ...CREW_TOUR.filter((c) => c.key !== 'butler').flatMap((c) => [
+      { title: c.room, say: c.door, inside: [c.key, 'plate'], states: { ...ALL_IDLE, watchman: null, [c.key]: 'work' } },
+      { title: `Meet the Kiro Crew: ${c.name}`, say: c.say, inside: [c.key, 'bot'], states: { ...ALL_IDLE, watchman: null, [c.key]: 'work' }, line: c.line },
+    ]),
+    { title: 'Delivered', say: 'Every window is warm, so the gate opens: the game goes to Moonlit Sweets, with a page that proves every promise. The crew meets once more, then goes back to sleep until the next order.', inside: ['meeting'], meeting: true, states: ALL_MEET, lines: { butler: 'Delivered. Thank you, everyone.', watchman: 'Every promise proven.' } },
+    { title: 'Now it is your turn', say: 'Walk around the house, click any window to read its promise, or step inside and press <b>E</b> next to a bot to talk to it. Take the tour again any time with the <b>Tour</b> button.', cam: wide },
   ].filter(Boolean);
-  let steps = [], at = 0;
-  const show = (i) => {
+  let steps = [], at = 0, busy = false;
+  const woken = new Set();   // bots the tour woke up; they go back to their own rhythm afterwards
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // through a short fade to black: from the garden into the house, or back out
+  const cut = async (fn) => { fade.style.opacity = 1; await sleep(520); fn(); await sleep(120); fade.style.opacity = 0; };
+  const goInside = () => { toInside(-1); input.setEnabled(false); };
+  const goOutside = () => { interior.tourEnd(); interior.setMeeting(null); woken.forEach((k) => interior.setBotState(k, null)); woken.clear(); toOverview(); };
+  const show = async (i) => {
+    if (busy) return;
+    busy = true;
     at = i;
     const st = steps[i];
+    const card = $('tourCard');
+    card.classList.remove('in'); void card.offsetWidth;   // replay the entrance animation
     $('tourStep').textContent = `${i + 1} of ${steps.length}`;
     $('tourTitle').textContent = st.title;
     $('tourSay').innerHTML = st.say;
     $('tourBack').disabled = i === 0;
     $('tourNext').textContent = i === steps.length - 1 ? 'Explore' : 'Next';
     document.body.classList.toggle('show-tally', !!st.tally);
-    mark(st.room ? st.room() : null);
-    const [pos, target] = st.cam();
-    flyTo(pos, target, 1600);
+    if (st.inside) {
+      mark(null);
+      if (mode !== 'inside') await cut(goInside);
+      // the tour directs the crew: who sleeps, who works, whether they meet
+      interior.setMeeting(!!st.meeting);
+      for (const [k, v] of Object.entries(st.states || {})) { interior.setBotState(k, v); woken.add(k); }
+      interior.tourShot(...st.inside);
+      const [key, part] = st.inside;
+      if (part === 'bot' && st.line) setTimeout(() => at === i && interior.botSay(key, st.line, 14), 1800);
+      if (st.lines) Object.entries(st.lines).forEach(([k, line], n) => setTimeout(() => at === i && interior.botSay(k, line, 12), 2600 + n * 2600));
+    } else {
+      if (mode === 'inside') await cut(goOutside);
+      mark(st.room ? st.room() : null);
+      const [pos, target] = st.cam();
+      flyTo(pos, target, 1800);
+    }
+    card.classList.add('in');
+    busy = false;
   };
-  const end = () => {
+  const end = async () => {
     $('tourCard').hidden = true; $('intro').hidden = true;
+    if (mode === 'inside') await cut(goOutside);
     document.body.classList.remove('touring', 'show-tally');
     mark(null);
     try { localStorage.setItem('wraith-toured', '1'); } catch { /* fine */ }

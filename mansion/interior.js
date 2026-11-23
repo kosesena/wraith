@@ -380,8 +380,25 @@ function crewPlateTex(b) {
     g.fillText(b.name, w / 2, 122);
     g.fillStyle = 'rgba(239,230,210,0.75)'; g.font = '24px Inter, sans-serif';
     g.fillText(b.role, w / 2, 168);
-    g.fillStyle = b.model ? hex(b.color) : '#8b93ad'; g.font = '600 24px Inter, sans-serif';
-    g.fillText(b.model ? '● AWAKE' : '○ SLEEPING', w / 2, 214);
+    if (!b.model) { g.fillStyle = '#8b93ad'; g.font = '600 24px Inter, sans-serif'; g.fillText('○ SLEEPING', w / 2, 214); }
+    // a bot's live status is drawn on its own strip (plateStatus), so it can change and pulse
+  });
+}
+
+// the live status line on a crew plate: what the bot is doing right now, with a pulsing light
+const PLATE_STATUS = {
+  work: { text: 'WORKING', color: '#5dff8a', rate: 7 },
+  idle: { text: 'AWAKE', color: '#ffb35a', rate: 2.2 },
+  sleep: { text: 'ASLEEP', color: '#8fa3ff', rate: 0.9 },
+  meet: { text: 'AT THE MEETING', color: '#ff8a2a', rate: 3.5 },
+  patrol: { text: 'ON PATROL', color: '#9cff6a', rate: 2.6 },
+};
+function plateStatusTex(st) {
+  const s = PLATE_STATUS[st] || PLATE_STATUS.idle;
+  return canvasTex(512, 52, (g, w, h) => {
+    g.fillStyle = '#140e0b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = s.color; g.font = '700 26px Inter, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(s.text, 200, h / 2 + 1);
   });
 }
 
@@ -2365,12 +2382,22 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   // the Crew wing: name plates, doors, a heartbeat light and a dashboard per bot
   const crewCZ = (CREW_Z[0] + CREW_Z[1]) / 2;
+  const plateStatus = [];
   const crewDash = [];
   CREW.forEach((b, k) => {
     const cx = (b.x[0] + b.x[1]) / 2;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshBasicMaterial({ map: crewPlateTex(b) }));
     plate.position.set(cx + 1.25, 1.75, COR_Z[0] + 0.03);
     world.add(plate);
+    if (b.model) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.1), new THREE.MeshBasicMaterial({ map: plateStatusTex('idle'), toneMapped: false }));
+      strip.position.set(cx + 1.25, 1.75 - 0.185, COR_Z[0] + 0.036); world.add(strip);
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.024, 24), new THREE.MeshBasicMaterial({ color: 0xffb35a, transparent: true, toneMapped: false }));
+      dot.position.set(cx + 1.25 - 0.2, 1.75 - 0.185, COR_Z[0] + 0.04); world.add(dot);
+      const halo = new THREE.Mesh(new THREE.CircleGeometry(0.038, 24), new THREE.MeshBasicMaterial({ color: 0xffb35a, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }));
+      halo.position.copy(dot.position).add(new THREE.Vector3(0, 0, -0.002)); world.add(halo);
+      plateStatus.push({ key: b.key, patrol: !!b.patrol, strip, dot, halo, state: 'idle' });
+    }
     if (!b.model) {
       // boarded up: a shut door flush with the wall and two planks nailed across it
       const shut = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 0.05), MAT.trim);
@@ -2444,6 +2471,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   // the Kiro Crew bots live in their rooms as ghosts, facing the door, each with its own light;
   // the Night Watchman is out on his rounds in the corridor
   const seatTakers = [];
+  const liveState = {};   // what each room bot is doing right now: 'sleep' | 'work' | 'idle'
   const replies = {}, replyAt = new THREE.Vector3();   // botSay: what each bot is saying back to a visitor   // the bots' groups: a chair with a bot on it is taken
   const BOTS = CREW.filter((b) => b.model).map((b, k) => {
     const cx = (b.x[0] + b.x[1]) / 2;
@@ -2586,6 +2614,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         if (want !== state) {
           state = want; from = { p: pose.p.clone(), q: pose.q.clone() }; to = b.poses[state] || b.poses.idle; moveT0 = t;
         }
+        liveState[b.key] = state;
         // glide there along a low arc, turning on the way
         const k = Math.min(1, (t - moveT0) / 2.8), e = k * k * (3 - 2 * k);
         pose.p.lerpVectors(from.p, to.p, e); pose.p.y += Math.sin(Math.PI * k) * 0.45;
@@ -2765,8 +2794,98 @@ export function createInterior({ requirements, loader, input, onRoom }) {
   scene.add(cat.group);
   let room = -1;
 
+  // the tour's cinema camera: while a shot is set, the camera glides to it (and drifts a little, so
+  // the picture breathes) instead of following Kiro; a ring pulses round what the caption names
+  let cinema = null;
+  const tourRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 64), new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, depthTest: false, toneMapped: false }));
+  tourRing.renderOrder = 999; tourRing.visible = false; scene.add(tourRing);
+  const crewBot = (key) => seatTakers.find((g) => g.userData.crew?.key === key);
+  function tourShot(key, part) {
+    if (key === 'meeting') {   // the meeting room on the first floor: the crew round the table
+      for (const k of Object.keys(replies)) delete replies[k];
+      // the hall runs x 3.2..14.6, z -20..-13.7: stand inside it, in a corner, looking across the table
+      walker.place(HALL.x[1] - 1.2, HALL.z[1] - 0.9, STORY, Math.PI * 0.75);
+      const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+      const wide = [V3(HALL.x[1] - 1.0, STORY + 2.2, HALL.z[1] - 0.7), V3(HX - 0.5, STORY + 0.6, HZ)];
+      // while the crew walks up from their rooms, the camera looks round the room: the board with the
+      // verdicts, the treats on the table, the café corner with the bots' cups, then the crew seated
+      const path = [
+        wide,
+        [V3(HX, STORY + 1.9, HALL.z[0] + 3.4), V3(HX, STORY + 1.9, HALL.z[0])],
+        [V3(HX + 1.9, STORY + 1.55, HZ + 1.5), V3(HX + 0.9, STORY + 0.8, HZ + 0.2)],
+        [V3(HALL.x[1] - 2.7, STORY + 1.65, HZ + 1.1), V3(HALL.x[1] - 0.3, STORY + 1.15, HZ)],
+        [V3(HX - 3.5, STORY + 1.7, HALL.z[1] - 0.6), V3(HX + 0.5, STORY + 0.7, HZ)],
+      ];
+      cinema = { pos: wide[0], target: wide[1], cur: wide[0].clone().add(V3(1.2, 0.8, 1.2)), look: wide[1].clone(), t0: performance.now(), path, every: 4.8 };
+      tourRing.visible = false;
+      return { name: 'meeting' };
+    }
+    const b = CREW.find((c) => c.key === key);
+    if (!b) return null;
+    const cx = (b.x[0] + b.x[1]) / 2;
+    let pos, target, ring = null;
+    if (part === 'plate') {
+      const px = cx + 1.25, pz = COR_Z[0] + 0.03;
+      walker.place(px, pz + 2.6, 0, Math.PI);
+      pos = new THREE.Vector3(px - 0.25, 1.68, pz + 1.5); target = new THREE.Vector3(px, 1.66, pz);
+      ring = { p: new THREE.Vector3(px, 1.75, pz + 0.05), sx: 0.7, sy: 0.42 };
+    } else {
+      // the bots move about (desk, armchair, the corridor): the camera follows the bot itself
+      const bot = crewBot(key);
+      const at = bot ? bot.position.clone() : new THREE.Vector3(cx, 0.3, crewCZ + 1.2);
+      walker.place(at.x, Math.min(at.z + 3.2, CREW_Z[1] - 0.4), 0, Math.PI);
+      const shot = (p, age = 0) => {
+        // close, at the bot's eye level, aimed low so the bot stands above the caption; the camera
+        // swings slowly round the bot so the picture never sits still
+        const a = Math.sin(age * 0.28) * 0.55;
+        const x = b.patrol ? p.x + 0.9 : THREE.MathUtils.clamp(p.x + Math.sin(a) * 1.9 + 0.3, b.x[0] + 0.7, b.x[1] - 0.7);
+        const z = b.patrol ? p.z + 1.9 : Math.min(p.z + Math.cos(a) * 1.9, CREW_Z[1] - 0.3);
+        return [new THREE.Vector3(x, 1.15, z), p.clone().add(new THREE.Vector3(0, 0.15, 0))];
+      };
+      [pos, target] = shot(at);
+      for (const k of Object.keys(replies)) delete replies[k];
+      const from = cinema ? cinema.cur.clone() : camera.position.clone();
+      const look = cinema ? cinema.look.clone() : target.clone();
+      cinema = { pos, target, cur: from, look, t0: performance.now(), follow: bot, shot };
+      tourRing.visible = false;
+      return { name: b.name, role: b.role };
+    }
+    for (const k of Object.keys(replies)) delete replies[k];
+    const from = cinema ? cinema.cur.clone() : camera.position.clone();
+    const look = cinema ? cinema.look.clone() : target.clone();
+    cinema = { pos, target, cur: from, look, t0: performance.now() };
+    void ring; tourRing.visible = false;   // the camera frames the plate; a ring read as clutter
+    return { name: b.name, role: b.role };
+  }
+  function tourEnd() { cinema = null; tourRing.visible = false; }
+
   function update(dt, t) {
     walker.update(dt, t);
+    // each plate shows what its bot is doing now, its light pulsing faster the busier the bot is
+    for (const ps of plateStatus) {
+      const forced = botStates[ps.key];
+      const st = forced === 'meet' ? 'meet' : ps.patrol ? 'patrol' : (forced || liveState[ps.key] || 'idle');   // what it was told to do shows at once, even while it walks there
+      if (st !== ps.state) {
+        ps.state = st;
+        ps.strip.material.map.dispose(); ps.strip.material.map = plateStatusTex(st); ps.strip.material.needsUpdate = true;
+        const c = new THREE.Color((PLATE_STATUS[st] || PLATE_STATUS.idle).color);
+        ps.dot.material.color.copy(c); ps.halo.material.color.copy(c);
+      }
+      const rate = (PLATE_STATUS[ps.state] || PLATE_STATUS.idle).rate, k = 0.5 + 0.5 * Math.sin(t * rate);
+      ps.dot.material.opacity = 0.55 + 0.45 * k;
+      ps.halo.scale.setScalar(0.8 + 0.7 * k); ps.halo.material.opacity = 0.35 * (1 - k * 0.6);
+    }
+    if (cinema) {
+      const age0 = (performance.now() - cinema.t0) / 1000;
+      if (cinema.follow) { [cinema.pos, cinema.target] = cinema.shot(cinema.follow.position, age0); }
+      if (cinema.path) { [cinema.pos, cinema.target] = cinema.path[Math.floor(age0 / cinema.every) % cinema.path.length]; }
+      const k = 1 - Math.exp(-dt * (cinema.path ? 1.3 : 2.4));
+      cinema.cur.lerp(cinema.pos, k); cinema.look.lerp(cinema.target, k);
+      const age = (performance.now() - cinema.t0) / 1000;
+      camera.position.copy(cinema.cur).add(new THREE.Vector3(Math.sin(age * 0.35) * 0.18, Math.sin(age * 0.5) * 0.05, -Math.min(age, 8) * 0.03));
+      camera.lookAt(cinema.look);
+      if (tourRing.visible) { tourRing.material.opacity = 0.5 + 0.45 * Math.sin(t * 4); tourRing.quaternion.identity(); }
+    }
     if (culler) culler.update(viewer.set(walker.pos.x, walker.floor + 1.0, walker.pos.z), camera.position);
     if (t - poolAdopted > 0.5) { poolAdopted = t; lightPool.adopt(); }   // lamps that loaded late join the pool
     lightPool.update(viewer.set(walker.pos.x, walker.floor + 1.2, walker.pos.z), [walker.floor - 0.05, walker.floor + STORY - 0.05]);
@@ -2874,7 +2993,7 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 
-  return { scene, camera, update, placeAt, resize, atFrontDoor, toggleSit, nearBot, botSay: (key, text, secs = 14) => { replies[key] = { text, until: performance.now() + secs * 1000 }; }, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
+  return { scene, camera, update, placeAt, tourShot, tourEnd, botState: (key) => liveState[key], resize, atFrontDoor, toggleSit, nearBot, botSay: (key, text, secs = 14) => { replies[key] = { text, until: performance.now() + secs * 1000 }; }, canSit: () => !!freeSeatNear() || !!walker.seat, walker, get room() { return room; }, get culler() { return culler; }, setBotState: (key, st) => { if (st) botStates[key] = st; else delete botStates[key]; }, setMeeting: (on) => { meetingForced = on; }, setLines: (m) => { Object.assign(LINES, m); } };
 }
 
 function makeGhostTex() {
