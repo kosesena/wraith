@@ -151,3 +151,47 @@ Every test is named with `[R x.y]` or `[infra]`. A task is done only when `npx w
     - _Requirements: 13.1, 13.15, 13.16_
   - [x] 14.11 Export `handleMessage` and `serve` from `src/index.ts`
     - _Requirements: 13.16_
+
+- [x] 15. `wraith hook` on the Stop event
+  - [x] 15.1 Add hand-written fixtures under `test/fixtures/hook-stop/`: pending files (none, empty, one entry, two entries of one spec, entries of two specs, one with `attempts` 3, one with `attempts` 4, malformed JSON, wrong shape), a Stop input and a `PostTaskExec` input for each, and Stryker reports in which a task's requirements go from haunted to guarded
+    - _Requirements: 12.17, 12.21, 12.22, 12.24, 12.26_
+  - [x] 15.2 Write failing tests for `parseHookInput` with `Stop`: only `hook_event_name` and `cwd` required, a missing `cwd` or `hook_event_name` exits 2, `PostTaskExec` and other events still need `spec_name` and `task_name`
+    - _Requirements: 12.2_
+  - [x] 15.3 Amend `parseHookInput` so `spec_name` and `task_name` are required unless the event is `Stop`
+    - _Requirements: 12.2_
+  - [x] 15.4 Update the tests of the other-event path: `Stop` is no longer skipped; any other event prints one line, exits 0, reads no spec, tasks or pending file, runs no scan and writes no file
+    - _Requirements: 12.3_
+  - [x] 15.5 Write failing tests for the pending file functions: `readPending` (missing, empty, valid, not JSON, wrong shape, entry with a missing field), `recordPending` (append, replace in place with `attempts` 0), `clearPending`, `writePending` (creates `.wraith/`, deletes the file for an empty list, atomic write)
+    - _Requirements: 12.17, 12.18, 12.19, 12.26_
+  - [x] 15.6 Implement `readPending`, `writePending`, `recordPending` and `clearPending` in `src/hook.ts`
+    - _Requirements: 12.17, 12.18, 12.19, 12.26, 12.29_
+  - [x] 15.7 Write failing tests for `checkTask` and the pending file: a failed check creates the entry with spec, task, requirement IDs and `attempts` 0; a second failure of the same task replaces it; a passing check removes it and deletes the file when it was the last; a passing check with no file creates none; the skip paths and exit 2 paths leave the file byte-identical; a malformed pending file on a recording or removing check exits 2 and is unchanged
+    - _Requirements: 12.17, 12.18, 12.19, 12.20, 12.31_
+  - [x] 15.8 Extend `checkTask` to record and clear pending entries after the verdict
+    - _Requirements: 12.17, 12.18, 12.19, 12.20, 12.29, 12.31_
+  - [x] 15.9 Write failing tests for `recheckPending` with nothing pending: no file, and a file with no entries; each prints one line, exits 0, does not call the scan (spy) and writes no file
+    - _Requirements: 12.21_
+  - [x] 15.10 Write failing tests for the re-check: the scan is called once per distinct spec (a spy, two entries of one spec and one of another); each entry is gated on its stored IDs without reading `tasks.md` (a spec with no `tasks.md`); a passing entry is removed; all passing prints the table of their requirements, deletes the file and exits 0
+    - _Requirements: 12.22, 12.23_
+  - [x] 15.11 Write failing tests for the send-back: a failing entry has `attempts` raised by 1 and stays; exit 1 with, per failing entry in file order, the task name, each non-guarded requirement with its verdict, each survivor's file, line, original and mutated code, then the one line telling the agent to strengthen the tests and stop again; an absent ID prints `unknown requirement`; a passing entry is not in stderr
+    - _Requirements: 12.24_
+  - [x] 15.12 Write failing tests for the cap: `attempts` 0, 1 and 2 before the run are sent back; `attempts` 3 before the run becomes 4, is not in stderr, gets one stdout line (task name, still not proven after three rounds, a person must decide), keeps its entry, and exits 0 when it is the only failing entry; a mix of one sendable and one exhausted entry exits 1 with only the sendable one in stderr
+    - _Requirements: 12.24, 12.25_
+  - [x] 15.13 Write failing tests for faults: a malformed pending file exits 2 with one stderr line naming the file, empty stdout, no scan, file unchanged; a failed scan (Stryker missing, no report, spec without `requirements.md`) exits 2 with one line and leaves the file unchanged
+    - _Requirements: 12.26, 12.27_
+  - [x] 15.14 Implement `recheckPending` in `src/hook.ts`, reusing the scan entry, gate, `renderTable`, `renderSurvivors` and the failure text builder of `checkTask`, and route the `Stop` event to it
+    - _Requirements: 12.21, 12.22, 12.23, 12.24, 12.25, 12.26, 12.27, 12.29_
+  - [x] 15.15 Update the exit code rule so that `Stop` exits 0 when nothing is pending or no failing entry may still be sent back, 1 when one may, and 2 for a bad pending file or a failed scan; test the three codes together with those of `PostTaskExec`
+    - _Requirements: 12.15_
+  - [x] 15.16 Property tests: pending file invariant (Property 22), nothing pending (Property 23), re-check outcome (Property 24), the loop ends after three returns (Property 25), faults never loop (Property 26); update Property 16 for `Stop`
+    - _Requirements: 12.15, 12.17, 12.18, 12.19, 12.20, 12.21, 12.22, 12.23, 12.24, 12.25, 12.26, 12.27_
+  - [x] 15.17 Write failing CLI tests (built binary, temp project, input piped to STDIN): a failing `PostTaskExec` then `Stop` with `--report` exits 1 with the survivors on stderr and `.wraith/hook-pending.json` present; after a guarded report `Stop` exits 0 and the file is gone; four failing `Stop` runs give exit 1 three times and exit 0 the fourth; a stub `stryker` runs the re-check without `--report`; `--report` never starts Stryker
+    - _Requirements: 12.22, 12.23, 12.24, 12.25, 12.28_
+  - [x] 15.18 Route `Stop` through the existing `hook` command in `cli.ts`: read STDIN, call the library, print stdout and stderr, set the exit code, pass `--report`; no hook logic in the CLI
+    - _Requirements: 12.15, 12.28, 12.29_
+  - [x] 15.19 Export `recheckPending`, `readPending`, `writePending`, `recordPending` and `clearPending` from `src/index.ts`, and test that `package.json` gains no runtime dependency
+    - _Requirements: 12.29_
+  - [x] 15.20 Add the `Stop` hook (`wraith-gate-on-stop`, trigger `Stop`, command `npx wraith hook`, timeout 900) beside the `PostTaskExec` hook in `skeleton/.kiro/hooks/wraith-gate.json` and in `apps/invoice-reminders/` and `apps/lantern-night/` (and any other `apps/*`); write a test that reads every copy and checks both hooks, and that the copies hold the same text
+    - _Requirements: 12.30_
+  - [x] 15.21 Run `npx stryker run`, then `npx wraith scan --report reports/mutation/mutation.json`, strengthen tests for any Haunted requirement, and run `npx wraith gate --req` for the requirements of this task; it must exit 0. Report the verdict table
+    - _Requirements: 12.15, 12.17, 12.18, 12.19, 12.20, 12.21, 12.22, 12.23, 12.24, 12.25, 12.26, 12.27, 12.28, 12.29, 12.30, 12.31, 12.2, 12.3_

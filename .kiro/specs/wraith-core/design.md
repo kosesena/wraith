@@ -33,7 +33,7 @@ packages/wraith-core/
     table.ts              renderTable, renderSurvivors
     stryker.ts            runStryker (child process)
     tasks.ts              parseTasks, taskRequirements (tasks.md reader)
-    hook.ts               parseHookInput, checkTask (Req 12)
+    hook.ts               parseHookInput, checkTask (Req 12), readPending, writePending, recheckPending (Stop)
     mcp.ts                handleMessage, serve, tool definitions (Req 13)
     cli.ts                argument parsing, exit codes
   test/
@@ -145,17 +145,17 @@ Compatible with `mansion/sample/verdicts.sample.json`. Key order: `spec`, `gener
 |---|---|---|
 | `wraith scan [--spec n] [--report p] [--root dir]` | table + file written | 0 ok, 2 error |
 | `wraith gate [--req a,b] [--report p] [--root dir]` | silent pass line | 0 pass, 1 haunted/untested/unknown id, 2 error |
-| `wraith hook [--report p]` (hook input on STDIN) | table, or one line saying nothing was checked | 0 guarded or nothing to check, 1 not guarded, 2 bad input/operational error |
+| `wraith hook [--report p]` (hook input on STDIN) | table, or one line saying nothing was checked or nothing is pending | 0 guarded, nothing to check, or no pending task may be sent back (Stop); 1 not guarded; 2 bad input, bad pending file or operational error |
 | `wraith mcp` | JSON-RPC on stdio | 0 at end of STDIN |
 
 Exit code 1 is reserved for a failed gate, and 2 for operational errors, so scripts can tell them apart. `WraithError` carries a message; `cli.ts` is the only place that calls `process.exit`.
 
 ## `wraith hook` (Requirement 12)
 
-Kiro runs the hook from a `.kiro/hooks/*.json` file with `"trigger": "PostTaskExec"` and a `command` action. Exit 0 puts stdout into the agent's context; any other code puts stderr there. The exit codes of the table above are chosen for that: 1 hands the agent the survivors, 2 hands it a one-line fault.
+Kiro runs the hook from a `.kiro/hooks/*.json` file with a `command` action, for two triggers: `PostTaskExec` and `Stop`. (amended: Stop event) Kiro 1.4.121 gives the agent nothing from a `PostTaskExec` command hook: its output is shown in the chat only, whatever the exit code. Only a `Stop` hook can send the agent back: exit 1 makes the agent continue with stderr (or stdout) as the reason; exit 0 and exit 2 have no effect on it. So `PostTaskExec` stays the check and records what failed, and `Stop` re-checks the recorded tasks and sends the agent back. The exit codes of the table above are chosen for that: on `Stop`, 1 hands the agent the survivors, 0 lets it stop, and 2 is a fault that is shown but never loops.
 
 ```ts
-interface HookInput { hook_event_name: string; cwd: string; spec_name: string; task_name: string; task_success?: boolean; session_id?: string }
+interface HookInput { hook_event_name: string; cwd: string; spec_name?: string; task_name?: string; task_success?: boolean; session_id?: string }  // spec_name and task_name required unless the event is Stop
 interface TaskEntry { name: string; text: string; requirements: string[] }
 
 parseHookInput(stdin: string): HookInput                       // throws WraithError (exit 2)
@@ -166,11 +166,12 @@ checkTask(input: HookInput, deps: { scan(spec, root, report?): Promise<VerdictsF
 
 Flow of `checkTask`, in this order, each step ending the run when it applies:
 
-1. Invalid input: exit 2 (12.1, 12.2).
-2. Event is not `PostTaskExec`: one line, exit 0 (12.3). `task_success === false`: one line, exit 0 (12.4). Both checks come before any file is read, so a failed task with a broken `tasks.md` still exits 0.
+1. Invalid input: exit 2 (12.1, 12.2). `Stop` needs only `hook_event_name` and `cwd`.
+1a. Event is `Stop`: leave to `recheckPending` (below).
+2. Event is neither `PostTaskExec` nor `Stop`: one line, exit 0 (12.3). `task_success === false`: one line, exit 0 (12.4). Both checks come before any file is read, so a failed task with a broken `tasks.md` still exits 0.
 3. Read `tasks.md` and `requirements.md` under `cwd`; missing file: exit 2 (12.5). Resolve the task: unknown: exit 2 (12.8). No requirements: one line, exit 0 (12.9).
 4. Scan through the same library entry `wraith scan` uses (with `--report` when given, Stryker otherwise; failure: exit 2, 12.13, 12.14), then gate over the resolved IDs (12.10).
-5. All guarded: verdict table of the listed IDs on stdout, exit 0. Otherwise exit 1 with the stderr text of 12.12.
+5. All guarded: verdict table of the listed IDs on stdout, remove the task's pending entry (12.19), exit 0. Otherwise record the task as pending (12.17, 12.18) and exit 1 with the stderr text of 12.12. The skip and exit 2 paths do not touch the pending file (12.20).
 
 `parseTasks`: a task line matches `^\s*- \[[ xX]\] (\d+(?:\.\d+)*)\.?\s+(.*)$`. The requirement line is the first line after it, before the next task line, matching `^\s*_Requirements:\s*(.+?)_\s*$`; its IDs are split on commas, trimmed, and kept when they match `^\d+\.\d+$`. Task `N` without a dot covers its own IDs plus those of every entry whose name starts with `N.` (a string-prefix test on `N + "."`, so `3` does not cover `30.1` and `3.1` does not cover `3.10`). The result is de-duplicated and sorted numerically.
 
@@ -184,6 +185,47 @@ wraith: task 3.2 of spec lantern-night is not proven
 ```
 
 The scan runs even when `verdicts.json` already exists, because the hook runs after the agent changed code or tests; a stale file would prove nothing. The verdicts text reuses `renderTable` and `renderSurvivors` filtered to the listed IDs.
+
+### The pending file and the Stop re-check (12.17 to 12.31)
+
+`<cwd>/.wraith/hook-pending.json` is the only state between the two hooks. It is plain JSON, written by the library with the same temp-file-then-rename write as `verdicts.json`, so a killed hook never leaves half a file:
+
+```json
+{ "entries": [
+  { "spec": "lantern-night", "task": "3.2", "requirements": ["1.2", "4.1"], "attempts": 0 }
+] }
+```
+
+```ts
+interface PendingEntry { spec: string; task: string; requirements: string[]; attempts: number }
+readPending(root: string): Promise<PendingEntry[] | undefined>      // undefined = no file; throws WraithError (exit 2) if unreadable or malformed
+writePending(root: string, entries: PendingEntry[]): Promise<void>  // an empty list deletes the file
+recordPending(entries: PendingEntry[], e: Omit<PendingEntry,"attempts">): PendingEntry[]  // replace in place or append, attempts 0
+clearPending(entries: PendingEntry[], spec: string, task: string): PendingEntry[]
+recheckPending(input: HookInput, deps: { scan(spec, root, report?): Promise<VerdictsFile> }): Promise<{ exit: 0|1|2; stdout: string; stderr: string }>
+```
+
+`recordPending` and `clearPending` are pure; only `readPending`, `writePending` and the scan touch the disk. `recordPending` keeps one entry per `spec` and `task`: it replaces a match at its position with `attempts: 0` and appends otherwise (12.18). `PostTaskExec` calls `readPending` (a missing file is an empty list), then `recordPending` or `clearPending`, then `writePending`. A pending file that is malformed when a `PostTaskExec` check needs to update it ends in exit 2 with a one-line reason, the same as on `Stop` (12.31); the brief does not cover this case and the fail-closed path keeps a corrupt file from being silently overwritten.
+
+Flow of `recheckPending`, each step ending the run when it applies:
+
+1. `readPending`: a malformed file is exit 2 with one line on stderr and no scan (12.26). A missing file or an empty list is one line "nothing pending", exit 0, no scan, no write (12.21).
+2. Group the entries by `spec`, in file order. For each spec run the scan once (the same library entry as `wraith scan`, with `--report` when given, 12.22, 12.28) and gate each entry's `requirements` against that scan's verdicts. A scan failure is exit 2 with the file untouched (12.27). The re-check never reads `tasks.md`: the requirement IDs were resolved when the task failed.
+3. Every entry passes: verdict table of their requirements on stdout, delete the file, exit 0 (12.23).
+4. Otherwise drop the passing entries, add 1 to `attempts` of each failing one, and write the file (12.24). A failing entry with `attempts` of 3 or less is sent back; one above 3 is exhausted. The first, second and third failure of a task send the agent back, the fourth does not, so "three rounds" means three returns to the agent.
+5. If any entry is sent back: exit 1; stderr holds, for each such entry in file order, the text of 12.12 (built by the same function `PostTaskExec` uses, restricted to that entry's IDs) and then one line `wraith: strengthen the tests for the survivors above, then stop again` (12.24a). Exhausted entries are never in stderr. If none is sent back: exit 0 (12.24b).
+6. Each exhausted entry adds one stdout line `wraith: task <task> of spec <spec> is still not proven after three rounds; a person must decide` (12.25). Its entry stays in the file.
+
+Exit 1 is the loop: Kiro continues the agent, the agent changes tests, and the next `Stop` runs the re-check again. The cap on `attempts` is what ends the loop when the agent cannot prove a task. Exit 2 and exit 0 do not continue the agent, so a fault or a corrupt file cannot loop.
+
+The hook files (12.30) get a second entry in `hooks`:
+
+```json
+{ "name": "wraith-gate-on-stop", "description": "...", "trigger": "Stop",
+  "action": { "type": "command", "command": "npx wraith hook" }, "timeout": 900 }
+```
+
+The same text goes in `skeleton/.kiro/hooks/wraith-gate.json` and in each `apps/*/.kiro/hooks/wraith-gate.json`. A test reads these files and checks the two hooks, so a copy cannot drift.
 
 ## `wraith mcp` (Requirement 13)
 
@@ -236,6 +278,8 @@ Stdout discipline (13.13): the tools call library functions that return values a
 | Unknown cited ID, dynamic test title, citing test absent from report | warning in output and `warnings[]`; run continues |
 | Sample file passed to gate | exit 2 |
 | Hook input unreadable, spec or tasks file missing, unknown task | one line on stderr; exit 2 |
+| Pending file unreadable or malformed (Stop) | one line on stderr; exit 2; file untouched |
+| Scan fails during the Stop re-check | one line on stderr; exit 2; pending file untouched |
 | MCP tool failure | result with `isError: true`; server keeps running |
 | MCP line that is not JSON | JSON-RPC error `-32700`; server keeps running |
 | Write failure | temp file removed; previous `verdicts.json` untouched |
@@ -296,8 +340,8 @@ Validates: Requirements 6.7, 7.7
 **Property 15: Task requirement resolution.** For any generated `tasks.md` and any whole-number task `N`, `taskRequirements` returns exactly the de-duplicated, numerically sorted union of the IDs of `N` and of every `N.x`, and no ID of another number; for a sub-task name it returns exactly that line's IDs.
 Validates: Requirements 12.6, 12.7, 12.9
 
-**Property 16: Hook exit code.** For any hook input, `tasks.md` and verdicts, the hook exits 2 exactly for unreadable input, a missing file or an unknown task or a failed scan; otherwise 0 exactly when the event is not `PostTaskExec`, or `task_success` is `false`, or the task lists no requirement, or every listed ID is `guarded`; otherwise 1. The scan is not run on the 0 paths that skip it.
-Validates: Requirements 12.2, 12.3, 12.4, 12.5, 12.8, 12.9, 12.11, 12.12, 12.14, 12.15
+**Property 16: Hook exit code.** (amended: Stop event) For any hook input, `tasks.md` and verdicts, the hook exits 2 exactly for unreadable input, a missing file or an unknown task or a failed scan; otherwise 0 exactly when the event is neither `PostTaskExec` nor `Stop`, or `task_success` is `false`, or the task lists no requirement, or every listed ID is `guarded`; otherwise 1. The scan is not run on the 0 paths that skip it.
+Validates: Requirements 12.2, 12.3, 12.4, 12.5, 12.8, 12.9, 12.11, 12.12, 12.14, 12.15 (the `Stop` paths are Properties 22 to 25)
 
 **Property 17: Hook failure report completeness.** On exit 1, stderr names the task, every listed ID that is not `guarded`, and for each survivor of a listed `haunted` requirement its file, line, original and mutated code; it names no ID outside the task's list.
 Validates: Requirements 12.12
@@ -313,3 +357,18 @@ Validates: Requirements 13.11, 13.14
 
 **Property 21: Tools agree with the CLI.** For any `verdicts.json` and `req` selection, `wraith_gate` reports `passed` exactly when `wraith gate` exits 0 and its `blocking` list holds exactly the IDs the gate prints as failing; `wraith_survivors` returns exactly the survivors stored in the file for that requirement.
 Validates: Requirements 13.9, 13.10, 8.3, 8.4, 8.5
+
+**Property 22: Pending file invariant.** For any sequence of `PostTaskExec` checks (pass, fail, skip, error) on any tasks, the pending file holds at most one entry per spec and task; a task has an entry exactly when its latest judged check failed; each entry has `attempts` 0 and the requirement IDs of that task; skip and exit 2 runs leave the file byte-identical; and the file is absent exactly when no entry is left.
+Validates: Requirements 12.17, 12.18, 12.19, 12.20, 12.31
+
+**Property 23: Stop with nothing pending.** For a missing file and for a file with no entries, `Stop` exits 0 with one stdout line, calls no scan and writes no file.
+Validates: Requirements 12.21
+
+**Property 24: Stop re-check outcome.** For any pending file and any verdicts after the re-check: the scan runs once per distinct spec; passing entries are removed and failing ones stay with `attempts` raised by 1; the exit is 1 exactly when a failing entry has `attempts` of 3 or less after the raise; stderr names exactly those entries (never an entry above 3) and, for each, every non-guarded ID and every survivor's file, line, original and mutated code; every entry above 3 gets one stdout line and stays in the file; if all pass the file is deleted and the exit is 0.
+Validates: Requirements 12.22, 12.23, 12.24, 12.25
+
+**Property 25: The loop ends.** Starting from any entry that keeps failing, repeated `Stop` runs exit 1 exactly 3 times and exit 0 from the 4th on, with the entry kept; no run before the 4th exits 0 with a failing task.
+Validates: Requirements 12.24, 12.25
+
+**Property 26: Faults never loop.** For a pending file that is unreadable, not JSON, or of the wrong shape, and for a failing scan, `Stop` exits 2, writes nothing to stdout in the first case, and leaves the file byte-identical.
+Validates: Requirements 12.26, 12.27

@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "wraith-core-tests-on-save",
+      "description": "While WRAITH's own engine is edited, its tests run on every save of a source or test file, so a broken criterion shows at once. The full proof (wraith scan on wraith-core's own spec) stays a deliberate step: it plants hundreds of bugs and takes minutes.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/wraith-core/(src|test)/.*\\.ts$",
+      "action": { "type": "command", "command": "npm --prefix packages/wraith-core test --silent" },
+      "timeout": 300
+    }
+  ]
+}

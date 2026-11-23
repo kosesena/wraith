@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "spec": "shop",
+      "task": "1.2",
+      "requirements": [
+        "1.2"
+      ],
+      "attempts": 4
+    }
+  ]
+}

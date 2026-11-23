@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "wraith": {
+      "command": "node",
+      "args": ["packages/wraith-core/dist/cli.js", "mcp"],
+      "autoApprove": ["wraith_gate", "wraith_survivors"]
+    }
+  }
+}

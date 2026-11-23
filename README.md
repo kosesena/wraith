@@ -48,16 +48,17 @@ Crew. Here is each Kiro feature the project uses, where to find it, and what it 
 | **Steering, always included** | `.kiro/steering/`, `skeleton/.kiro/steering/` | Two rules every session follows (tests must be able to fail; no task is done until `wraith gate` passes), plus the product, tech and structure docs Kiro generated from the repository. |
 | **Steering, included by file match** | `tests-cite-requirements.md` (`fileMatchPattern: "**/*.test.ts"`) | Loaded only when Kiro works on a test: every test name ends with the criteria it protects, `[R1.2]`. This citation is what WRAITH checks. |
 | **Steering that learns** | `skeleton/.kiro/steering/lessons-learned.md` | After each order the Gardener writes general test-writing rules from the bugs that slipped past the first tests. Every new app copied from the skeleton starts with them. |
-| **Property-based testing** | wraith-core's design lists 14 correctness properties; fast-check tests in `packages/wraith-core/test/`, `apps/invoice-reminders/test/` (13), `apps/lantern-night/test/` (10) | Properties are checked against an independent oracle, and WRAITH shows which criteria they really guard: a property can be green and still let planted bugs through. |
+| **Property-based testing** | wraith-core's design lists 26 correctness properties; fast-check tests in `packages/wraith-core/test/`, `apps/invoice-reminders/test/` (13), `apps/lantern-night/test/` (10) | Properties are checked against an independent oracle, and WRAITH shows which criteria they really guard: a property can be green and still let planted bugs through. |
 | **Kiro Crew app** | `crew/wraith/` (`app.json`) | The Wraith Warden, packaged as a Crew app: installed and enabled in Kiro Crew with the owner's trust. |
 | **Custom agent** | `crew/wraith/agents/wraith-warden.json` | The Warden's role: runs WRAITH, explains the verdicts, hands haunted requirements to the Bug Hunter, and never decides a verdict itself. |
 | **Skill** | `crew/wraith/skills/wraith/SKILL.md` | How to run `wraith scan`, `wraith gate` and read the verdicts, loaded when an agent needs it. |
 | **Script cron** | `app.json` → `crons` (`warden.py:scan`, every night at 03:00) | Runs the scan and the gate with no model call and writes the result for the mansion, which relights the house when it lands. |
-| **Agent hook** (`PostTaskExec`) | `skeleton/.kiro/hooks/wraith-gate.json`, the same in both apps; `wraith hook` in `packages/wraith-core/src/hook.ts` | When Kiro finishes a spec task, WRAITH gates exactly the requirements that task lists. A haunted requirement goes back to the agent with its surviving bugs (file, line, original and mutated code), so no task is done without evidence. |
+| **Agent hooks** (`PostTaskExec` and `Stop`) | `skeleton/.kiro/hooks/wraith-gate.json`, the same in both apps; `wraith hook` in `packages/wraith-core/src/hook.ts` | When Kiro finishes a spec task, WRAITH gates exactly the requirements that task lists and shows the verdicts in the chat. A task that is not proven is recorded; when the agent stops, the `Stop` hook re-checks it and, while a requirement is still Haunted, sends the agent back with its surviving bugs (file, line, original and mutated code). No task is done without evidence. |
 | **MCP server** | `.kiro/settings/mcp.json` in the skeleton and both apps; `wraith mcp` in `packages/wraith-core/src/mcp.ts` | Any Kiro agent can call `wraith_scan`, `wraith_gate` and `wraith_survivors` as tools instead of reading terminal output. |
+| **Kiro power** (agent plugin) | `power/wraith/`: `plugin.json`, `mcp.json`, `skills/wraith/SKILL.md` | WRAITH in one install for any Kiro project: the MCP server plus a skill that teaches the agent the commands, the verdicts, how to read a survivor and how to answer the hooks. |
 | **One-shot chat** (`kirocrew chat -m`) | `scripts/talk-relay.py` | Walk up to a bot in the mansion and press E: your message goes to Kiro Crew in that bot's role, and the answer floats over its head. A change request goes on to the workshop. |
 
-Not used yet: Kiro powers (a `power/wraith` package is started). Kiro IDE and Kiro Web were not part of the build.
+Kiro IDE: used to try the hooks and the MCP server on lantern-night (`docs/KIRO-JOURNAL.md`). Kiro Web was not part of the build.
 
 ## wraith-core
 
@@ -103,7 +104,7 @@ inside a monorepo, `--report <path>` to skip running Stryker. Exit codes: 0 ok, 
 
 ### Judged by itself
 
-wraith-core's 110 tests each cite the requirement they protect, use hand-written expected values, and
+wraith-core's 241 tests each cite the requirement they protect, use hand-written expected values, and
 include property tests checked against an independent oracle. Running WRAITH on its own spec found
 what plain coverage hides: Stryker scored the code 80%, yet 130 planted bugs slipped past every test,
 leaving 62 of 72 requirements Haunted. The Kiro agent is now working through that list, requirement by
@@ -214,7 +215,7 @@ the armchair, footstool, lap throw and pillow were modelled in Blender for this 
 | Kiro Crew app | `crew/wraith` installed in Kiro Crew; the Warden's scan runs, the mansion follows it live (`?live`) |
 | Skeleton template | done: `skeleton/` |
 | Demo app built from it | done: `apps/invoice-reminders`, gate passed |
-| Second app, built by the Crew workshop | in progress: `apps/lantern-night`, the Bug Hunter is closing the last survivors |
+| Second app, built by the Crew workshop | done: `apps/lantern-night`, three versions delivered (62, 67, 77 criteria, all Guarded) |
 
 ## Layout
 
@@ -225,6 +226,7 @@ mansion/               the haunted-mansion results viewer
 skeleton/              the WRAITH kit: a Kiro project template with steering, Stryker and the wraith scripts pre-wired
 apps/                  applications built from the skeleton (invoice-reminders, lantern-night)
 crew/wraith/           the Wraith Warden as a Kiro Crew app (agent, skill, nightly scan cron)
+power/wraith/          WRAITH as a Kiro power: MCP server and skill in one install
 scripts/kiro-drive.py  drives the Kiro agent inside Kiro Crew through a terminal, one prompt per run
 ```
 

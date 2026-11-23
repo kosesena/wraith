@@ -44,6 +44,19 @@ Requirements 12 and 13 and built by the agent (`.kiro/prompt-core-12-13-*.txt`).
 the same evening: 181 tests pass; run by hand on lantern-night, the hook gated task 2's five requirements
 (all Guarded, exit 0) and the MCP server answered initialize, tools/list and wraith_gate.
 
+**23 Nov: the hook spoke, but not to the agent.** Before trying the hook in the Kiro IDE we read how
+Kiro 1.4.121 runs command hooks. For `PostTaskExec` the output is shown in the chat but never given to the
+agent, whatever the exit code; only `Stop` sends the agent back (exit 1, with stderr as the reason). Our
+brief had assumed otherwise, so a haunted task reached the person and not the agent. The fix went through
+the spec like everything else: a new brief (`.kiro/specs/wraith-core/brief-hook-stop.md`), the Scribe
+amended Requirement 12 (criteria 12.2 and 12.3 marked as amended, new criteria for the Stop re-check), the
+Builder implemented it. `PostTaskExec` now records a task that is not proven; `Stop` re-checks it and sends
+the agent back with the surviving bugs, at most three rounds, then hands the decision to a person.
+
+**23 Nov: WRAITH as a Kiro power.** `power/wraith/` packages the MCP server and a skill (`SKILL.md`: the
+commands, the verdicts, how to read a survivor, how to answer the hooks) as an agent plugin, the format
+Kiro 1.4 installs (`plugin.json`, `mcp.json`, `skills/<name>/SKILL.md`).
+
 ## Still to record
 
 - the hook running inside the Kiro IDE on a real task;

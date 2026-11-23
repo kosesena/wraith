@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "wraith",
+  "version": "0.1.0",
+  "description": "Prove that the tests behind each requirement of a Kiro spec really protect it: WRAITH plants bugs with StrykerJS and gives every requirement a verdict, Guarded, Haunted or Untested.",
+  "author": { "name": "Sena Kose" },
+  "keywords": ["wraith", "mutation testing", "spec", "requirements", "tests", "haunted", "gate", "stryker"],
+  "license": "MIT"
+}

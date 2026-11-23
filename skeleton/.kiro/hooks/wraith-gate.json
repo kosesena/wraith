@@ -3,8 +3,15 @@
   "hooks": [
     {
       "name": "wraith-gate-on-task",
-      "description": "No spec task is done without evidence: when Kiro finishes a task, WRAITH plants bugs in the code and checks that the tests of every requirement the task lists catch them. A haunted requirement goes back to the agent with its surviving bugs.",
+      "description": "No spec task is done without evidence: when Kiro finishes a task, WRAITH plants bugs in the code and checks that the tests of every requirement the task lists catch them. The verdicts show in the chat; a task that is not proven is recorded for the Stop hook.",
       "trigger": "PostTaskExec",
+      "action": { "type": "command", "command": "npx wraith hook" },
+      "timeout": 900
+    },
+    {
+      "name": "wraith-gate-on-stop",
+      "description": "PostTaskExec output does not reach the agent, Stop does. When the agent is about to stop, WRAITH re-checks every task that failed its check and, while it may, sends the agent back with the surviving bugs. After three returns a person must decide.",
+      "trigger": "Stop",
       "action": { "type": "command", "command": "npx wraith hook" },
       "timeout": 900
     }

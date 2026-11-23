@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "1.0",
+  "thresholds": {
+    "high": 80,
+    "low": 60
+  },
+  "files": {
+    "src/cart.ts": {
+      "language": "typescript",
+      "source": "export function add(total: number, price: number): number {\n  return total + price;\n}\nexport function canAdd(count: number): boolean {\n  return count < 10;\n}\n",
+      "mutants": [
+        {
+          "id": "1",
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "total - price",
+          "status": "Killed",
+          "location": {
+            "start": {
+              "line": 2,
+              "column": 10
+            },
+            "end": {
+              "line": 2,
+              "column": 23
+            }
+          },
+          "coveredBy": [
+            "0"
+          ],
+          "killedBy": [
+            "0"
+          ]
+        },
+        {
+          "id": "2",
+          "mutatorName": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "location": {
+            "start": {
+              "line": 1,
+              "column": 60
+            },
+            "end": {
+              "line": 3,
+              "column": 2
+            }
+          },
+          "coveredBy": [
+            "0"
+          ],
+          "killedBy": [
+            "0"
+          ]
+        },
+        {
+          "id": "3",
+          "mutatorName": "EqualityOperator",
+          "replacement": "count <= 10",
+          "status": "Killed",
+          "location": {
+            "start": {
+              "line": 5,
+              "column": 10
+            },
+            "end": {
+              "line": 5,
+              "column": 20
+            }
+          },
+          "coveredBy": [
+            "1",
+            "2"
+          ],
+          "killedBy": [
+            "1"
+          ]
+        },
+        {
+          "id": "4",
+          "mutatorName": "BooleanLiteral",
+          "replacement": "false",
+          "status": "Killed",
+          "location": {
+            "start": {
+              "line": 5,
+              "column": 10
+            },
+            "end": {
+              "line": 5,
+              "column": 20
+            }
+          },
+          "coveredBy": [
+            "1",
+            "2"
+          ],
+          "killedBy": [
+            "1"
+          ]
+        },
+        {
+          "id": "5",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "location": {
+            "start": {
+              "line": 5,
+              "column": 10
+            },
+            "end": {
+              "line": 5,
+              "column": 20
+            }
+          },
+          "coveredBy": [
+            "1",
+            "2"
+          ],
+          "killedBy": [
+            "1",
+            "2"
+          ]
+        },
+        {
+          "id": "6",
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "total * price",
+          "status": "Timeout",
+          "location": {
+            "start": {
+              "line": 2,
+              "column": 10
+            },
+            "end": {
+              "line": 2,
+              "column": 23
+            }
+          },
+          "coveredBy": [
+            "0"
+          ],
+          "killedBy": []
+        },
+        {
+          "id": "7",
+          "mutatorName": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "NoCoverage",
+          "location": {
+            "start": {
+              "line": 6,
+              "column": 1
+            },
+            "end": {
+              "line": 6,
+              "column": 2
+            }
+          }
+        },
+        {
+          "id": "8",
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "total / price",
+          "status": "CompileError",
+          "location": {
+            "start": {
+              "line": 2,
+              "column": 10
+            },
+            "end": {
+              "line": 2,
+              "column": 23
+            }
+          },
+          "coveredBy": [
+            "0"
+          ],
+          "killedBy": []
+        }
+      ]
+    }
+  },
+  "testFiles": {
+    "test/cart.test.ts": {
+      "tests": [
+        {
+          "id": "0",
+          "name": "cart adds a price to the total [R1.1]"
+        },
+        {
+          "id": "1",
+          "name": "cart allows a ninth item"
+        },
+        {
+          "id": "2",
+          "name": "cart module loads [infra]"
+        }
+      ]
+    }
+  }
+}

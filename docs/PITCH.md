@@ -3,6 +3,13 @@
 Working notes for the Devpost write-up and the video. Every number here comes from a file in this repo;
 the source is named beside it, so the story can be checked before it is told.
 
+## The analogy that makes it click
+
+A smoke detector's green light only says it has power. You trust it because you pressed the test button
+and it screamed. Green tests are the green light; WRAITH presses the test button once for every
+requirement: it lights a small fire (a planted bug) and checks that the alarm for that requirement goes
+off. Use it early in the video, right after "All green. Is it done?"
+
 ## One line
 
 **An AI agent's green tests can lie. WRAITH proves, requirement by requirement, that they don't.**
@@ -67,6 +74,7 @@ First order, Lantern Night for Moonlit Sweets (`workshop-ledger.json`):
 |---|---|---|---|---|---|
 | v1 | 62 | 0 | 13 criteria Haunted, 49 survivors | 3 | 62 of 62 Guarded |
 | v2 (customer: "the lantern sticks out at the right edge") | 67 | 3 | 0 survivors | 0 | 67 of 67 Guarded |
+| v3 (customer: "make it sharp on Retina screens") | 77 | 3 | 0 survivors | 0 | 77 of 77 Guarded |
 
 How to say it honestly: v2 was a small change (5 new criteria, one amended), so the drop from 49 to 0 is
 not a controlled experiment. What we can say: after the Gardener wrote three rules from v1's survivors,
@@ -81,7 +89,7 @@ so in the spec instead of silently rewriting it.
 WRAITH's own engine was specified in Kiro (`.kiro/specs/wraith-core/`) and judged against that spec.
 Stryker scored it 80%, yet 130 planted bugs slipped past, leaving 62 of 72 requirements Haunted. The demo
 runs also found four real gaps in WRAITH, each fixed with a new criterion and tests (README, Demo).
-wraith-core now has 121 tests.
+wraith-core now has 241 tests.
 
 ## How Kiro is used (for the Devpost "how Kiro was used" questions)
 
@@ -92,17 +100,32 @@ wraith-core now has 121 tests.
 | Spec-driven development | Every product starts as a Kiro spec; WRAITH's verdicts are per spec criterion, so the spec is what gets proven |
 | Steering | Three rules in the skeleton (tests cite requirements, tests must be able to fail, no done without the gate) plus the Gardener's lessons, which grow with every order |
 | Property-based testing | fast-check properties against an independent oracle in every app; WRAITH shows which criteria they actually guard |
-| Hooks, MCP, powers | **Gap:** none in the repo yet. Decide before submitting whether to add a hook (for example, run `wraith gate` when a task is marked done) or say plainly why not |
+| Hooks | Two agent hooks in `.kiro/hooks/wraith-gate.json` (skeleton and both apps): `PostTaskExec` gates the requirements of every finished spec task; `Stop` re-checks a task that is not proven and sends the agent back with its surviving bugs, at most three rounds. We learned from Kiro's own hook runner that `PostTaskExec` output reaches the chat but not the agent, and fixed it through the spec (journal, 23 Nov) |
+| MCP | `wraith mcp`, a stdio MCP server with `wraith_scan`, `wraith_gate`, `wraith_survivors`, wired in `.kiro/settings/mcp.json` |
+| Powers | `power/wraith/`: the MCP server plus a skill (commands, verdicts, reading a survivor, answering the hooks) as one agent plugin |
 
-## Video: under 3 minutes
+## Video: under 3 minutes (shot list)
 
-| Time | Scene | Line |
-|---|---|---|
-| 0:00 to 0:20 | invoice-reminders: 98 green tests, 90.7%; then `wraith scan`, the mansion's windows turn green, 27 of 27 Haunted | "All green. Is it done? WRAITH says no." |
-| 0:20 to 1:10 | A customer order: the crew meets, option cards, the Scribe writes the spec, the Builder writes the game | "A Kiro Crew takes the order." |
-| 1:10 to 1:50 | The scan: 49 survivors. The Bug Hunter's rounds, the windows turn orange one by one, the gate passes, the proof page | "Nothing ships until every requirement is proven." |
-| 1:50 to 2:30 | Walk up to the Butler, ask for the lantern fix; v2 passes on its first scan; both versions in the list | "And the crew learns from every order." |
-| 2:30 to 2:50 | The mansion at night, every window warm | "Kiro writes it. WRAITH proves it. Done means evidence." |
+Target 2:45. Record each shot separately at 1080p or above, voice over afterwards. Kiro on screen
+wherever Kiro does the work; the mansion carries the story.
+
+| # | Time | Shot (what is on screen) | Source | Line |
+|---|---|---|---|---|
+| 1 | 0:00 to 0:12 | Terminal: invoice-reminders, `npm test`, 98 green; Stryker 90.7% | `apps/invoice-reminders` | "A Kiro agent built this from a customer's request. 98 tests, all green. Is it done?" |
+| 2 | 0:12 to 0:30 | A smoke detector's green light (drawn, not filmed), then `wraith scan`: 27 of 27 Haunted; the mansion opens on `?verdicts=` round 0, ghosts in every room | mansion | "A green light only means it has power. You trust a smoke detector because you pressed the test button. WRAITH presses it for every requirement. 21 planted bugs, not one caught." |
+| 3 | 0:30 to 0:42 | Open one Haunted room: the ghost, the survivor (file, line, original, mutated) | mansion | "Every requirement gets a verdict. Haunted means its tests are green and blind." |
+| 4 | 0:42 to 1:15 | A new customer order in the mansion (`?live`): the crew meets, three option cards, the customer picks; Kiro writing the spec (EARS), then the code | `workshop.py apps/lantern-night`, Kiro Crew terminal | "Now a Kiro Crew takes an order: spec, options, build." |
+| 5 | 1:15 to 1:45 | **Kiro IDE:** a spec task marked done; the `PostTaskExec` hook runs, the verdict table in the chat; one Haunted requirement; the agent stops, the `Stop` hook sends it back with the survivor; it adds a test; the gate passes | Kiro IDE screen recording on lantern-night | "Inside Kiro, no task is done without evidence. The hook sends the agent back until the tests can catch the bug." |
+| 6 | 1:45 to 2:05 | The mansion: windows turn from green to warm one by one as the Bug Hunter's rounds close survivors; the proof page | mansion `?live`, `proof.html` | "Nothing ships until every requirement is proven, and the customer gets the proof." |
+| 7 | 2:05 to 2:30 | Walk up to the Butler, press E, type the lantern change; v2 built; the ledger: v1 49 survivors, v2 0, v3 0 | mansion talk box, `workshop-ledger.json` | "And the crew learns: after every order it writes its own testing lessons into Kiro's steering." |
+| 8 | 2:30 to 2:45 | The mansion at night, every window warm; title card: WRAITH, the repo URL | mansion | "Kiro writes it. WRAITH proves it. Done means evidence." |
+
+Optional if time allows: two seconds of an MCP call (`wraith_survivors`) from a Kiro session inside shot 5.
+
+Before recording: the first scan of invoice-reminders (27 Haunted) was not saved, and its first tests are
+not in git (the repo starts after the hunt). For the haunted mansion in shots 2 and 3 use
+`mansion/demo/lantern-night.v1-scan1.json` (13 Haunted, 49 survivors) and say the lantern-night numbers,
+or keep invoice-reminders' numbers as a terminal caption only.
 
 Rules for the video: the project working end to end, no copyrighted music or third-party marks, public
 on YouTube.
@@ -123,4 +146,6 @@ on YouTube.
   if missing).
 - Best Kiro Crew App bonus: the Crew app needs its own public GitHub repo under the same account.
 - Category: Skeleton Crew; `skeleton/` plus two apps in separate folders.
-- Hooks and MCP: close the gap above or explain it.
+- Hooks, MCP and power: done (see the table above); record each working in the Kiro IDE for the video.
+- A working URL is required: host the mansion (static) with the demo verdicts.
+- The Devpost text is drafted in `docs/DEVPOST.md`.
