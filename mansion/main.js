@@ -767,7 +767,8 @@ async function buildYard() {
     yardLamps.push({ l, phase: i * 1.7 });
   });
   // dead trees and a stump
-  [[-12, 9, 0.3, 1.25], [13.5, 11, 2.1, 1.4], [-17, -5, 4.0, 1.1], [17.5, -7, 1.0, 1.3], [-7.5, 16.5, 5.2, 0.9], [10, -12.5, 3.3, 1.15], [-19.5, 15.5, 1.7, 1.0]]
+  [[-12, 9, 0.3, 1.25], [13.5, 11, 2.1, 1.4], [-17, -5, 4.0, 1.1], [17.5, -7, 1.0, 1.3], [-7.5, 16.5, 5.2, 0.9], [10, -12.5, 3.3, 1.15], [-19.5, 15.5, 1.7, 1.0],
+    [-14.5, -12.5, 2.2, 1.35], [5, -14.5, 0.6, 1.5], [-1.5, -16.5, 3.9, 1.6], [16, -13.5, 5.1, 1.3], [-6.5, -17.5, 1.4, 1.45]]
     .forEach(([x, z, r, s]) => put(tree, x, z, r, s, 0.6 * s));
   put(stump, 6.5, 16, 1.2, 0.8, 0.7);
   // the family plot
@@ -799,7 +800,7 @@ async function buildYard() {
   // window and the Violet Wraith on the roof
   {
     const houseBox = new THREE.Box3().setFromObject(gltf.scene);
-    const yardModel = (name, h, x, z, rot = 0, { y = null, block = 0, tick = null, tilt = null, glow = 0.35 } = {}) => loader.loadAsync(`./assets/props/${name}.glb`).then((g) => {
+    const yardModel = (name, h, x, z, rot = 0, { y = null, block = 0, tick = null, tilt = null, glow = 0.35, tint = null } = {}) => loader.loadAsync(`./assets/props/${name}.glb`).then((g) => {
       const m = g.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
       m.scale.setScalar(h / Math.max(sz.y, 1e-3));
       const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
@@ -808,7 +809,13 @@ async function buildYard() {
       m.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
-        if (o.material?.map) { o.material.emissive = new THREE.Color(1, 1, 1); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = glow; o.material.needsUpdate = true; }
+        if (o.material?.map && glow > 0) { o.material.emissive = new THREE.Color(1, 1, 1); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = glow; o.material.needsUpdate = true; }
+        // a moonlit tint: darker and greyer, so a bright daytime model sits in the night
+        if (tint && o.material) {
+          o.material.color = new THREE.Color(...tint);
+          o.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.35);'); };
+          o.material.needsUpdate = true;
+        }
       });
       const holder = new THREE.Group(); holder.add(m);
       holder.position.set(x, y ?? 0, z); holder.rotation.y = rot;
@@ -819,12 +826,24 @@ async function buildYard() {
       if (tick) yardTicks.push((t) => tick(holder, t));
       return { holder, model: m, gltf: g };
     }).catch(() => null);
-    yardModel('big-tree', 10, -15.5, 6.5, 0.4, { block: 1.4 });
+    yardModel('big-tree', 10, -15.5, 6.5, 0.4, { block: 1.4, glow: 0, tint: [0.42, 0.46, 0.55] });
+    // a dark wood behind the house: the great tree loaded once and cloned at different sizes, with
+    // bare dead trees between them, so the mansion stands against a forest
+    yardModel('big-tree', 9, -9, -13, 1.1, { glow: 0, tint: [0.34, 0.38, 0.46] }).then((r) => {
+      if (!r) return;
+      [[-17, -19, 2.3, 11], [-12.5, -22, 0.4, 13], [-4, -20, 4.1, 12], [3, -23, 1.7, 14], [8.5, -18.5, 5.5, 10],
+        [14.5, -21, 2.9, 12.5], [20, -17.5, 0.9, 10], [-21, -14, 3.6, 9.5], [0, -27, 2.0, 15], [-9, -28, 5.0, 14], [11, -28, 1.2, 15]]
+        .forEach(([x, z, rot, h]) => {
+          const c = r.holder.clone(true);
+          c.position.set(x, 0, z); c.rotation.y = rot; c.scale.setScalar(h / 9);
+          scene.add(c);
+        });
+    });
     yardModel('stone-head', 3.2, 15.5, 13.5, -0.6, { block: 1.3 });
     yardModel('maw-monster', 2.4, -10.5, 15.5, 0.7, { block: 0.7 });
-    yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, tick: (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; } });
-    yardModel('reaper', 2.5, 8.5, 17.0, -0.4, { block: 0.6 });
-    yardModel('harbinger-desolation', 2.3, -6.5, 18.0, 0.3, { block: 0.6 });
+    yardModel('gelatinous-wraith', 2.6, 13.5, 3.5, -1.0, { block: 0.7, glow: 0.06, tint: [0.4, 0.44, 0.46], tick: (o, t) => { o.position.y = 0.15 + Math.sin(t * 0.8) * 0.12; } });
+    yardModel('reaper', 4.6, 8.5, 17.0, -0.4, { block: 0.9 });
+    yardModel('harbinger-desolation', 4.2, -6.5, 18.0, 0.3, { block: 0.9 });
     yardModel('swamp-witch', 2.2, 17.5, 7.5, -1.3, { block: 0.8 });
     // PumpKing rocks on his throne
     yardModel('pumpking', 2.2, -12.0, 11.0, 0.9, { block: 0.9, tick: (o, t) => { o.rotation.x = Math.sin(t * 1.1) * 0.06; } });
