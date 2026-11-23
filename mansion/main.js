@@ -188,9 +188,9 @@ const moonBall = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.M
 new THREE.TextureLoader().load('./assets/textures/moon.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; moonBall.material.map = t; moonBall.material.needsUpdate = true; });
 moonBall.rotation.y = -Math.PI / 2;   // the familiar near side towards the house
 scene.add(moonBall);
-moonSprite.position.set(-30, 30, -82);
-moonSprite.scale.setScalar(78);   // huge and low, as if it hung just over the garden
-moonBall.position.copy(moonSprite.position).add(new THREE.Vector3(0, 0, 1)); moonBall.scale.setScalar(78 * 0.34);   // fills the painted disc
+moonSprite.position.set(-30, 40, -82);
+moonSprite.scale.setScalar(60);   // huge, hanging just above the roofs; the whole disc clears the horizon
+moonBall.position.copy(moonSprite.position).add(new THREE.Vector3(0, 0, 1)); moonBall.scale.setScalar(60 * 0.34);   // fills the painted disc
 scene.add(moonSprite);
 const silhouette = (draw, w = 256, h = 128) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
