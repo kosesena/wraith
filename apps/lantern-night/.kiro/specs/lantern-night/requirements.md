@@ -6,7 +6,9 @@ A Halloween browser game for Moonlit Sweets. A ghost with a lantern catches fall
 
 - **Engine**: the pure module `src/engine.ts`. It has no DOM, no clock and no `Math.random`.
 - **World**: 360 wide by 640 high logical units. Y grows downward. The ground is at y = 640.
-- **Ghost**: the player, a box 48 wide by 48 high with its bottom at y = 600. Its x is the box centre and stays within 24..336.
+- **Ghost**: the player, a box 48 wide by 48 high with its bottom at y = 600. Its x is the box centre and stays within 24..331 (amended by Requirement 13; it was 24..336).
+- **Lantern**: the Ghost's lantern body, a box 14 wide centred 22 units right of the Ghost x. Its right edge is at Ghost x + 29. The glow around it is decoration and is not part of the Lantern.
+- **Ghost extent**: the smallest box that holds the Ghost box and the Lantern, from Ghost x − 24 to Ghost x + 29.
 - **Item**: a falling object: `sweet`, `bat` or `pumpkin`. Each is a box 32 by 32, positioned by its centre.
 - **Touching**: the Ghost box and an Item box overlap by more than zero area.
 - **Reaching the ground**: the Item's bottom edge is at or below y = 640.
@@ -22,7 +24,7 @@ A Halloween browser game for Moonlit Sweets. A ghost with a lantern catches fall
 1.1 WHEN the input direction is -1, THE Engine SHALL decrease the Ghost x by 240 × dt units.
 1.2 WHEN the input direction is +1, THE Engine SHALL increase the Ghost x by 240 × dt units.
 1.3 WHEN the input direction is 0, THE Engine SHALL keep the Ghost x unchanged.
-1.4 THE Engine SHALL keep the Ghost x between 24 and 336 inclusive, clamping any move that would leave that range.
+1.4 THE Engine SHALL keep the Ghost x between 24 and 331 inclusive, clamping any move that would leave that range. *(Amended by 13.1: the upper bound was 336, which let the Lantern leave the World.)*
 1.5 THE Engine SHALL keep the Ghost y fixed so its bottom stays at 600.
 1.6 WHEN a new game starts, THE Engine SHALL place the Ghost at x = 180.
 
@@ -136,3 +138,13 @@ A Halloween browser game for Moonlit Sweets. A ghost with a lantern catches fall
 12.4 THE page SHALL show the score, the lives (up to 5), the streak and the Level during play.
 12.5 WHILE the game is paused, THE page SHALL show a "Paused" message.
 12.6 THE page SHALL contain only drawing and input code; all rules stay in the Engine (main.ts calls `step` and reads the state).
+
+### Requirement 13: Ghost and lantern stay on screen
+
+**User story:** As a player, I want the ghost and its lantern fully visible at both edges of the screen.
+
+13.1 THE Engine SHALL keep the Ghost x between 24 and 331 inclusive, so the Ghost extent stays within x = 0 to x = 360.
+13.2 WHEN the Ghost x is 331, THE page SHALL draw the Lantern with its right edge at x = 360 or less.
+13.3 WHEN the Ghost x is 24, THE page SHALL draw the Ghost box with its left edge at x = 0 or more.
+13.4 WHEN the input direction would move the Ghost beyond 24 or 331, THE Engine SHALL clamp the Ghost x to that bound and keep the movement speed of 240 × dt units for every move that stays inside the range.
+13.5 WHEN a new game starts, THE Engine SHALL place the Ghost at x = 180 (unchanged from 1.6).

@@ -139,9 +139,21 @@ describe('ghost movement', () => {
     expect(step(at({ ghostX: 30 }), { dir: -1 }, 0.05).ghostX).toBe(24);
     expect(step(at({ ghostX: 24 }), { dir: -1 }, 0.05).ghostX).toBe(24);
   });
-  it('the right edge clamps at 336 [R1.4]', () => {
-    expect(step(at({ ghostX: 330 }), { dir: 1 }, 0.05).ghostX).toBe(336);
-    expect(step(at({ ghostX: 336 }), { dir: 1 }, 0.05).ghostX).toBe(336);
+  it('the right edge clamps at 331 [R1.4, R13.1, R13.4]', () => {
+    expect(step(at({ ghostX: 330 }), { dir: 1 }, 0.05).ghostX).toBe(331);
+    expect(step(at({ ghostX: 331 }), { dir: 1 }, 0.05).ghostX).toBe(331);
+  });
+  it('a move landing exactly on 331 is kept and one landing on 332 is clamped to 331 [R13.1, R13.4]', () => {
+    expect(step(at({ ghostX: 319 }), { dir: 1 }, 0.05).ghostX).toBe(331);
+    expect(step(at({ ghostX: 320 }), { dir: 1 }, 0.05).ghostX).toBe(331);
+    expect(step(at({ ghostX: 331 }), { dir: -1 }, 0.05).ghostX).toBe(319);
+  });
+  it('a move that stays inside the range moves exactly 240 x dt [R13.4]', () => {
+    expect(step(at({ ghostX: 300 }), { dir: 1 }, 0.05).ghostX).toBe(312);
+    expect(step(at({ ghostX: 300 }), { dir: -1 }, 0.025).ghostX).toBe(294);
+  });
+  it('a new game puts the ghost at 180 [R13.5]', () => {
+    expect(newGame(7).ghostX).toBe(180);
   });
   it('a move that stays inside the range is not clamped [R1.4]', () => {
     expect(step(at({ ghostX: 36 }), { dir: -1 }, 0.05).ghostX).toBeCloseTo(24, 9);
@@ -479,7 +491,7 @@ describe('properties', () => {
     expect(a.items.map((i) => i.x)).not.toEqual(b.items.map((i) => i.x));
   });
 
-  it('the ghost x follows an independent clamp oracle and stays in 24..336 [R1.4]', () => {
+  it('the ghost x follows an independent clamp oracle and stays in 24..331 [R1.4, R13.1]', () => {
     fc.assert(
       fc.property(seedArb, runArb, (seed, run) => {
         let s = newGame(seed);
@@ -487,9 +499,9 @@ describe('properties', () => {
         for (const { dir, dt } of run) {
           const wasPlaying = s.status === 'playing';
           s = step(s, { dir }, dt);
-          if (wasPlaying) x = Math.max(24, Math.min(336, x + dir * 240 * Math.min(dt, 0.05)));
+          if (wasPlaying) x = Math.max(24, Math.min(331, x + dir * 240 * Math.min(dt, 0.05)));
           expect(s.ghostX).toBeGreaterThanOrEqual(24);
-          expect(s.ghostX).toBeLessThanOrEqual(336);
+          expect(s.ghostX).toBeLessThanOrEqual(331);
           expect(s.ghostX).toBeCloseTo(x, 9);
         }
       }),
@@ -615,7 +627,7 @@ describe('properties', () => {
   it('a touch is exactly an open-interval overlap of the two boxes [R2.7, R4.1]', () => {
     fc.assert(
       fc.property(
-        fc.double({ min: 24, max: 336, noNaN: true }),
+        fc.double({ min: 24, max: 331, noNaN: true }),
         fc.double({ min: 0, max: 360, noNaN: true }),
         fc.double({ min: 400, max: 630, noNaN: true }),
         (gx, x, y) => {

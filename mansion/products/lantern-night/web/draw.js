@@ -109,8 +109,8 @@ function drawGhost(x) {
     ctx.fillStyle = '#ffe9a8';
     ctx.fillRect(lx - 4, ly - 5, 8, 12);
     ctx.fillStyle = '#3a2410';
-    ctx.fillRect(lx - 8, ly - 10, 16, 3);
-    ctx.fillRect(lx - 8, ly + 9, 16, 3);
+    ctx.fillRect(lx - 7, ly - 10, 14, 3);
+    ctx.fillRect(lx - 7, ly + 9, 14, 3);
 }
 function drawSweet(it) {
     ctx.save();

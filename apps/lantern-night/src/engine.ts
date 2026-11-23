@@ -109,7 +109,7 @@ export function step(state: State, input: Input, rawDt: number): State {
 
   const lvl = level(state.score);
   let ghostX = state.ghostX + input.dir * GHOST_SPEED * dt;
-  ghostX = Math.min(336, Math.max(24, ghostX));
+  ghostX = Math.min(331, Math.max(24, ghostX));
 
   const drop = fallSpeed(lvl) * dt;
   let { score, lives, streak, rng, nextId } = state;

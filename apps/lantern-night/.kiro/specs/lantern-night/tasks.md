@@ -23,3 +23,6 @@ Each task is done only when `npx wraith gate --req <ids>` exits 0 and the verdic
   - _Requirements: 8.5, 9.4, 9.6, 9.7, 10.1–10.6, 12.1–12.6_
   - Evidence: manual checklist in the final report (the gate cannot see the page, these stay Untested by design).
 - [x] 10. Final: `npm test`, `npm run scan`, `npx wraith gate --req` for tasks 1 to 8, report the verdict table.
+- [ ] 11. Keep the ghost and lantern on screen at both edges (Requirement 13; amends 1.4). Update the engine clamp to 24..331, update existing boundary and property tests that use 336 to 331, add tests for 331 and 332 clamping and for the lantern edges in `test/page.test.ts`. No other behaviour changes.
+  - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 1.4_
+  - Gate: `npx wraith gate --req 1.4,13.1,13.2,13.3,13.4,13.5`

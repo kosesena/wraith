@@ -7,5 +7,14 @@
     "total": 62,
     "url": "./products/lantern-night/v1/index.html",
     "proof": "./products/lantern-night/v1/proof.html"
+  },
+  {
+    "version": 2,
+    "at": "2026-11-23 15:28",
+    "change": "When the ghost is at the right edge, its lantern sticks out of the screen. Keep the ghost and its lantern fully visible at both edges.",
+    "guarded": 67,
+    "total": 67,
+    "url": "./products/lantern-night/v2/index.html",
+    "proof": "./products/lantern-night/v2/proof.html"
   }
 ]

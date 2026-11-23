@@ -493,3 +493,25 @@ describe('page: look', () => {
     expect(ui).not.toMatch(/document|window|localStorage|ctx\.|Date|performance/);
   });
 });
+
+describe('page: edges', () => {
+  const lanternRects = (cs: Call[]) => cs.filter((c) => c.fn === 'fillRect' && ['#ff8c1a', '#ffe9a8', '#3a2410'].includes(String(c.fill)) && c.args[3] !== undefined && c.args[2] <= 16);
+  it('with the ghost held at the right edge x = 331 the lantern body and caps end at x = 360 or less [R13.2]', async () => {
+    const p = await boot();
+    p.winL.fire('keydown', key('ArrowRight'));
+    const cs = p.frames(40);
+    expect(p.ghostX(cs)).toBe(331);
+    const rects = lanternRects(cs);
+    expect(rects).toHaveLength(4);
+    expect(Math.max(...rects.map((c) => c.args[0] + c.args[2]))).toBe(360);
+  });
+  it('with the ghost held at the left edge x = 24 the ghost box starts at x = 0 [R13.3]', async () => {
+    const p = await boot();
+    p.winL.fire('keydown', key('ArrowLeft'));
+    const cs = p.frames(40);
+    expect(p.ghostX(cs)).toBe(24);
+    expect(p.ghostX(cs) - 24).toBe(0);
+    const rects = lanternRects(cs);
+    expect(Math.min(...rects.map((c) => c.args[0]))).toBe(39);
+  });
+});

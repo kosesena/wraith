@@ -265,7 +265,7 @@ def deliver(app, name, order, version, change):
     npx(app, "wraith", "proof", "--out", "dist/proof.html")
     versions = read_versions(name)
     out = PRODUCTS / name
-    keep = {d.name: d for d in out.glob("v*")} if out.exists() else {}
+    keep = {d.name: d for d in out.glob("v*") if d.is_dir() and d.name[1:].isdigit()} if out.exists() else {}   # v1/, v2/... not versions.json
     stash = ROOT / ".workshop-logs" / f"{name}-versions"
     if stash.exists():
         shutil.rmtree(stash)
