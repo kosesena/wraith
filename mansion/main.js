@@ -834,10 +834,10 @@ async function buildYard() {
       const top = new THREE.Box3().setFromObject(r.holder).max.y;
       yardModel('bench-skeleton', 1.75, -12.5, 1.0, 0.25 + Math.PI / 2, { y: top - 0.05, tilt: [-Math.PI / 2 + 0.08, 0.15] });
     });
-    // by the front door: the witch cat in her cauldron, a broom leaning on the wall, a BOO sign
+    // by the front door, the witch cat in her cauldron; the witch's broom lies by her bubbling cauldron
+    // among the graves (the BOO ghost greets visitors in the hall, inside)
     yardModel('cauldron-cat', 0.75, 1.75, doorZ + 1.4, -0.5, { y: porchAt(doorZ + 1.4), block: 0.4 });
-    yardModel('broom', 1.55, -1.45, doorZ + 0.35, 0.3, { y: porchAt(doorZ + 0.35), tilt: [0.25, 0.2] });
-    yardModel('boo-sign', 0.7, -1.8, doorZ + 1.5, 0.4, { y: porchAt(doorZ + 1.5) });
+    yardModel('broom', 1.6, -9.1, 9.9, 1.2, { tilt: [0.32, 0.0], glow: 0.12 });
     // a ghost breaking out of a first-floor window, and the Violet Wraith keeping watch on the roof
     {
       const rc = new THREE.Raycaster();

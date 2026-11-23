@@ -2401,6 +2401,16 @@ export function createInterior({ requirements, loader, input, onRoom }) {
 
   // the Crew wing: name plates, doors, a heartbeat light and a dashboard per bot
   const crewCZ = (CREW_Z[0] + CREW_Z[1]) / 2;
+  // in the hall, just past the front door: the BOO ghost holding up its sign to every visitor (Meshy, CC0)
+  propModel('boo-sign.glb').then((src) => {
+    const m = src.clone(true), bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+    m.scale.setScalar(0.95 / Math.max(sz.y, 1e-3));
+    const nb = new THREE.Box3().setFromObject(m), c = nb.getCenter(new THREE.Vector3());
+    m.position.set(-c.x, -nb.min.y, -c.z);
+    const g = new THREE.Group(); g.add(m); g.position.set(-1.15, 0, -3.2); g.rotation.y = 0.35; g.userData.noCull = true;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    world.add(g);
+  }).catch(() => {});
   const plateStatus = [];
   const crewDash = [];
   CREW.forEach((b, k) => {
