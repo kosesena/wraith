@@ -2659,9 +2659,11 @@ export function createInterior({ requirements, loader, input, onRoom }) {
         const u = (t * speed + patrolShift) % (2 * len), out = u < len;
         bot.position.x = out ? x0 + u : x1 - (u - len);
         const want = out ? Math.PI / 2 : -Math.PI / 2;
-        bot.rotation.y += Math.atan2(Math.sin(want - bot.rotation.y), Math.cos(want - bot.rotation.y)) * 0.08;
+        // read the heading back from the quaternion (the meeting walk sets it there): as an XYZ Euler a
+        // turned-round bot can come out as x = π, which left the Watchman upside down on his rounds
+        const yaw = new THREE.Euler().setFromQuaternion(bot.quaternion, 'YXZ').y;
+        bot.rotation.set(0, yaw + Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * 0.08, Math.sin(t * 0.9 + b.phase) * 0.04);
         bot.position.y = b.at[1] + Math.sin(t * 1.3 + b.phase) * 0.06;
-        bot.rotation.z = Math.sin(t * 0.9 + b.phase) * 0.04;
       } else {
         const want = botStates[b.key] || sampleState(t);
         if (want !== state) {
