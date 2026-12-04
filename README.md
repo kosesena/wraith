@@ -5,6 +5,8 @@
 
 **Live mansion:** https://wraith-mansion.vercel.app
 
+**Demo video (3 min):** https://youtu.be/FfdrW0Soh1I
+
 **Kiro Crew app:** [kosesena/wraith-warden](https://github.com/kosesena/wraith-warden)
 
 When Kiro writes a test it names the requirement it protects: `adds a price to the total [R1.1]`, or a
