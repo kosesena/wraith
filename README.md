@@ -5,6 +5,8 @@
 
 **Live mansion:** https://wraith-mansion.vercel.app
 
+**Kiro Crew app:** [kosesena/wraith-warden](https://github.com/kosesena/wraith-warden)
+
 When Kiro writes a test it names the requirement it protects: `adds a price to the total [R1.1]`, or a
 `Validates: Requirements 1.2` comment. WRAITH takes that claim and proves it. It plants small bugs
 (mutants) in the code with [StrykerJS](https://stryker-mutator.io), runs the tests, and traces every bug
@@ -51,7 +53,7 @@ Crew. Here is each Kiro feature the project uses, where to find it, and what it 
 | **Steering, included by file match** | `tests-cite-requirements.md` (`fileMatchPattern: "**/*.test.ts"`) | Loaded only when Kiro works on a test: every test name ends with the criteria it protects, `[R1.2]`. This citation is what WRAITH checks. |
 | **Steering that learns** | `skeleton/.kiro/steering/lessons-learned.md` | After each order the Gardener writes general test-writing rules from the bugs that slipped past the first tests. Every new app copied from the skeleton starts with them. |
 | **Property-based testing** | wraith-core's design lists 26 correctness properties; fast-check tests in `packages/wraith-core/test/`, `apps/invoice-reminders/test/` (13), `apps/lantern-night/test/` (10) | Properties are checked against an independent oracle, and WRAITH shows which criteria they really guard: a property can be green and still let planted bugs through. |
-| **Kiro Crew app** | `crew/wraith/` (`app.json`) | The Wraith Warden, packaged as a Crew app: installed and enabled in Kiro Crew with the owner's trust. |
+| **Kiro Crew app** | `crew/wraith/` (`app.json`), also its own repo: [kosesena/wraith-warden](https://github.com/kosesena/wraith-warden) | The Wraith Warden, packaged as a Crew app: installed and enabled in Kiro Crew with the owner's trust. |
 | **Custom agent** | `crew/wraith/agents/wraith-warden.json` | The Warden's role: runs WRAITH, explains the verdicts, hands haunted requirements to the Bug Hunter, and never decides a verdict itself. |
 | **Skill** | `crew/wraith/skills/wraith/SKILL.md` | How to run `wraith scan`, `wraith gate` and read the verdicts, loaded when an agent needs it. |
 | **Script cron** | `app.json` → `crons` (`warden.py:scan`, every night at 03:00) | Runs the scan and the gate with no model call and writes the result for the mansion, which relights the house when it lands. |

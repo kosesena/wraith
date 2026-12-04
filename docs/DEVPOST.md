@@ -4,11 +4,11 @@ Draft text for the Devpost form. Every number comes from a file in this repo, na
 Fields marked **TODO** need a link or a fact that does not exist yet.
 
 - **Category:** Skeleton Crew (`skeleton/` plus two apps, `apps/invoice-reminders` and `apps/lantern-night`)
-- **Bonus categories:** Best Kiro Crew App (the Warden, own public repo: **TODO** link), Best Student
+- **Bonus categories:** Best Kiro Crew App (the Warden, own repo: https://github.com/kosesena/wraith-warden), Best Student
   Project, Best Demo
 - **Video:** **TODO** YouTube link (under 3 minutes)
 - **Repository:** https://github.com/kosesena/wraith (public, MIT)
-- **Try it:** **TODO** hosted mansion URL with the demo verdicts
+- **Try it:** https://wraith-mansion.vercel.app
 
 ---
 
