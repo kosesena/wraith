@@ -3,6 +3,8 @@
 > Kiro turns an idea into a spec, the spec into tasks, and the tasks into tested code.
 > WRAITH makes the last link provable: every requirement in a Kiro spec gets evidence that its tests really guard it.
 
+**Live mansion:** https://wraith-mansion.vercel.app
+
 When Kiro writes a test it names the requirement it protects: `adds a price to the total [R1.1]`, or a
 `Validates: Requirements 1.2` comment. WRAITH takes that claim and proves it. It plants small bugs
 (mutants) in the code with [StrykerJS](https://stryker-mutator.io), runs the tests, and traces every bug
