@@ -1,5 +1,9 @@
 # WRAITH
 
+![WRAITH: the haunted mansion](docs/img/wr_3.jpg)
+
+<p><img src="docs/img/wr_20.jpg" width="49%"> <img src="docs/img/wr_95.jpg" width="49%"></p>
+
 > Kiro turns an idea into a spec, the spec into tasks, and the tasks into tested code.
 > WRAITH makes the last link provable: every requirement in a Kiro spec gets evidence that its tests really guard it.
 
